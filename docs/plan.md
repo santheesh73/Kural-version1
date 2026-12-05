@@ -108,3 +108,19 @@ Each phase ships as its own branch + PR so CI (incl. compose-smoke) gates it.
    (as with PR #1), or wait for your review each time?
 5. **Solo-dev publishing** — enable the "same admin may review" override (with warning)
    for development?
+
+## 4. Decisions (answered 2026-12-05)
+
+1. **Cadence:** one PR per phase, merged by Claude when CI (incl. compose-smoke) is green.
+2. **LLM:** Llama models via **Groq** (OpenAI-compatible endpoint) — the OpenAI-compatible
+   adapter is primary; `KURAL_LLM_BASE_URL=https://api.groq.com/openai/v1`, model and key
+   from env. Anthropic/Ollama adapters still built, tested against mocks.
+   **No Sarvam or WhatsApp credentials for now:** voice adapters and the WhatsApp notifier
+   are tested against recorded/mocked responses; Guardian delivery uses Web Push (VAPID,
+   self-generated keys) + fake in practice.
+3. **Live skills 2 and 5:** built against sanitised fixtures with configurable targets,
+   `status: review`, until real targets are named.
+4. **Skill 4 (railway PNR):** dropped; ToS/CAPTCHA reasoning documented; extension point
+   kept for an official API.
+5. Open: OTP fallback channel (SMS provider vs WhatsApp) — interface + fake until decided;
+   solo-dev review override — enabled in dev only, with a warning.
