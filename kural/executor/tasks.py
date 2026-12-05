@@ -15,11 +15,13 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 
 from kural.audit.store import DbAudit
+from kural.contracts.events import RunEvent
 from kural.contracts.receipt import Receipt
 from kural.contracts.skill import Skill
 from kural.core.clock import SystemClock
 from kural.core.config import get_settings
 from kural.core.errors import KuralError
+from kural.core.i18n import t
 from kural.core.logging import configure_logging, run_id_var
 from kural.core.observability import RUN_SECONDS, RUNS, setup_tracing
 from kural.core.redaction import sensitive_values
@@ -57,7 +59,7 @@ def _observability(**_: object) -> None:
 @celery_app.task(name="kural.run_skill")  # type: ignore[untyped-decorator]
 def run_skill(run_id: str) -> str:
     configure_logging()
-    return asyncio.run(execute_run(run_id))
+    return asyncio.run(_execute_fail_closed(run_id))
 
 
 async def _resolve_slots(skill: Skill, run: Run, cipher: FieldCipher) -> dict[str, str]:
@@ -69,6 +71,42 @@ async def _resolve_slots(skill: Skill, run: Run, cipher: FieldCipher) -> dict[st
     sm = sessionmaker()
     async with sm() as s:
         return await resolve_slots(s, cipher, skill, run.user_id, run_slots)
+
+
+async def _execute_fail_closed(run_id: str) -> str:
+    """Never leave a run hanging in 'running': any unexpected error ends it, audited.
+
+    The exception text goes only to the audit log (type name) and the server log; the
+    user hears the generic bilingual error line.
+    """
+    try:
+        return await execute_run(run_id)
+    except Exception as e:
+        log.exception("run crashed")
+        st = get_settings()
+        sm = sessionmaker()
+        async with sm() as s, s.begin():
+            run = await s.get(Run, uuid.UUID(run_id))
+            if run is not None and run.status in ("queued", "running"):
+                run.status = "failed"
+                run.block_reason = "internal_error"
+                run.ended_at = datetime.now(UTC)
+        await DbAudit(sm, st.audit_pepper.encode()).append(
+            "executor", "run.crashed", {"error": type(e).__name__}, run_id=run_id
+        )
+        redis = Redis.from_url(st.redis_url)
+        try:
+            await RedisChannels(redis).emit(
+                RunEvent(
+                    type="run.blocked",
+                    run_id=run_id,
+                    reason="internal_error",
+                    speak=t("error.generic"),
+                )
+            )
+        finally:
+            await redis.aclose()
+        return "failed"
 
 
 async def execute_run(run_id: str) -> str:
