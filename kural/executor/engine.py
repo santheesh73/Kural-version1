@@ -9,17 +9,22 @@ Security invariants (each has a test):
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
-from collections.abc import Awaitable, Callable
+import shutil
+import tempfile
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Literal
 
 from kural.audit.chain import AuditSink
 from kural.contracts.common import Bilingual
 from kural.contracts.events import RunEvent
 from kural.contracts.receipt import ReceiptAction
-from kural.contracts.skill import Action, Risk, Skill, Step
+from kural.contracts.skill import Action, Locator, Risk, Skill, Step
 from kural.core.clock import Clock
 from kural.core.errors import KuralError, PolicyError, TokenError
 from kural.core.redaction import sensitive_values
@@ -27,6 +32,7 @@ from kural.crypto.keyring import KeyRing
 from kural.executor.channels import Channels
 from kural.executor.driver import Driver
 from kural.executor.extractors import PARSERS, ExtractError
+from kural.executor.files import CONTENT_TYPES, FileRejectedError, scan
 from kural.guard.policy import check_host, check_runtime_url
 from kural.guard.readback import masked_value, spoken_value
 from kural.guard.tokens import Expected, NonceStore, TokenKind, required_kinds, verify_authorisation
@@ -37,6 +43,18 @@ log = logging.getLogger("kural.executor")
 Outcome = Literal["succeeded", "blocked", "failed"]
 SECRET_MASK = "••••"  # noqa: S105 — a display mask, not a credential
 RepairHook = Callable[[str, str], Awaitable[None]]
+# (bytes, content_type, purpose) -> opaque ref. The engine never stores files itself.
+StoreHook = Callable[[bytes, str, str], Awaitable[str]]
+
+STILL_WORKING = Bilingual(
+    ta="இன்னும் வேலை செய்கிறேன், கொஞ்சம் பொறுங்கள்.", en="Still working, please wait."
+)
+CAPTCHA_HANDOFF = Bilingual(
+    ta="இந்த இணையதளம் நீங்கள் மனிதர் என்று சரிபார்க்க ஒரு புதிர் கேட்கிறது. "
+    "அதை நான் தீர்க்க மாட்டேன். நீங்களே அல்லது உங்கள் உதவியாளர் தொடரலாம்.",
+    en="This website wants a human check (a puzzle). I won't solve that for you. "
+    "You or your helper can continue it yourselves.",
+)
 
 
 @dataclass
@@ -49,6 +67,11 @@ class EngineConfig:
     confirm_timeout_s: float = 120
     secret_timeout_s: float = 120
     pending_ttl_s: int = 130
+    # Silence budget: if a step runs longer than this, say "still working" (accessibility:
+    # a blind user must never wonder whether Kural is still alive).
+    heartbeat_s: float = 3.0
+    # Politeness towards the site: pause between steps.
+    step_delay_s: float = 0.0
 
 
 @dataclass
@@ -60,6 +83,8 @@ class RunResult:
     speak: Bilingual | None = None
     actions: list[ReceiptAction] = field(default_factory=list)
     reason: str | None = None
+    screenshot_refs: list[str] = field(default_factory=list)
+    download_refs: list[str] = field(default_factory=list)
 
 
 def render(template: str, values: dict[str, str]) -> str:
@@ -87,6 +112,7 @@ class StepEngine:
         audit: AuditSink,
         cfg: EngineConfig,
         repair: RepairHook | None = None,
+        store: StoreHook | None = None,
     ) -> None:
         self.skill = skill
         self.version = version
@@ -96,6 +122,8 @@ class StepEngine:
         self.audit = audit
         self.cfg = cfg
         self.repair = repair
+        self.store = store
+        self._typed_locators: list[Locator] = []  # every field we typed into (for masking)
         self.typed: dict[str, str] = {}  # slot -> value actually typed into the page
         self._secrets: list[str] = []
         self.result = RunResult("failed", started_at=cfg.clock.now())
@@ -134,9 +162,12 @@ class StepEngine:
         return self.result
 
     async def run(self) -> RunResult:
+        # Per-run download dir (on the worker's tmpfs); removed whatever happens.
+        self._dl_dir = Path(tempfile.mkdtemp(prefix="kural-dl-"))
         try:
             return await self._run()
         finally:
+            shutil.rmtree(self._dl_dir, ignore_errors=True)
             for v in self._secrets:
                 sensitive_values.discard(v)
             self._secrets.clear()
@@ -144,7 +175,9 @@ class StepEngine:
     async def _run(self) -> RunResult:
         await self._emit("run.started")
         await self._audit("run.started", {"skill_id": self.skill.id, "version": self.version})
-        for step in self.skill.steps:
+        for i, step in enumerate(self.skill.steps):
+            if i and self.cfg.step_delay_s:
+                await asyncio.sleep(self.cfg.step_delay_s)
             try:
                 res = await self._step(step)
             except PolicyError as e:
@@ -176,9 +209,12 @@ class StepEngine:
                 return outcome
             confirmed_by = outcome
 
+        if step.progress is not None:
+            await self._emit("progress.say", step_id=step.id, say=step.progress)
         masked: dict[str, str] = {}
         try:
-            masked = await self._do(step)
+            async with self._heartbeat(step.id):
+                masked = await self._do(step)
         except ExtractError:
             return await self._fail("extract_failed", step.id)
         except KuralError:
@@ -188,6 +224,8 @@ class StepEngine:
             return await self._post_failed(step, f"action_error:{type(e).__name__}")
 
         check_runtime_url(self.d.current_url(), self.skill)
+        if step.action in (Action.GOTO, Action.CLICK) and await self.d.has_captcha():
+            return await self._handoff("captcha", step.id)
         if step.post and not await self.d.check_post(step.post, step.timeout_ms):
             return await self._post_failed(step, "postcondition_failed")
 
@@ -198,7 +236,42 @@ class StepEngine:
         await self._audit("step.passed", {"step_id": step.id, "confirmed_by": confirmed_by})
         return None
 
+    @contextlib.asynccontextmanager
+    async def _heartbeat(self, step_id: str) -> AsyncIterator[None]:
+        async def beat() -> None:
+            while True:
+                await asyncio.sleep(self.cfg.heartbeat_s)
+                await self._emit("progress.say", step_id=step_id, say=STILL_WORKING)
+
+        task = asyncio.create_task(beat())
+        try:
+            yield
+        finally:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+    async def _evidence(self, purpose: str) -> None:
+        """Masked screenshot for the receipt/repair queue. Never fatal."""
+        if self.store is None:
+            return
+        try:
+            img = await self.d.screenshot(self._typed_locators)
+            self.result.screenshot_refs.append(await self.store(img, "image/png", purpose))
+        except Exception as e:  # evidence is best effort; the run outcome stands
+            log.warning("screenshot failed: %s", type(e).__name__)
+
+    async def _handoff(self, reason: str, step_id: str) -> RunResult:
+        await self._evidence("handoff")
+        await self._emit("handoff.required", step_id=step_id, reason=reason, speak=CAPTCHA_HANDOFF)
+        await self._audit("run.handoff", {"reason": reason, "step_id": step_id})
+        self.result.outcome = "blocked"
+        self.result.reason = reason
+        self.result.speak = CAPTCHA_HANDOFF
+        return self._finish()
+
     async def _post_failed(self, step: Step, reason: str) -> RunResult:
+        await self._evidence("drift")
         if self.repair:
             await self.repair(step.id, reason)
         if step.risk != Risk.READ:
@@ -206,7 +279,7 @@ class StepEngine:
         return await self._fail(reason, step.id)
 
     async def _authorise(self, step: Step) -> list[TokenKind] | RunResult:
-        kinds = required_kinds(step.risk)
+        kinds = required_kinds(step.risk, step.guardian_required)
         # Bind to what we ACTUALLY typed — not what the planner proposed.
         vals = dict(self.typed)
         if step.value is not None:
@@ -255,12 +328,38 @@ class StepEngine:
                 public_ring=self.cfg.public_ring,
                 nonces=self.cfg.nonces,
                 clock=self.cfg.clock,
+                guardian_required=step.guardian_required,
             )
         except TokenError as e:
             await self._audit("token.rejected", {"step_id": step.id, "reason": str(e)})
             return await self._block(f"token_rejected: {e}", step.id)
         await self._audit("token.verified", {"step_id": step.id, "kinds": confirmed})
         return confirmed
+
+    async def _download(self, step: Step) -> None:
+        assert step.locator is not None
+        got = await self.d.download(step.locator, self._dl_dir, step.timeout_ms)
+        try:
+            data = got.path.read_bytes()
+        finally:
+            got.path.unlink(missing_ok=True)  # never left on disk past this point
+        try:
+            info = scan(data)
+        except FileRejectedError as e:
+            await self._audit("download.rejected", {"step_id": step.id, "reason": str(e)})
+            raise PolicyError(f"download rejected: {e}") from e
+        if self.store is None:
+            raise PolicyError("no file store configured")
+        ref = await self.store(data, CONTENT_TYPES[info.kind], "download")
+        self.result.download_refs.append(ref)
+        await self._audit(
+            "download.stored", {"step_id": step.id, "kind": info.kind, "size": info.size}
+        )
+        await self._emit(
+            "download.ready",
+            step_id=step.id,
+            data={"ref": ref, "kind": info.kind, "size": str(info.size)},
+        )
 
     def _template_values(self, step: Step) -> dict[str, str]:
         from kural.contracts.skill import template_fields
@@ -284,8 +383,9 @@ class StepEngine:
             await self._emit(
                 "secret.required",
                 step_id=step.id,
-                input_kind="numeric",
-                label=Bilingual(ta="உங்கள் ரகசிய எண்ணை உள்ளிடவும்", en="Enter your secret PIN"),
+                input_kind=step.input_kind,
+                label=step.secret_prompt
+                or Bilingual(ta="உங்கள் ரகசிய எண்ணை உள்ளிடவும்", en="Enter your secret PIN"),
             )
             secret = await self.ch.wait_secret(self.cfg.run_id, step.id, self.cfg.secret_timeout_s)
             await self.ch.clear_pending(self.cfg.run_id, step.id)
@@ -293,6 +393,7 @@ class StepEngine:
                 raise PolicyError("secret not provided")
             sensitive_values.add(secret)  # belt-and-braces: mask if it ever hits a log
             self._secrets.append(secret)
+            self._typed_locators.append(step.locator)
             try:
                 await self.d.fill(step.locator, secret, t)
             finally:
@@ -304,6 +405,7 @@ class StepEngine:
             vals = self._template_values(step)
             value = render(step.value, vals)
             if step.action == Action.FILL:
+                self._typed_locators.append(step.locator)
                 await self.d.fill(step.locator, value, t)
             else:
                 await self.d.select(step.locator, value, t)
@@ -312,6 +414,12 @@ class StepEngine:
         elif step.action == Action.CLICK:
             assert step.locator is not None
             await self.d.click(step.locator, t)
+        elif step.action == Action.CHECK:
+            assert step.locator is not None
+            await self.d.check(step.locator, t)
+        elif step.action == Action.DOWNLOAD:
+            assert step.locator is not None
+            await self._download(step)
         elif step.action == Action.WAIT_FOR:
             assert step.locator is not None
             await self.d.wait_for(step.locator, t)

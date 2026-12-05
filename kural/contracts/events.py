@@ -22,6 +22,10 @@ EventType = Literal[
     "clarify.required",
     "guardian.pending",
     "guardian.result",
+    # The site needs a human (CAPTCHA / unsupported challenge): Kural stops, never solves it.
+    "handoff.required",
+    # A downloaded file passed the type/size scan; data carries a short-lived link.
+    "download.ready",
 ]
 
 

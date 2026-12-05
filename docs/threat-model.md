@@ -33,6 +33,9 @@ audit). 6. Skill authors ↔ runtime (signatures).
 | Malicious skill update | Ed25519 skill signatures verified on every load; must be `published`; hosts must be in generated proxy ACL | `test_tampered_rejected`, `test_unsigned_rejected`, `test_host_missing_from_proxy_acl` |
 | Audit tampering | Hash chain + peppered payload hashes; DB trigger rejects UPDATE/DELETE/TRUNCATE | `test_mutation_detected`, `test_deletion_detected`, `test_reorder_detected`, `test_audit_chain_verifies` |
 | Data exfiltration by executor | Worker on internal networks only; Squid deny-by-default; browser route filter | `test_executor_cannot_reach_non_allowlisted_host`, `test_squid_proxy_denies_non_allowlisted_host`, `scripts/compose_smoke.sh` |
+| Malicious download (malware, active PDF, path traversal name) | Magic-byte allow-list, size cap, active-PDF refusal, random on-disk name, fixed served name, short TTL, signed per-user link | `test_bad_download_blocks_and_is_not_stored`, `test_real_driver_placeholder_and_hostile_download_name`, `test_bill_download_signed_link` |
+| Automating past a CAPTCHA / bot wall | Detect and hand off to the human; never solve | `test_captcha_hands_off_and_never_continues`, `test_real_driver_captcha_hands_off` |
+| Overloading small public-service sites | Per-site lock, inter-step delay, short read cache | `test_identical_read_served_from_cache` |
 | Abuse / scraping / brute force | Per-user and per-domain rate limits; per-IP limits with a tight auth bucket; spoof-resistant client IP; body-size cap; JSON-only | `test_rate_limit_per_user`, `test_api_hardening`, `test_per_ip_auth_limit_returns_429`, `test_xff_ignored_from_untrusted_peer` |
 
 ## Residual risks / known gaps

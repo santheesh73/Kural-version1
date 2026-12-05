@@ -66,3 +66,25 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
 - **Import contracts** (7): executor ↛ repair (drift recording moved to
   `kural/executor/drift.py`); repair ↛ executor/minting/signing/publishing/API/Playwright.
 - Tests: 206 unit, 17 integration (+1 skipped), 14 frontend; gitleaks clean on history.
+
+## Phase 3 — executor + practice site v1 (branch `claude/phase3-executor-*`)
+- **Driver**: `check`, `download`, `placeholder` locators, `download_present`, CAPTCHA
+  detection, masked screenshots (semantic locators only — no CSS even internally).
+- **Engine**: spoken `progress` at step start + "still working" heartbeat every 3 s;
+  CAPTCHA → `handoff.required` (never solved); masked evidence screenshot on drift and
+  handoff; downloads scanned and stored via a hook; `guardian_required` honoured on
+  write steps (token tests: none / wrong values / replay / success); per-step
+  `secret_prompt` + `input_kind`.
+- **Worker**: encrypted `run_files` (migration 0003) for downloads (15 min) and evidence
+  (receipt retention); per-site lock; inter-step delay; 60 s encrypted per-user read
+  cache; `celery beat` service purges expired receipts/files every 5 min.
+- **API**: `download.ready` events get a 5-minute HMAC-signed `/files/{id}` link
+  (per-user, fixed filename, no-store); `sig=` redacted from logs.
+- **Practice site**: fake OTP login (lockout after 3), bill PDF with a hostile filename,
+  CAPTCHA page, lookalike + off-allow-list links, Practice Mode lessons, `/terms`.
+- **Skills**: `practice_login_status` (OTP via the secret channel) and
+  `practice_bill_download`; seed adds the practice phone to the profile idempotently.
+- **Bugs found by the new tests**: browser context refused downloads; event redaction
+  mangled UUIDs in `download.ready` (digit runs looked like phone numbers) — data for
+  that event is now built from a fixed allow-list of keys.
+- Tests: 226 unit, 23 integration (+1 skipped), 14 frontend.

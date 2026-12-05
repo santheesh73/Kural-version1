@@ -41,7 +41,21 @@ only), `locator?` (required for fill/click/select/check/extract/download),
 `risk: read|write|irreversible`, `secret: bool`, `guardian_required: bool`,
 `progress?: {ta, en}` (spoken while the step runs), `post?` `{url_matches?,
 text_visible?, element_visible?, download_present?}`, `timeout_ms` (100–120000),
-`extract_as?` (extract steps).
+`extract_as?` (extract steps), `secret_prompt?: {ta, en}` + `input_kind: numeric|text`
+(secret steps only: what Kural asks for and which keypad the PWA shows).
+
+Action semantics:
+- `check` ticks a checkbox/radio found by a semantic locator.
+- `download` clicks the locator and expects a file. The worker saves it under a random
+  name in a per-run temp dir (the site's file name is ignored), scans it (magic bytes:
+  PDF/PNG/JPEG only, ≤ 10 MB, PDFs with `/JavaScript` or `/Launch` refused), stores it
+  encrypted for 15 minutes and emits `download.ready`; the API adds a 5-minute signed
+  link. A rejected file blocks the run. Use `post: {download_present: true}`.
+- `progress` is spoken when the step starts; any step that runs longer than 3 s also
+  produces "still working" every 3 s.
+- After every `goto`/`click` the page is checked for a CAPTCHA (known challenge frames,
+  accessible names like "I'm not a robot"). If found, the run stops with
+  `handoff.required`: Kural never solves or bypasses one.
 
 Rules (enforced + tested in `tests/unit/test_skill_schema.py`):
 - `goto` URL must be http(s) and its host in `domain_allowlist`.

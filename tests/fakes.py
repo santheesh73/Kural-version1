@@ -48,11 +48,18 @@ class FakeDriver:
         texts: dict[str, str] | None = None,
         post_ok: bool = True,
         url: str = "http://practice.kural.local:8081/",
+        captcha: bool = False,
+        download: bytes | None = None,
+        slow_s: float = 0.0,
     ) -> None:
         self.calls: list[tuple[str, Any, Any]] = []
         self.texts = texts or {}
         self.post_ok = post_ok
         self.url = url
+        self.captcha = captcha
+        self.download_bytes = download
+        self.slow_s = slow_s
+        self.screenshots: list[list[Any]] = []
 
     async def goto(self, url, timeout_ms):
         self.calls.append(("goto", url, None))
@@ -65,6 +72,26 @@ class FakeDriver:
 
     async def click(self, loc, timeout_ms):
         self.calls.append(("click", loc, None))
+        if self.slow_s:
+            await asyncio.sleep(self.slow_s)
+
+    async def check(self, loc, timeout_ms):
+        self.calls.append(("check", loc, None))
+
+    async def download(self, loc, dest_dir, timeout_ms):
+        from kural.executor.driver import Downloaded
+
+        self.calls.append(("download", loc, None))
+        path = dest_dir / "dl-fake"
+        path.write_bytes(self.download_bytes or b"")
+        return Downloaded(path, "bill.pdf")
+
+    async def has_captcha(self):
+        return self.captcha
+
+    async def screenshot(self, mask):
+        self.screenshots.append(list(mask))
+        return b"\x89PNG\r\n\x1a\nfake"
 
     async def wait_for(self, loc, timeout_ms):
         self.calls.append(("wait_for", loc, None))

@@ -39,7 +39,10 @@ async def browser_page(
             args=args,
         )
         context = await browser.new_context(
-            accept_downloads=False,
+            # Needed for `download` steps. Files can only come from allow-listed hosts
+            # (route filter + proxy), land in the per-run temp dir and are scanned
+            # (magic bytes, size, active PDF content) before anything keeps them.
+            accept_downloads=True,
             service_workers="block",
             java_script_enabled=True,
             locale="en-IN",

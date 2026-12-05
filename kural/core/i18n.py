@@ -33,6 +33,10 @@ MESSAGES: dict[str, Bilingual] = {
         ta="உறுதி கிடைக்கவில்லை, அதனால் எதையும் சமர்ப்பிக்கவில்லை.",
         en="I didn't get a clear yes, so I have not submitted anything.",
     ),
+    "site.busy": Bilingual(
+        ta="அந்த இணையதளம் இப்போது பிஸியாக உள்ளது. சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கலாம்.",
+        en="That website is busy right now. Let's try again in a little while.",
+    ),
     "error.generic": Bilingual(ta="மன்னிக்கவும், ஏதோ தவறு நடந்தது.", en="Sorry, something went wrong."),
 }
 

@@ -1,0 +1,52 @@
+# Read skill behind a (fake) OTP login. The OTP is a secret: it comes only through the
+# one-time secret channel and is never logged, stored or spoken.
+id: practice_login_status
+version: 1
+title:
+  ta: "கணக்கு நிலை (பயிற்சி)"
+  en: "Account status (practice)"
+description:
+  ta: "பயிற்சி தளத்தில் OTP மூலம் உள்நுழைந்து கணக்கு நிலையும் கடைசி கட்டணமும் சொல்லும்."
+  en: "Logs in to the practice site with an OTP and reads your account status and last payment."
+example_utterances:
+  ta: ["என் கணக்கு நிலை என்ன?", "கடைசியாக எவ்வளவு கட்டினேன்?"]
+  en: ["What is my account status?", "When did I last pay?"]
+official_domains: [practice.kural.local]
+tos_reviewed:
+  url: "http://practice.kural.local:8081/terms"
+  reviewed_on: "2026-12-05"
+  notes: "Kural's own local practice site; automation explicitly permitted."
+requires_login: true
+domain_allowlist: [practice.kural.local]
+slots:
+  phone:
+    type: digits
+    length: 10
+    pii: true
+    speak_as: last4
+    profile_field: phone
+    ask: {ta: "உங்கள் 10 இலக்க கைபேசி எண் என்ன?", en: "What is your 10-digit mobile number?"}
+steps:
+  - {id: open_login, action: goto, url: "http://practice.kural.local:8081/login", risk: read,
+     progress: {ta: "உள்நுழைவு பக்கத்தைத் திறக்கிறேன்", en: "Opening the login page"},
+     post: {text_visible: "Account login"}}
+  - {id: enter_phone, action: fill, locator: {label: "Mobile number"}, value: "{phone}", risk: read}
+  - {id: send_otp, action: click, locator: {role: button, name: "Send OTP"}, risk: read,
+     post: {text_visible: "Enter the one-time password"}}
+  - {id: enter_otp, action: fill, locator: {label: "One-time password"}, secret: true, risk: read,
+     secret_prompt: {ta: "உங்களுக்கு வந்த OTP எண்ணைச் சொல்லுங்கள் அல்லது தட்டச்சு செய்யுங்கள்",
+                     en: "Say or type the one-time password you received"}}
+  - {id: verify, action: click, locator: {role: button, name: "Verify"}, risk: read,
+     progress: {ta: "சரிபார்க்கிறேன்", en: "Checking"},
+     post: {text_visible: "Your account"}}
+  - {id: read_status, action: extract, locator: {role: status, name: "Account status"}, extract_as: status}
+  - {id: read_paid, action: extract, locator: {role: status, name: "Last payment"}, extract_as: last_payment}
+extract:
+  status: {locator: {role: status, name: "Account status"}, type: text}
+  last_payment: {locator: {role: status, name: "Last payment"}, type: currency}
+speak:
+  ta: "உங்கள் கணக்கு நிலை {status}. கடைசியாக {last_payment} ரூபாய் கட்டியுள்ளீர்கள்."
+  en: "Your account is {status}. Your last payment was {last_payment} rupees."
+on_failure:
+  ta: "மன்னிக்கவும், உள்நுழைய முடியவில்லை. பிறகு மீண்டும் முயற்சிக்கலாம்."
+  en: "Sorry, I couldn't log in. We can try again later."

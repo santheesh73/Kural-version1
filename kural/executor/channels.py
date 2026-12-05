@@ -35,7 +35,12 @@ _NO_REDACT = {
 def sanitise_event(ev: RunEvent) -> dict[str, Any]:
     # JSON mode: datetimes (expires_at) must serialise to ISO strings for Redis/WS.
     d = ev.model_dump(mode="json", exclude_none=True)
-    return {k: (v if k in _NO_REDACT else redact_obj(v)) for k, v in d.items()}
+    out = {k: (v if k in _NO_REDACT else redact_obj(v)) for k, v in d.items()}
+    if ev.type == "download.ready" and ev.data is not None:
+        # Built only by the engine from a file UUID, a scanned kind and a size: no user
+        # data. Redacting it would mangle the UUID (digit runs look like phone numbers).
+        out["data"] = {k: str(ev.data[k]) for k in ("ref", "kind", "size") if k in ev.data}
+    return out
 
 
 def k_events(run: str) -> str:

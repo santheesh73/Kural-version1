@@ -1,0 +1,43 @@
+# Read skill that downloads the bill PDF. The file is type/size-scanned in the worker,
+# stored encrypted for 15 minutes and offered through a 5-minute signed link.
+id: practice_bill_download
+version: 1
+title:
+  ta: "மின் கட்டண ரசீது பதிவிறக்கம் (பயிற்சி)"
+  en: "Download electricity bill (practice)"
+description:
+  ta: "பயிற்சி தளத்திலிருந்து உங்கள் மின் கட்டண PDF-ஐ பதிவிறக்கும்."
+  en: "Downloads your electricity bill as a PDF from the practice site."
+example_utterances:
+  ta: ["என் பில் PDF வேண்டும்", "கரண்ட் பில் காப்பி டவுன்லோட் பண்ணு"]
+  en: ["Download my bill", "I need a copy of my electricity bill"]
+official_domains: [practice.kural.local]
+tos_reviewed:
+  url: "http://practice.kural.local:8081/terms"
+  reviewed_on: "2026-12-05"
+  notes: "Kural's own local practice site; automation explicitly permitted."
+requires_login: false
+domain_allowlist: [practice.kural.local]
+slots:
+  service_number:
+    type: digits
+    length: 12
+    pii: true
+    speak_as: last4
+    profile_field: service_number
+    ask: {ta: "உங்கள் 12 இலக்க சேவை எண் என்ன?", en: "What is your 12-digit service number?"}
+steps:
+  - {id: open_bill, action: goto, url: "http://practice.kural.local:8081/bill", risk: read,
+     post: {text_visible: "Service number"}}
+  - {id: enter_service, action: fill, locator: {label: "Service number"}, value: "{service_number}", risk: read}
+  - {id: lookup, action: click, locator: {role: button, name: "Check bill"}, risk: read,
+     post: {text_visible: "Bill details"}}
+  - {id: get_pdf, action: download, locator: {role: link, name: "Download bill PDF"}, risk: read,
+     progress: {ta: "பில்லைப் பதிவிறக்குகிறேன்", en: "Downloading your bill"},
+     post: {download_present: true}}
+speak:
+  ta: "சேவை எண் {service_number} க்கான பில் தயார். திரையில் உள்ள இணைப்பைத் திறக்கலாம்."
+  en: "The bill for service number {service_number} is ready. You can open the link on screen."
+on_failure:
+  ta: "மன்னிக்கவும், பில்லைப் பதிவிறக்க முடியவில்லை."
+  en: "Sorry, I couldn't download the bill."

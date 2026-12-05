@@ -75,6 +75,27 @@ services:
     # Only backend (db/redis) + egress (proxy). No direct route to the internet.
     networks: [backend, egress]
 
+  # Scheduler for retention (purges expired receipts/downloads/screenshots). No browser,
+  # no egress, no private keys: it only enqueues the purge task.
+  beat:
+    build: { context: ., dockerfile: infra/docker/python.Dockerfile, target: worker }
+    env_file: [.env, .env.local]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://kural:kural@postgres:5432/kural
+      REDIS_URL: redis://redis:6379/0
+      GUARD_SIGNING_KEYS: ""
+      SKILL_SIGNING_KEY: ""
+      GUARDIAN_LINK_KEYS: ""
+      VAPID_PRIVATE_KEY: ""
+    command: ["celery", "-A", "kural.executor.tasks", "beat", "--loglevel=INFO",
+              "--schedule=/tmp/celerybeat-schedule"]
+    depends_on: [redis]
+    read_only: true
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [backend]
+
   pwa:
     build: { context: ., dockerfile: infra/docker/web.Dockerfile, args: { APP: pwa } }
     depends_on: [api]

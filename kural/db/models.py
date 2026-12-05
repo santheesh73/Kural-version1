@@ -268,3 +268,19 @@ class EvalRun(Base):
     metrics: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict)
     passed: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = _ts()
+
+
+class RunFile(Base):
+    """Encrypted downloads and masked evidence screenshots, deleted at expires_at."""
+
+    __tablename__ = "run_files"
+    id: Mapped[uuid.UUID] = _pk()
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("runs.id"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    purpose: Mapped[str] = mapped_column(String(16))  # download | drift | handoff
+    content_type: Mapped[str] = mapped_column(String(64))
+    size: Mapped[int] = mapped_column(Integer)
+    # AES-GCM ciphertext (field name "run_file:<purpose>" as AAD), base64 text.
+    ciphertext: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = _ts()
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

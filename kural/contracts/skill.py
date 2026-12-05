@@ -136,6 +136,9 @@ class Step(Strict):
     # Spoken while the step runs, so the user never sits in more than ~3 s of silence.
     progress: Bilingual | None = None
     extract_as: str | None = None
+    # Secret steps only: what Kural asks for, and which keypad the PWA shows.
+    secret_prompt: Bilingual | None = None
+    input_kind: Literal["numeric", "text"] = "numeric"
 
     @model_validator(mode="after")
     def _shape(self) -> Step:
@@ -147,6 +150,8 @@ class Step(Strict):
             raise ValueError(f"step {self.id}: {self.action} requires locator")
         if self.secret and self.action != Action.FILL:
             raise ValueError(f"step {self.id}: secret steps must be fill")
+        if self.secret_prompt is not None and not self.secret:
+            raise ValueError(f"step {self.id}: secret_prompt only on secret steps")
         if self.secret and self.value is not None:
             # The value of a secret step only ever comes from the one-time secret channel.
             raise ValueError(f"step {self.id}: secret steps must not template a value")
