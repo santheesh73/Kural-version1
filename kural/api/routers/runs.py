@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kural.api.deps import CurrentUser, current_user, get_session, get_state, user_from_token
 from kural.api.guard_service import guard_binding, hashes_match
+from kural.api.routers.files import signed_path
 from kural.api.state import AppState
 from kural.contracts.common import Bilingual
 from kural.contracts.run import ConfirmRequest, SecretRequest, StartRunRequest
@@ -69,7 +70,14 @@ async def guard_check(
 async def _with_guard_readback(
     st: AppState, s: AsyncSession, run: Run, ev: dict[str, Any]
 ) -> dict[str, Any]:
-    """confirm.required events carry the GUARD's read-back, never the executor's."""
+    """confirm.required events carry the GUARD's read-back, never the executor's.
+
+    download.ready events get a fresh signed link (5 min) to the user's own file.
+    """
+    if ev.get("type") == "download.ready" and isinstance(ev.get("data"), dict):
+        ref = str(ev["data"].get("ref", ""))
+        url = signed_path(st.settings.jwt_secret, ref, str(run.user_id))
+        return {**ev, "data": {**ev["data"], "url": url}}
     if ev.get("type") != "confirm.required" or not ev.get("step_id"):
         return ev
     raw = await st.redis.get(k_pending(str(run.id), ev["step_id"]))
@@ -171,7 +179,7 @@ async def run_events(ws: WebSocket, run_id: str) -> None:
 
     async def relay(raw: str) -> None:
         ev = json.loads(raw)
-        if ev.get("type") == "confirm.required":
+        if ev.get("type") in ("confirm.required", "download.ready"):
             async with st.sm() as s1:
                 ev = await _with_guard_readback(st, s1, run, ev)
         await ws.send_text(json.dumps(ev, ensure_ascii=False))

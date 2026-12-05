@@ -1,8 +1,11 @@
-"""Page driver: semantic locators only (get_by_role / get_by_label / get_by_text)."""
+"""Page driver: semantic locators only (get_by_role / get_by_label / get_by_text /
+get_by_placeholder). There is no code path that accepts CSS or XPath from a skill."""
 
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
 from playwright.async_api import Locator as PwLocator
@@ -10,6 +13,23 @@ from playwright.async_api import Page
 from playwright.async_api import TimeoutError as PwTimeout
 
 from kural.contracts.skill import Locator, PostCondition
+
+# Markers of a human-verification challenge. Detection is by well-known iframe hosts and
+# accessible names only; Kural never tries to solve one (it hands off to the user).
+CAPTCHA_FRAME_HOSTS = (
+    "google.com/recaptcha",
+    "recaptcha.net",
+    "hcaptcha.com",
+    "challenges.cloudflare.com",
+    "captcha",
+)
+CAPTCHA_NAME = re.compile(r"captcha|i'?m not a robot|verify you are human", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Downloaded:
+    path: Path
+    suggested_name: str
 
 
 class Driver(Protocol):
@@ -19,13 +39,18 @@ class Driver(Protocol):
     async def click(self, loc: Locator, timeout_ms: int) -> None: ...
     async def wait_for(self, loc: Locator, timeout_ms: int) -> None: ...
     async def text_of(self, loc: Locator, timeout_ms: int) -> str: ...
+    async def check(self, loc: Locator, timeout_ms: int) -> None: ...
+    async def download(self, loc: Locator, dest_dir: Path, timeout_ms: int) -> Downloaded: ...
     async def check_post(self, post: PostCondition, timeout_ms: int) -> bool: ...
+    async def has_captcha(self) -> bool: ...
+    async def screenshot(self, mask: list[Locator]) -> bytes: ...
     def current_url(self) -> str: ...
 
 
 class PlaywrightDriver:
     def __init__(self, page: Page) -> None:
         self.page = page
+        self.last_download: Downloaded | None = None
 
     def _resolve(self, loc: Locator) -> PwLocator:
         # Semantic-only by construction: there is no code path for CSS/XPath.
@@ -33,6 +58,8 @@ class PlaywrightDriver:
             return self.page.get_by_role(loc.role, name=loc.name, exact=True)  # type: ignore[arg-type]
         if loc.label is not None:
             return self.page.get_by_label(loc.label, exact=True)
+        if loc.placeholder is not None:
+            return self.page.get_by_placeholder(loc.placeholder, exact=True)
         assert loc.text is not None
         return self.page.get_by_text(loc.text, exact=True)
 
@@ -54,7 +81,37 @@ class PlaywrightDriver:
     async def text_of(self, loc: Locator, timeout_ms: int) -> str:
         return await self._resolve(loc).inner_text(timeout=timeout_ms)
 
+    async def check(self, loc: Locator, timeout_ms: int) -> None:
+        await self._resolve(loc).check(timeout=timeout_ms)
+
+    async def download(self, loc: Locator, dest_dir: Path, timeout_ms: int) -> Downloaded:
+        async with self.page.expect_download(timeout=timeout_ms) as info:
+            await self._resolve(loc).click(timeout=timeout_ms)
+        dl = await info.value
+        # Never trust the site's file name for the path: random name inside the run dir.
+        target = dest_dir / f"dl-{abs(hash((dl.url, id(dl)))):x}"
+        await dl.save_as(target)
+        self.last_download = Downloaded(target, dl.suggested_filename[:120])
+        return self.last_download
+
+    async def has_captcha(self) -> bool:
+        for frame in self.page.frames:
+            if any(h in frame.url for h in CAPTCHA_FRAME_HOSTS):
+                return True
+        for role in ("checkbox", "img", "heading", "region", "group"):
+            if await self.page.get_by_role(role, name=CAPTCHA_NAME).count():
+                return True
+        return bool(await self.page.get_by_label(CAPTCHA_NAME).count())
+
+    async def screenshot(self, mask: list[Locator]) -> bytes:
+        # Every field Kural typed into (secret or not) is painted over BEFORE capture, so
+        # the image bytes never contain what was entered. Semantic locators only.
+        masks = [self._resolve(m) for m in mask]
+        return await self.page.screenshot(mask=masks, mask_color="#000000", full_page=False)
+
     async def check_post(self, post: PostCondition, timeout_ms: int) -> bool:
+        if post.download_present and self.last_download is None:
+            return False
         try:
             if post.url_matches:
                 await self.page.wait_for_url(re.compile(post.url_matches), timeout=timeout_ms)

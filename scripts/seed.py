@@ -26,6 +26,8 @@ from kural.skills.loader import load_dir  # noqa: E402
 from kural.skills.repository import publish  # noqa: E402
 
 PRACTICE_SERVICE_NUMBER = "123456789012"  # fake number known to the practice site only
+PRACTICE_PHONE = "9876543210"  # fake number registered on the practice site only
+PRACTICE_PROFILE = {"service_number": PRACTICE_SERVICE_NUMBER, "phone": PRACTICE_PHONE}
 
 
 async def seed() -> None:
@@ -45,16 +47,24 @@ async def seed() -> None:
                 s.add(u)
                 await s.flush()
                 s.add(Consent(user_id=u.id, version="v1", channel="dev-seed"))
-                if not admin:
-                    s.add(
-                        Profile(
-                            user_id=u.id,
-                            field_name="service_number",
-                            ciphertext=cipher.encrypt("service_number", PRACTICE_SERVICE_NUMBER),
-                            key_version=cipher.current_version,
-                            last4=last4(PRACTICE_SERVICE_NUMBER),
+            if not admin:
+                # Idempotent per field, so re-seeding adds fields new skills need.
+                have = set(
+                    (
+                        await s.execute(select(Profile.field_name).where(Profile.user_id == u.id))
+                    ).scalars()
+                )
+                for field, value in PRACTICE_PROFILE.items():
+                    if field not in have:
+                        s.add(
+                            Profile(
+                                user_id=u.id,
+                                field_name=field,
+                                ciphertext=cipher.encrypt(field, value),
+                                key_version=cipher.current_version,
+                                last4=last4(value),
+                            )
                         )
-                    )
         await s.commit()
     for ls in skills.values():
         async with sm() as s, s.begin():

@@ -87,7 +87,9 @@ export interface RunEvent {
     | "run.cancelled"
     | "clarify.required"
     | "guardian.pending"
-    | "guardian.result";
+    | "guardian.result"
+    | "handoff.required"
+    | "download.ready";
   run_id: string;
   seq?: number;
   step_id?: string | null;
@@ -166,6 +168,8 @@ export interface Step {
   timeout_ms?: number;
   progress?: Bilingual | null;
   extract_as?: string | null;
+  secret_prompt?: Bilingual | null;
+  input_kind?: "numeric" | "text";
 }
 
 export interface TosReview {

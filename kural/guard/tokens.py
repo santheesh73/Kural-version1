@@ -140,8 +140,9 @@ async def verify(
     return p
 
 
-def required_kinds(risk: Risk) -> list[TokenKind]:
-    if risk == Risk.IRREVERSIBLE:
+def required_kinds(risk: Risk, guardian_required: bool = False) -> list[TokenKind]:
+    # A skill author may demand a guardian on any write step; irreversible always needs one.
+    if risk == Risk.IRREVERSIBLE or (risk == Risk.WRITE and guardian_required):
         return ["user", "guardian"]
     if risk == Risk.WRITE:
         return ["user"]
@@ -156,10 +157,11 @@ async def verify_authorisation(
     public_ring: KeyRing,
     nonces: NonceStore,
     clock: Clock,
+    guardian_required: bool = False,
 ) -> list[TokenKind]:
     """Every required kind must be present and valid. Returns confirmed_by."""
     confirmed: list[TokenKind] = []
-    for kind in required_kinds(risk):
+    for kind in required_kinds(risk, guardian_required):
         tok = tokens.get(kind)
         if tok is None:
             raise TokenError(f"missing {kind} token")

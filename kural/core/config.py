@@ -58,6 +58,12 @@ class Settings(BaseSettings):
     receipt_retention_days: int = 90
     celery_eager: bool = False
 
+    # Executor pacing / politeness.
+    progress_heartbeat_s: float = 3.0
+    step_delay_ms: int = 300
+    site_lock_wait_s: float = 60.0
+    download_ttl_minutes: int = 15
+
     # Per-IP rate limits. X-Forwarded-For is trusted only from these CIDRs (e.g. the
     # local reverse proxy); empty = use the direct peer address.
     ip_rate_limit_enabled: bool = True

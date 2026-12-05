@@ -17,7 +17,8 @@ _DIGITS = re.compile(r"\d[\d\s-]{4,}\d")  # 6+ digit chars incl. separators
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # Bearer/JWT-shaped tokens and token query params (e.g. in access logs).
 _JWT = re.compile(r"eyJ[\w-]{5,}\.[\w-]{5,}\.[\w-]{5,}")
-_TOKEN_PARAM = re.compile(r"((?:access_)?token=)[^&\s\"']+", re.IGNORECASE)
+# Credential-bearing query params (signed file links carry sig=) are masked in logs.
+_TOKEN_PARAM = re.compile(r"((?:access_)?token=|sig=)[^&\s\"']+", re.IGNORECASE)
 _PHONE = re.compile(r"\+?\d[\d ()-]{7,}\d")
 
 

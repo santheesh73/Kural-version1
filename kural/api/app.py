@@ -7,7 +7,17 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from kural.api.middleware import HardeningMiddleware, IpRateLimitMiddleware, MetricsMiddleware
-from kural.api.routers import admin, auth, guardian, health, metrics, receipts, runs, scam
+from kural.api.routers import (
+    admin,
+    auth,
+    files,
+    guardian,
+    health,
+    metrics,
+    receipts,
+    runs,
+    scam,
+)
 from kural.api.state import AppState, build_state
 from kural.core.config import Settings, get_settings
 from kural.core.logging import configure_logging
@@ -65,6 +75,7 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
         admin.router,
         guardian.router,
         scam.router,
+        files.router,
     ):
         app.include_router(r)
     return app

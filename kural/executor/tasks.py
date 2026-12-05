@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import logging
 import uuid
@@ -15,24 +16,26 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 
 from kural.audit.store import DbAudit
+from kural.contracts.common import Bilingual
 from kural.contracts.events import RunEvent
 from kural.contracts.receipt import Receipt
-from kural.contracts.skill import Skill
+from kural.contracts.skill import Skill, host_of
 from kural.core.clock import SystemClock
 from kural.core.config import get_settings
-from kural.core.errors import KuralError
+from kural.core.errors import KuralError, PolicyError
 from kural.core.i18n import t
 from kural.core.logging import configure_logging, run_id_var
 from kural.core.observability import RUN_SECONDS, RUNS, setup_tracing
 from kural.core.redaction import sensitive_values
 from kural.crypto.fields import FieldCipher
 from kural.crypto.keyring import KeyRing
-from kural.db.models import ReceiptRow, Run, RunStep
+from kural.db.models import ReceiptRow, Run, RunFile, RunStep
 from kural.db.session import sessionmaker
 from kural.executor.channels import RedisChannels
 from kural.executor.drift import record_drift
 from kural.executor.driver import PlaywrightDriver
 from kural.executor.engine import EngineConfig, RunResult, StepEngine
+from kural.executor.politeness import cache_get, cache_key, cache_put, cacheable, site_slot
 from kural.executor.runner import browser_page
 from kural.guard.allowlist import read_allowlist
 from kural.guard.tokens import RedisNonceStore
@@ -149,34 +152,88 @@ async def execute_run(run_id: str) -> str:
                 reason=reason,
             )
 
+    user_id = str(run.user_id)
+
+    async def store(data: bytes, ctype: str, purpose: str) -> str:
+        # Encrypted at rest; downloads live minutes, evidence lives as long as receipts.
+        ttl = (
+            timedelta(minutes=st.download_ttl_minutes)
+            if purpose == "download"
+            else timedelta(days=st.receipt_retention_days)
+        )
+        async with sm() as s3, s3.begin():
+            row = RunFile(
+                run_id=run.id,
+                user_id=run.user_id,
+                purpose=purpose,
+                content_type=ctype,
+                size=len(data),
+                ciphertext=cipher.encrypt(f"run_file:{purpose}", base64.b64encode(data).decode()),
+                expires_at=datetime.now(UTC) + ttl,
+            )
+            s3.add(row)
+            await s3.flush()
+            return str(row.id)
+
     blocked: list[str] = []
     cfg = EngineConfig(
-        user_id=str(run.user_id),
+        user_id=user_id,
         run_id=run_id,
         public_ring=KeyRing.parse(st.guard_public_keys, expected_len=32),
         nonces=RedisNonceStore(redis),
         clock=SystemClock(),
         confirm_timeout_s=st.confirm_timeout_s,
         secret_timeout_s=st.secret_timeout_s,
+        heartbeat_s=st.progress_heartbeat_s,
+        step_delay_s=st.step_delay_ms / 1000,
+    )
+    ckey = (
+        cache_key(st.audit_pepper.encode(), user_id, ls.skill, slots)
+        if cacheable(ls.skill)
+        else None
     )
     try:
-        async with browser_page(
-            ls.skill,
-            proxy_url=st.proxy_url,
-            chromium_path=st.chromium_path,
-            host_rules=st.browser_host_rules,
-            blocked=blocked,
-        ) as page:
-            result = await StepEngine(
-                ls.skill,
-                ls.skill.version,
-                slots,
-                PlaywrightDriver(page),
-                channels,
-                audit,
-                cfg,
-                repair=repair,
-            ).run()
+        cached = await cache_get(redis, cipher, ckey) if ckey else None
+        if cached is not None:
+            result = await _replay_cached(ls.skill, run_id, cached, channels, audit)
+        else:
+            host = host_of(next(s.url for s in ls.skill.steps if s.url))
+            async with (
+                site_slot(redis, host, st.site_lock_wait_s),
+                browser_page(
+                    ls.skill,
+                    proxy_url=st.proxy_url,
+                    chromium_path=st.chromium_path,
+                    host_rules=st.browser_host_rules,
+                    blocked=blocked,
+                ) as page,
+            ):
+                result = await StepEngine(
+                    ls.skill,
+                    ls.skill.version,
+                    slots,
+                    PlaywrightDriver(page),
+                    channels,
+                    audit,
+                    cfg,
+                    repair=repair,
+                    store=store,
+                ).run()
+            if ckey and result.outcome == "succeeded" and result.speak:
+                await cache_put(
+                    redis,
+                    cipher,
+                    ckey,
+                    {"speak": result.speak.model_dump(), "extracted": result.extracted},
+                )
+    except PolicyError as e:
+        # site_busy and similar: a clear, spoken "try again" rather than a crash.
+        result = RunResult("blocked", started_at=datetime.now(UTC), reason=str(e))
+        result.ended_at = datetime.now(UTC)
+        await audit.append("executor", "run.blocked", {"reason": str(e)}, run_id=run_id)
+        await channels.emit(
+            RunEvent(type="run.blocked", run_id=run_id, reason=str(e), speak=t("site.busy"))
+        )
     finally:
         for v in slots.values():
             sensitive_values.discard(v)
@@ -188,6 +245,20 @@ async def execute_run(run_id: str) -> str:
     await _persist(run_id, ls.skill, result, cipher)
     await redis.aclose()
     return result.outcome
+
+
+async def _replay_cached(
+    skill: Skill, run_id: str, cached: dict[str, object], channels: RedisChannels, audit: DbAudit
+) -> RunResult:
+    """Same events a live read would produce, without touching the site again."""
+    now = datetime.now(UTC)
+    speak = Bilingual.model_validate(cached["speak"])
+    extracted = {str(k): str(v) for k, v in dict(cached["extracted"]).items()}  # type: ignore[call-overload]
+    await channels.emit(RunEvent(type="run.started", run_id=run_id))
+    await channels.emit(RunEvent(type="result.ready", run_id=run_id, speak=speak, data=extracted))
+    await channels.emit(RunEvent(type="run.finished", run_id=run_id))
+    await audit.append("executor", "run.cache_hit", {"skill_id": skill.id}, run_id=run_id)
+    return RunResult("succeeded", started_at=now, ended_at=now, extracted=extracted, speak=speak)
 
 
 async def _persist(run_id: str, skill: Skill, result: RunResult, cipher: FieldCipher) -> None:
@@ -209,6 +280,7 @@ async def _persist(run_id: str, skill: Skill, result: RunResult, cipher: FieldCi
         actions=result.actions,
         skill_version=skill.version,
         expires_at=datetime.now(UTC) + timedelta(days=get_settings().receipt_retention_days),
+        screenshot_refs=result.screenshot_refs,
     )
     async with sm() as s, s.begin():
         run = await s.get(Run, uuid.UUID(run_id))
@@ -235,14 +307,27 @@ async def _persist(run_id: str, skill: Skill, result: RunResult, cipher: FieldCi
         )
 
 
+async def purge_expired() -> dict[str, int]:
+    """Delete receipts and run files (downloads, screenshots) past their expiry."""
+    from sqlalchemy import delete
+
+    now = datetime.now(UTC)
+    async with sessionmaker()() as s, s.begin():
+        files = await s.execute(delete(RunFile).where(RunFile.expires_at < now))
+        receipts = await s.execute(delete(ReceiptRow).where(ReceiptRow.expires_at < now))
+    return {
+        "run_files": int(files.rowcount or 0),  # type: ignore[attr-defined]  # CursorResult
+        "receipts": int(receipts.rowcount or 0),  # type: ignore[attr-defined]
+    }
+
+
 @celery_app.task(name="kural.cleanup_receipts")  # type: ignore[untyped-decorator]
-def cleanup_receipts() -> None:
-    """TODO: schedule via celery beat; deletes receipts past expires_at."""
+def cleanup_receipts() -> dict[str, int]:
+    return asyncio.run(purge_expired())
 
-    async def _go() -> None:
-        from sqlalchemy import delete
 
-        async with sessionmaker()() as s, s.begin():
-            await s.execute(delete(ReceiptRow).where(ReceiptRow.expires_at < datetime.now(UTC)))
-
-    asyncio.run(_go())
+# Retention runs every 5 minutes (downloads expire after 15). Needs a `celery beat`
+# process alongside the worker; see docker-compose.yml.
+celery_app.conf.beat_schedule = {
+    "purge-expired": {"task": "kural.cleanup_receipts", "schedule": 300.0},
+}

@@ -114,3 +114,25 @@ def test_event_with_expires_at_serialises_unredacted() -> None:
     )
     json.dumps(d)  # must not raise (regression: datetime broke emit and stalled runs)
     assert d["expires_at"] == "2026-12-05T10:30:15Z"
+
+
+def test_signed_file_link_sig_redacted() -> None:
+    from kural.core.redaction import redact_text
+
+    out = redact_text("GET /files/abc?u=1&exp=99&sig=deadbeefcafe HTTP/1.1")
+    assert "deadbeefcafe" not in out and "sig=" in out
+
+
+def test_download_ready_ref_is_not_mangled_but_other_data_is() -> None:
+    from kural.contracts.events import RunEvent
+    from kural.executor.channels import sanitise_event
+
+    ref = "01a24788-fe2d-78a4-bfd6-5ea44d626e26"
+    d = sanitise_event(
+        RunEvent(
+            type="download.ready",
+            run_id="r",
+            data={"ref": ref, "kind": "pdf", "size": "614", "phone": "9876543210"},
+        )
+    )
+    assert d["data"] == {"ref": ref, "kind": "pdf", "size": "614"}  # unknown keys dropped
