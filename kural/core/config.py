@@ -1,0 +1,66 @@
+"""Settings, validated at startup (fail fast on missing/invalid config)."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Annotated, Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(".env", ".env.local"), env_prefix="", extra="ignore"
+    )
+
+    kural_env: Literal["dev", "test", "prod"] = "dev"
+    database_url: str = "postgresql+asyncpg://kural:kural@localhost:5432/kural"
+    redis_url: str = "redis://localhost:6379/0"
+    cors_origins: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["http://localhost:5173"]
+    )
+    jwt_secret: str = Field(min_length=32)
+    jwt_ttl_seconds: int = 3600
+    max_request_bytes: int = 64 * 1024
+
+    # Keys: "<version>:<base64>" comma-separated. Never committed.
+    # Only the API (Guard) process gets the private key; the executor container does not.
+    guard_signing_keys: str = ""
+    guard_public_keys: str
+    skill_signing_key: str = ""  # only needed by scripts/sign_skill.py
+    skill_public_keys: str
+    field_encryption_keys: str
+    audit_pepper: str = Field(min_length=16)
+
+    skills_dir: str = "skills"
+    proxy_url: str = ""
+    proxy_allowlist_path: str = "infra/squid/allowlist.txt"
+    chromium_path: str = ""
+    # Dev/test only: e.g. "MAP practice.kural.local 127.0.0.1" when running without compose.
+    browser_host_rules: str = ""
+    practice_site_url: str = "http://localhost:8081"
+    practice_site_host: str = "localhost"
+
+    confirm_timeout_s: int = 120
+    secret_timeout_s: int = 120
+    token_ttl_s: int = 60
+    secret_ttl_s: int = 30
+    receipt_retention_days: int = 90
+    celery_eager: bool = False
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split(cls, v: object) -> object:
+        if isinstance(v, str):
+            return [o.strip() for o in v.split(",") if o.strip()]
+        return v
+
+    @property
+    def is_dev(self) -> bool:
+        return self.kural_env in ("dev", "test")
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()

@@ -1,0 +1,77 @@
+from __future__ import annotations
+
+import io
+import json
+import logging
+
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from kural.core.logging import JsonFormatter
+from kural.core.redaction import MASK, RedactionFilter, redact_obj, redact_text, sensitive_values
+
+digits6 = st.text(alphabet="0123456789", min_size=6, max_size=16)
+emails = st.from_regex(r"[a-z]{1,8}\.[a-z]{1,5}@[a-z]{2,8}\.(com|in|org)", fullmatch=True)
+phones = st.from_regex(r"\+91 [6-9]\d{4} \d{5}", fullmatch=True)
+filler = st.text(alphabet=st.characters(whitelist_categories=("L", "Zs")), max_size=30)
+
+
+def _logged(msg: str, *args: object) -> str:
+    buf = io.StringIO()
+    h = logging.StreamHandler(buf)
+    h.setFormatter(JsonFormatter())
+    h.addFilter(RedactionFilter())
+    lg = logging.getLogger("t.redact")
+    lg.handlers = [h]
+    lg.propagate = False
+    lg.warning(msg, *args)
+    return buf.getvalue()
+
+
+@settings(max_examples=150)
+@given(pre=filler, secret=digits6, post=filler)
+def test_digit_runs_never_survive(pre: str, secret: str, post: str) -> None:
+    out = _logged("%s %s %s", pre, secret, post)
+    assert secret not in out
+
+
+@settings(max_examples=100)
+@given(e=emails, p=phones, pre=filler)
+def test_email_phone_never_survive(e: str, p: str, pre: str) -> None:
+    out = redact_text(f"{pre} {e} {p}")
+    assert e not in out and p not in out
+    assert p.replace(" ", "") not in out
+
+
+@settings(max_examples=100)
+@given(secret=st.text(alphabet="0123456789abcdefXYZ", min_size=4, max_size=12), pre=filler)
+def test_registered_secrets_never_survive(secret: str, pre: str) -> None:
+    sensitive_values.add(secret)
+    try:
+        out = _logged("value=%s %s", secret, pre)
+        assert secret not in json.loads(out)["msg"]
+    finally:
+        sensitive_values.discard(secret)
+
+
+def test_redact_obj_nested() -> None:
+    out = redact_obj({"a": ["call 9840012345", {"b": "x@y.com"}], "n": 3})
+    assert out == {"a": [f"call {MASK}", {"b": MASK}], "n": 3}
+
+
+def test_short_numbers_and_dates_kept() -> None:
+    assert redact_text("₹1,234.50 due 2026-12-15") == "₹1,234.50 due 2026-12-15"
+
+
+def test_exception_text_redacted() -> None:
+    buf = io.StringIO()
+    h = logging.StreamHandler(buf)
+    h.setFormatter(JsonFormatter())
+    lg = logging.getLogger("t.exc")
+    lg.handlers = [h]
+    lg.propagate = False
+    try:
+        raise ValueError("bad aadhaar 123412341234")
+    except ValueError:
+        lg.exception("boom")
+    assert "123412341234" not in buf.getvalue()

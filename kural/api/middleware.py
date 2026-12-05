@@ -1,0 +1,47 @@
+"""Hardening middleware: security headers, body-size cap, JSON-only, request ids."""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
+
+from kural.core.ids import new_id
+from kural.core.logging import request_id_var
+
+SECURITY_HEADERS = {
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "microphone=(self), camera=(), geolocation=(), payment=()",
+    "X-Frame-Options": "DENY",
+    "Cache-Control": "no-store",
+}
+
+
+class HardeningMiddleware(BaseHTTPMiddleware):
+    def __init__(self, app: object, max_bytes: int) -> None:
+        super().__init__(app)  # type: ignore[arg-type]
+        self.max_bytes = max_bytes
+
+    async def dispatch(
+        self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        request_id_var.set(str(new_id()))
+        if request.method in ("POST", "PUT", "PATCH"):
+            cl = request.headers.get("content-length")
+            if cl and int(cl) > self.max_bytes:
+                return JSONResponse({"detail": "request too large"}, status_code=413)
+            body = await request.body()
+            if len(body) > self.max_bytes:
+                return JSONResponse({"detail": "request too large"}, status_code=413)
+            ctype = request.headers.get("content-type", "")
+            if body and not ctype.startswith("application/json"):
+                return JSONResponse({"detail": "JSON only"}, status_code=415)
+        resp = await call_next(request)
+        for k, v in SECURITY_HEADERS.items():
+            resp.headers.setdefault(k, v)
+        return resp

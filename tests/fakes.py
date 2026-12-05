@@ -1,0 +1,79 @@
+"""Offline fakes for engine tests: in-memory channels and a scripted page driver."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+from kural.contracts.events import RunEvent
+from kural.contracts.skill import Locator, PostCondition
+from kural.executor.channels import sanitise_event
+from kural.guard.tokens import TokenKind
+
+
+class MemoryChannels:
+    def __init__(self) -> None:
+        self.events: list[dict[str, Any]] = []
+        self.pending: dict[tuple[str, str], dict[str, Any]] = {}
+        self.tokens: dict[tuple[str, str], dict[TokenKind, str]] = {}
+        self.secrets: dict[tuple[str, str], str] = {}
+        self.on_pending: Any = None  # callback(run, step, record) -> None
+
+    async def emit(self, ev: RunEvent) -> None:
+        self.events.append(sanitise_event(ev))
+
+    async def set_pending(self, run: str, step: str, record: dict[str, Any], ttl: int) -> None:
+        self.pending[(run, step)] = record
+        if self.on_pending:
+            self.on_pending(run, step, record)
+
+    async def clear_pending(self, run: str, step: str) -> None:
+        self.pending.pop((run, step), None)
+
+    async def wait_tokens(self, run, step, kinds, timeout_s):
+        await asyncio.sleep(0)
+        return self.tokens.pop((run, step), None) or None
+
+    async def wait_secret(self, run, step, timeout_s):
+        await asyncio.sleep(0)
+        return self.secrets.pop((run, step), None)
+
+    def types(self) -> list[str]:
+        return [e["type"] for e in self.events]
+
+
+class FakeDriver:
+    def __init__(
+        self,
+        texts: dict[str, str] | None = None,
+        post_ok: bool = True,
+        url: str = "http://practice.kural.local:8081/",
+    ) -> None:
+        self.calls: list[tuple[str, Any, Any]] = []
+        self.texts = texts or {}
+        self.post_ok = post_ok
+        self.url = url
+
+    async def goto(self, url, timeout_ms):
+        self.calls.append(("goto", url, None))
+
+    async def fill(self, loc: Locator, value: str, timeout_ms):
+        self.calls.append(("fill", loc, value))
+
+    async def select(self, loc, value, timeout_ms):
+        self.calls.append(("select", loc, value))
+
+    async def click(self, loc, timeout_ms):
+        self.calls.append(("click", loc, None))
+
+    async def wait_for(self, loc, timeout_ms):
+        self.calls.append(("wait_for", loc, None))
+
+    async def text_of(self, loc: Locator, timeout_ms):
+        return self.texts[loc.name or loc.label or loc.text or ""]
+
+    async def check_post(self, post: PostCondition, timeout_ms):
+        return self.post_ok
+
+    def current_url(self):
+        return self.url

@@ -1,0 +1,23 @@
+# Read-only skill: look up the current bill on the local practice site.
+id: practice_bill_status
+version: 1
+title:
+  ta: "மின் கட்டண நிலை (பயிற்சி)"
+  en: "Electricity bill status (practice)"
+domain_allowlist: [practice.kural.local]
+slots:
+  service_number: {type: digits, length: 12, pii: true, speak_as: last4, source: profile}
+steps:
+  - {id: open_bill, action: goto, url: "http://practice.kural.local:8081/bill", risk: read,
+     post: {text_visible: "Service number"}}
+  - {id: enter_service, action: fill, locator: {label: "Service number"}, value: "{service_number}", risk: read}
+  - {id: lookup, action: click, locator: {role: button, name: "Check bill"}, risk: read,
+     post: {text_visible: "Bill details"}}
+  - {id: read_amount, action: extract, locator: {role: status, name: "Amount due"}, extract_as: amount}
+  - {id: read_due, action: extract, locator: {role: status, name: "Due date"}, extract_as: due_date}
+extract:
+  amount: {locator: {role: status, name: "Amount due"}, type: currency}
+  due_date: {locator: {role: status, name: "Due date"}, type: date}
+speak:
+  ta: "சேவை எண் {service_number} க்கான கட்டணம் {amount} ரூபாய். கடைசி தேதி {due_date}."
+  en: "The bill for service number {service_number} is {amount} rupees, due on {due_date}."
