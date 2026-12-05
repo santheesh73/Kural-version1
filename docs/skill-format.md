@@ -31,8 +31,10 @@ Unknown fields are rejected everywhere (`extra="forbid"`).
 Resolution (`kural/profile/service.py`, the only code that decrypts profile fields):
 the run's own slot value first, then the saved profile value when `profile_field` is
 set; otherwise the run fails closed. Every resolved value must pass `accepts()` (length,
-digits, choices, pattern) before it is typed. Slots with a `profile_field` are not shown
-to the planner (it never asks for or sees them). A `pii` slot may not be `speak_as: full`.
+digits, choices, pattern) before it is typed. The planner sees slot *specs* only (type,
+length, choices, the English `ask`, "may come from saved profile"), never profile
+values; the dialog offers a saved value by its last 4 and asks with the slot's `ask`
+otherwise (`docs/planner.md`). A `pii` slot may not be `speak_as: full`.
 
 ## Step
 `id`, `action: goto|fill|click|select|check|wait_for|extract|download`, `url?` (goto

@@ -1,4 +1,4 @@
-"""Planner-facing catalog: just ids, titles and user-sayable slot names. No side effects."""
+"""Planner-facing catalogue built from signed, published skills. No side effects."""
 
 from __future__ import annotations
 
@@ -12,12 +12,13 @@ def to_catalog(skills: Iterable[Skill]) -> dict[str, CatalogEntry]:
     return {
         s.id: CatalogEntry(
             skill_id=s.id,
-            title_en=s.title.en,
-            title_ta=s.title.ta,
-            # Profile-backed slots are filled from the encrypted profile at run time;
-            # the planner never sees or asks for them (keeps PII out of LLM prompts).
-            user_slots=tuple(n for n, sp in s.slots.items() if sp.profile_field is None),
-            choices={n: tuple(sp.choices or ()) for n, sp in s.slots.items() if sp.choices},
+            title=s.title,
+            description=s.description,
+            # Authored examples only (no PII by skill review); a few per language.
+            examples=tuple(s.example_utterances.en[:3] + s.example_utterances.ta[:3]),
+            # Slot *specs* only. Profile-backed slots are listed so the dialog can offer
+            # the saved value ("ending 4417?"); the planner never sees profile values.
+            slots=dict(s.slots),
         )
         for s in skills
     }

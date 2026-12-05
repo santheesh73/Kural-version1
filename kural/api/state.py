@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import timedelta
-from typing import Any, Protocol
+from typing import Protocol
 
 from celery import Celery
 from redis.asyncio import Redis
@@ -20,13 +20,10 @@ from kural.crypto.keyring import KeyRing
 from kural.guard.minting import TokenMinter
 from kural.guard.policy import RedisRateLimiter
 from kural.guardian.pairing import FakeNotifier, GuardianNotifier
-from kural.planner.planner import FakePlanner
+from kural.llm.factory import build_planner
+from kural.planner.planner import Planner
 from kural.voice.factory import build_stt, build_tts
 from kural.voice.interfaces import STT, TTS
-
-
-class Planner(Protocol):
-    def propose(self, utterance: str, catalog: Any) -> Any: ...
 
 
 class Dispatcher(Protocol):
@@ -98,7 +95,7 @@ def build_state(settings: Settings, sm: async_sessionmaker[AsyncSession]) -> App
         cipher=FieldCipher(KeyRing.parse(settings.field_encryption_keys, expected_len=32)),
         minter=minter,
         skill_ring=KeyRing.parse(settings.skill_public_keys, expected_len=32),
-        planner=FakePlanner(),  # TODO: LLMPlanner(ProviderLLM()) behind a flag
+        planner=build_planner(settings),
         dispatcher=CeleryDispatcher(settings.redis_url),
         notifier=FakeNotifier(),  # TODO: WhatsApp/web-push notifier
         limiter=RedisRateLimiter(redis),

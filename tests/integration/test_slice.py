@@ -19,9 +19,20 @@ CANARY = "Zq9canaryPIN"
 
 
 def _start(client: Any, auth: dict[str, str], utterance: str) -> str:
+    """Start a run; accept the saved-profile offer ("ending 9 0 1 2?") when asked."""
     r = client.post("/runs", headers=auth, json={"utterance": utterance, "lang": "en"})
-    assert r.status_code == 200, r.text
-    body = r.json()
+    for _ in range(3):
+        assert r.status_code == 200, r.text
+        body = r.json()
+        if body["status"] != "needs_input":
+            break
+        assert body["expect"] == "profile_offer", body
+        assert "ending " in body["say"]["en"]
+        r = client.post(
+            "/runs",
+            headers=auth,
+            json={"utterance": "yes", "lang": "en", "dialog_id": body["dialog_id"]},
+        )
     assert body["status"] == "started", body
     return str(body["run_id"])
 
@@ -223,15 +234,13 @@ def test_secret_canary_never_leaks(client, auth) -> None:
 
     st = client.app.state.kural
     llm = FakeLLM(
-        json.dumps(
-            {
-                "skill_id": "practice_submit_request",
-                "slots": {"request_type": "meter_check"},
-                "missing_slots": [],
-                "clarifying_question": None,
-                "confidence": 0.9,
-            }
-        )
+        {
+            "skill_id": "practice_submit_request",
+            "slots": {"request_type": "meter_check"},
+            "confidence": 0.9,
+            "alternative": "none",
+            "language": "en",
+        }
     )
     old = st.planner
     st.planner = LLMPlanner(llm)

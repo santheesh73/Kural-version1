@@ -100,6 +100,24 @@ class Settings(BaseSettings):
     voice_stt_per_min: int = 40
     voice_tts_per_min: int = 60
 
+    # Planner. "fake" = deterministic keyword planner (dev/CI default). Real providers:
+    # "openai" (any OpenAI-compatible endpoint; Groq is the chosen one), "anthropic",
+    # "ollama". Endpoint, model and key come from the environment only.
+    planner_provider: Literal["fake", "openai", "anthropic", "ollama"] = "fake"
+    llm_base_url: str = ""
+    llm_api_key: str = ""
+    llm_model: str = ""
+    llm_timeout_s: float = 8.0
+    # On a provider outage (not on bad output) fall back to the keyword planner.
+    planner_keyword_fallback: bool = True
+    # Confidence bands: >= high runs; >= low asks "did you mean X?"; below asks to
+    # rephrase. Planner turns per user per minute (LLM calls cost money).
+    planner_confidence_high: float = 0.75
+    planner_confidence_low: float = 0.4
+    planner_per_min: int = 30
+    # A half-finished conversation (one question at a time) is kept this long.
+    dialog_ttl_s: int = 300
+
     # Per-IP rate limits. X-Forwarded-For is trusted only from these CIDRs (e.g. the
     # local reverse proxy); empty = use the direct peer address.
     ip_rate_limit_enabled: bool = True

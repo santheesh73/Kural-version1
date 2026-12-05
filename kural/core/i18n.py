@@ -33,6 +33,34 @@ MESSAGES: dict[str, Bilingual] = {
         ta="உறுதிப்படுத்த, மீண்டும் ஒருமுறை ஆம் என்று சொல்லுங்கள்.",
         en="To be sure, please say yes once more.",
     ),
+    "dialog.no_match": Bilingual(
+        ta="மன்னிக்கவும், அது எனக்குப் புரியவில்லை.", en="Sorry, I didn't understand."
+    ),
+    "dialog.rephrase": Bilingual(
+        ta="மன்னிக்கவும், புரியவில்லை. வேறு வார்த்தைகளில் சொல்ல முடியுமா?",
+        en="Sorry, I didn't understand. Could you say it another way?",
+    ),
+    "dialog.did_you_mean": Bilingual(
+        ta="நீங்கள் கேட்பது: {title}. சரியா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
+        en="Do you want: {title}? Please say yes or no.",
+    ),
+    "dialog.use_saved": Bilingual(
+        ta="சேமித்து வைத்த {last4} இல் முடியும் எண்ணைப் பயன்படுத்தட்டுமா?",
+        en="Shall I use your saved number ending {last4}?",
+    ),
+    "dialog.retry": Bilingual(ta="அது சரியாகத் தெரியவில்லை.", en="That didn't sound right."),
+    "dialog.silence": Bilingual(ta="எனக்கு எதுவும் கேட்கவில்லை.", en="I didn't hear anything."),
+    "dialog.too_long": Bilingual(
+        ta="மன்னிக்கவும், மீண்டும் முதலிலிருந்து தொடங்குவோம்.",
+        en="Sorry, let's start again from the beginning.",
+    ),
+    "dialog.expired": Bilingual(
+        ta="நேரம் முடிந்துவிட்டது. மீண்டும் சொல்லுங்கள்.",
+        en="That took too long. Please tell me again.",
+    ),
+    "dialog.busy": Bilingual(
+        ta="கொஞ்ச நேரம் கழித்து முயற்சிக்கவும்.", en="Please try again in a little while."
+    ),
     "confirm.gave_up": Bilingual(
         ta="உறுதி கிடைக்கவில்லை, அதனால் எதையும் சமர்ப்பிக்கவில்லை.",
         en="I didn't get a clear yes, so I have not submitted anything.",

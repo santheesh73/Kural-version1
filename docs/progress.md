@@ -133,3 +133,35 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
 - `make bench-voice` latency harness. TS client generator now handles binary
   responses (`Blob`). Import contract: voice ↛ executor/planner/minting/DB/profile/API.
 - Tests: 295 unit, 46 integration (+1 skipped), 14 frontend.
+
+## Phase 6 — planner (branch `claude/phase6-planner-*`)
+- **LLM adapters** (`kural/llm`, injected; planner stays pure): OpenAI-compatible
+  (primary: Llama on Groq), Anthropic Messages, Ollama — all with one forced tool call;
+  models/endpoints/keys from env only; key header only, no redirects, size cap, no
+  prompt/response logging. `PLANNER_PROVIDER=fake` stays the default (no key yet).
+- **Planner**: catalogue prompt (titles, descriptions, example utterances, slot specs);
+  closed tool schema; **PII placeholdering** (numbers/ids/e-mails → `⟦NUM1⟧`) before
+  every prompt, restored only after validation; strict validation (model may not write
+  digits; unknown skill/slot/choice/alternative/placeholder rejected, never fixed);
+  keyword planner (also fills matching digit slots) + fallback on provider outage only.
+- **Dialog** (`kural/dialog`): confidence bands (run / "did you mean X?" top-2 yes/no /
+  rephrase once); one question at a time in skill order; saved-profile offer by last 4
+  ("ending 9 0 1 2?") without decrypting; skill-authored questions only; deterministic
+  yes/no; slot values must pass `accepts()` or are re-asked; bounded retries/turns;
+  stop at any turn.
+- **API**: `POST /runs` carries the conversation (`dialog_id`, `expect`, `say`); state
+  encrypted in Redis (AAD bound to user + id, 5-min TTL, deleted on finish); per-user
+  planner quota; `busy` on outage without fallback. Typed `StartRunResponse` → TS.
+- **PWA**: Home continues the conversation and shows Yes/No buttons for yes/no
+  questions; Practice Mode hands its sample request to Home.
+- **Recorded-response suite**: 20 cases (Tamil/English/Tanglish, numbers, ambiguity,
+  out of scope, injection, misbehaving output) replayed through the real planner;
+  `make record-planner` re-records against a live provider into
+  `tests/fixtures/planner/recorded/` (responses are synthetic until a key exists).
+- Import contracts: planner ↛ `kural.llm`/`kural.dialog`; new `kural.llm` and
+  `kural.dialog` contracts (11 total). Worker/beat containers get `LLM_API_KEY` and
+  `SARVAM_API_KEY` blanked.
+- Docs: `docs/planner.md` (new), security controls 50–56, threat-model rows + residual
+  risks (names/addresses not masked; adapters unverified with a real key).
+- Tests: 376 unit, 55 integration (+1 skipped), 15 frontend; E2E updated for the
+  saved-number offer and spoken service number.
