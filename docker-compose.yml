@@ -1,0 +1,97 @@
+# Local development stack. Deployment-ready images; no deployment config here.
+name: kural
+
+x-py-env: &py-env
+  env_file: [.env, .env.local]
+  environment:
+    DATABASE_URL: postgresql+asyncpg://kural:kural@postgres:5432/kural
+    REDIS_URL: redis://redis:6379/0
+    BROWSER_HOST_RULES: ""
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: kural, POSTGRES_PASSWORD: kural, POSTGRES_DB: kural }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    ports: ["5432:5432"]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kural"]
+      interval: 5s
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]  # secrets must not persist
+    ports: ["6379:6379"]
+    networks: [backend]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s }
+
+  practice_site:
+    build: { context: ., dockerfile: infra/docker/python.Dockerfile, target: practice_site }
+    networks:
+      sites:
+        aliases: [practice.kural.local]
+    ports: ["8081:8081"]
+
+  proxy:
+    image: ubuntu/squid:6.6-24.04_beta
+    volumes:
+      - ./infra/squid/squid.conf:/etc/squid/squid.conf:ro
+      - ./infra/squid/allowlist.txt:/etc/squid/allowlist.txt:ro
+    networks: [egress, sites, internet]
+
+  api:
+    build: { context: ., dockerfile: infra/docker/python.Dockerfile, target: api }
+    <<: *py-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    volumes: [./skills:/app/skills:ro, ./infra/squid/allowlist.txt:/app/infra/squid/allowlist.txt:ro]
+    ports: ["8000:8000"]
+    networks: [backend, frontend]
+
+  worker:
+    build: { context: ., dockerfile: infra/docker/python.Dockerfile, target: worker }
+    env_file: [.env, .env.local]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://kural:kural@postgres:5432/kural
+      REDIS_URL: redis://redis:6379/0
+      PROXY_URL: http://proxy:3128
+      BROWSER_HOST_RULES: ""
+      # The executor never holds private signing keys: it can verify, never mint.
+      GUARD_SIGNING_KEYS: ""
+      SKILL_SIGNING_KEY: ""
+    depends_on: [postgres, redis, proxy]
+    volumes: [./infra/squid/allowlist.txt:/app/infra/squid/allowlist.txt:ro]
+    read_only: true
+    tmpfs: ["/tmp:size=512m", "/home/kural:size=256m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    shm_size: 512m
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 2g, pids: 512 }
+    # Only backend (db/redis) + egress (proxy). No direct route to the internet.
+    networks: [backend, egress]
+
+  pwa:
+    build: { context: ., dockerfile: infra/docker/web.Dockerfile, args: { APP: pwa } }
+    depends_on: [api]
+    ports: ["5173:8080"]
+    networks: [frontend]
+
+  admin:
+    build: { context: ., dockerfile: infra/docker/web.Dockerfile, args: { APP: admin } }
+    depends_on: [api]
+    ports: ["5174:8080"]
+    networks: [frontend]
+
+networks:
+  backend: { internal: true }
+  egress: { internal: true }
+  sites: { internal: true }
+  frontend: {}
+  internet: {}
+
+volumes:
+  pgdata: {}

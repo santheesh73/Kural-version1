@@ -1,0 +1,20 @@
+# Services for integration tests (CI or local): postgres + redis only. Tests start the
+# practice site, worker and API themselves (see tests/integration/conftest.py).
+name: kural-test
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: kural, POSTGRES_PASSWORD: kural, POSTGRES_DB: kural_test }
+    ports: ["5432:5432"]
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U kural"], interval: 2s }
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 2s }
+  proxy:
+    image: ubuntu/squid:6.6-24.04_beta
+    volumes:
+      - ./infra/squid/squid.conf:/etc/squid/squid.conf:ro
+      - ./infra/squid/allowlist.txt:/etc/squid/allowlist.txt:ro
+    ports: ["3128:3128"]

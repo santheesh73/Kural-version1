@@ -81,7 +81,7 @@ def request_form() -> HTMLResponse:
 def request_submit(
     service_number: str = Form(...), request_type: str = Form(...), pin: str = Form(...)
 ) -> HTMLResponse:
-    if service_number not in BILLS or not pin.isdigit():
+    if service_number not in BILLS or not pin.isalnum():
         return page("Error", "<p role='alert'>Invalid details</p>")
     ref = f"KR-{secrets.randbelow(9000) + 1000}"
     # Never store the PIN — even on a fake site.

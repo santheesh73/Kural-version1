@@ -1,0 +1,56 @@
+# CLAUDE.md — Kural v1
+
+Kural is a Tamil/English voice agent that runs **compiled, signed website workflows
+("skills")** for visually impaired and elderly users, then speaks the result.
+
+## The one rule
+**The LLM proposes; it never acts.** The planner outputs only `{skill_id, slots}`
+(`kural/contracts/planner.py`). The executor only runs **published, signature-verified**
+skills. Every `write`/`irreversible` step needs a single-use Ed25519 token minted by the
+Guard, bound to the exact values typed (`values_hash`). Irreversible steps need a user
+**and** a guardian token. These are enforced in code, never by prompt.
+
+## Module boundaries (enforced by `import-linter`, see `pyproject.toml`)
+- `kural.planner` must not import executor/db/crypto/guard/api/audit/receipts or any
+  network/browser/DB library. It is a pure function of (utterance, catalog).
+- `kural.executor` must not import `kural.planner`; it holds only the Guard **public** key.
+- Only `kural.guard.minting` mints tokens; only the API (Guard) process imports it and
+  only it gets `GUARD_SIGNING_KEYS`. The worker container gets an empty value.
+- `kural.contracts` is the source of truth; TS types are generated (`make gen-types`).
+
+## Layout
+`kural/{core,contracts,db,api,auth,voice,planner,guard,crypto,audit,skills,executor,
+repair,guardian,receipts}`, `skills/` (YAML; `.sig` generated per-developer, gitignored),
+`practice_site/` (fake bill site with a hidden prompt-injection string), `apps/pwa`,
+`apps/admin`, `e2e/`, `infra/`, `scripts/`, `docs/`.
+
+## Run / test (local only)
+```
+make setup && make keys && make migrate && make seed     # needs postgres + redis
+make up            # full docker compose stack
+make lint type test
+make test-int      # postgres+redis+chromium; starts worker+practice site itself
+make e2e           # Playwright drives the PWA end to end
+```
+Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if needed and
+`BROWSER_HOST_RULES="MAP practice.kural.local 127.0.0.1"`.
+
+## Conventions
+- Python 3.12, `mypy --strict`, ruff; no `Any` in services without a comment saying why.
+- Small typed functions; comment the **why** of every security decision.
+- Money is a string (`"1234.50"`), never float. Timestamps UTC. IDs UUIDv7.
+- All user-facing strings are bilingual `{ta, en}`; Tamil first.
+
+## Security do / don't
+- **Never** log, emit, store or send to the planner/LLM a secret or full PII. Use
+  `last4`/`masked_value`. Redaction (`kural/core/redaction.py`) is a backstop, not a licence.
+- **Never** add CSS/XPath locators. Locators are `{role,name}`, `{label}` or `{text}`.
+- **Never** let page text reach the planner; extracted text only goes through typed parsers.
+- **Never** let the planner import side-effectful modules; never "fix up" invalid proposals.
+- **Every new write/irreversible step needs token tests** (no token, wrong values, replay,
+  and guardian where irreversible) — copy the patterns in `tests/unit/test_engine.py`.
+- New hosts in a skill must be in the generated proxy ACL (`make gen-acl`) or it won't load.
+- Confirmation is the deterministic matcher in `kural/guard/confirm.py` — never an LLM.
+- Secrets: client → `POST /runs/{id}/steps/{step}/secret` → Redis (30 s TTL) → executor
+  GETDEL → typed. No other path.
+- No deployment scripts, cloud config or hosting instructions in this repo.

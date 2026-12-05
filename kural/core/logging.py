@@ -39,3 +39,8 @@ def configure_logging(level: int = logging.INFO) -> None:
     handler.setFormatter(JsonFormatter())
     handler.addFilter(RedactionFilter())
     root.handlers = [handler]
+    # Third-party loggers with their own handlers (uvicorn access log, celery) get the
+    # same redaction filter, so nothing reaches a sink unfiltered.
+    for name in ("uvicorn", "uvicorn.access", "uvicorn.error", "celery", "celery.task"):
+        for h in logging.getLogger(name).handlers:
+            h.addFilter(RedactionFilter())

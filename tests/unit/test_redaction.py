@@ -75,3 +75,9 @@ def test_exception_text_redacted() -> None:
     except ValueError:
         lg.exception("boom")
     assert "123412341234" not in buf.getvalue()
+
+
+def test_jwt_and_token_params_redacted() -> None:
+    jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.abcdefghijklmnop"
+    out = redact_text(f"GET /runs/x/events?access_token={jwt}&a=1 auth {jwt}")
+    assert jwt not in out and "access_token=[REDACTED]" in out

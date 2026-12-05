@@ -105,7 +105,10 @@ async def run_status(
 @router.websocket("/{run_id}/events")
 async def run_events(ws: WebSocket, run_id: str) -> None:
     st: AppState = ws.app.state.kural
-    token = ws.query_params.get("access_token", "")
+    # Token travels in Sec-WebSocket-Protocol ("kural.bearer, <jwt>"), never in the URL,
+    # so it can't end up in access logs or proxies.
+    protos = [p.strip() for p in ws.headers.get("sec-websocket-protocol", "").split(",")]
+    token = protos[1] if len(protos) == 2 and protos[0] == "kural.bearer" else ""
     try:
         user = user_from_token(st, token)
     except HTTPException:
@@ -117,7 +120,7 @@ async def run_events(ws: WebSocket, run_id: str) -> None:
         except HTTPException:
             await ws.close(code=4404)
             return
-    await ws.accept()
+    await ws.accept(subprotocol="kural.bearer")
     pubsub = st.redis.pubsub()
     await pubsub.subscribe(f"kural:run:{run_id}")
     sent = 0
