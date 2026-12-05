@@ -25,4 +25,10 @@ class Receipt(Strict):
     outcome: Literal["succeeded", "blocked", "failed", "cancelled"]
     spoken_summary: Bilingual
     actions: list[ReceiptAction]
-    screenshot_ref: str | None = None
+    skill_version: int = Field(ge=1)
+    # True if any step used a reviewed repair (locator change) during this run.
+    repaired: bool = False
+    # Encrypted screenshot references (secret fields masked before capture).
+    screenshot_refs: list[str] = Field(default_factory=list)
+    # Receipts are deleted after this time per the retention policy.
+    expires_at: datetime | None = None

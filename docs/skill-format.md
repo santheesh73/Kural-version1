@@ -10,32 +10,49 @@ A skill is one task on one website, compiled into fixed steps. Schema:
 | `id` | `^[a-z][a-z0-9_]{2,63}$` | unique |
 | `version` | int ≥ 1 | bump on every change (tokens bind to it) |
 | `title` | `{ta, en}` | spoken in read-backs |
+| `description` | `{ta, en}` | shown to the planner catalogue and the admin |
+| `example_utterances` | `{ta: [..], en: [..]}` | planner few-shot hints (no PII) |
+| `official_domains` | list[hostname] | the real service's own domains (scam shield + admin review) |
+| `tos_reviewed` | `{url, reviewed_on, notes}` | **required**: every skill records its ToS review |
+| `requires_login` | bool | default false |
 | `domain_allowlist` | list[hostname] | every `goto` host must be here; must be in the proxy ACL |
 | `slots` | name → SlotSpec | |
 | `steps` | list[Step] (≥1) | ordered, unique `id`s |
 | `extract` | name → `{locator, type: currency\|date\|text\|number}` | |
 | `speak` | `{ta, en}` templates | may only reference `extract` names and slot names |
+| `on_failure` | `{ta, en}` plain text | spoken when the run fails/blocks (no templates: internal reasons are never read out) |
 Unknown fields are rejected everywhere (`extra="forbid"`).
 
 ## SlotSpec
-`type: digits|text|date|choice`, `length?`, `pii: bool`, `speak_as: full|last4|digits`,
-`source: user|profile`, `choices?`. **Profile** slots come from the user's encrypted
-profile and are never shown to the planner. A PII profile slot may not be `speak_as: full`.
+`type: digits|text|date|choice|enum`, `length?`, `pattern?` (full-match regex),
+`choices?` (required for choice/enum), `pii: bool`, `speak_as: full|last4|digits`,
+`profile_field?`, `ask: {ta, en}` (the one clarifying question for this slot).
+
+Resolution (`kural/profile/service.py`, the only code that decrypts profile fields):
+the run's own slot value first, then the saved profile value when `profile_field` is
+set; otherwise the run fails closed. Every resolved value must pass `accepts()` (length,
+digits, choices, pattern) before it is typed. Slots with a `profile_field` are not shown
+to the planner (it never asks for or sees them). A `pii` slot may not be `speak_as: full`.
 
 ## Step
-`id`, `action: goto|fill|click|select|wait_for|extract`, `url?` (goto only), `locator?`,
+`id`, `action: goto|fill|click|select|check|wait_for|extract|download`, `url?` (goto
+only), `locator?` (required for fill/click/select/check/extract/download),
 `value?` (template: `{slot_name}` only — no attribute access, format specs or conversions),
-`risk: read|write|irreversible`, `secret: bool`, `post?` `{url_matches?, text_visible?,
-element_visible?}`, `timeout_ms` (100–120000), `extract_as?` (extract steps).
+`risk: read|write|irreversible`, `secret: bool`, `guardian_required: bool`,
+`progress?: {ta, en}` (spoken while the step runs), `post?` `{url_matches?,
+text_visible?, element_visible?, download_present?}`, `timeout_ms` (100–120000),
+`extract_as?` (extract steps).
 
 Rules (enforced + tested in `tests/unit/test_skill_schema.py`):
 - `goto` URL must be http(s) and its host in `domain_allowlist`.
-- **Locators are semantic only**: exactly one of `{role, name}`, `{label}`, `{text}`.
+- **Locators are semantic only**: exactly one of `{role, name}`, `{label}`, `{text}`,
+  `{placeholder}`.
   Anything that smells like CSS/XPath (`#id`, `.class`, `//`, `[attr]`, `css=`, `>>`…) is rejected.
 - `secret: true` ⇒ `action: fill` and **no** `value` (the value only comes from the
   one-time secret channel).
 - `write` steps require a user token; `irreversible` steps require user **and** guardian.
   The token is bound to `values_hash` of everything typed so far in the run.
+- `irreversible` ⇒ `guardian_required: true`; `guardian_required` is invalid on `read` steps.
 
 ## Annotated example
 ```yaml

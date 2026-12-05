@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal
 
 from kural.contracts.common import Bilingual, Strict
@@ -17,6 +18,10 @@ EventType = Literal[
     "result.ready",
     "run.finished",
     "run.blocked",
+    "run.cancelled",
+    "clarify.required",
+    "guardian.pending",
+    "guardian.result",
 ]
 
 
@@ -33,3 +38,7 @@ class RunEvent(Strict):
     data: dict[str, Any] | None = None
     reason: str | None = None
     requires: list[Literal["user", "guardian"]] | None = None
+    # confirm.required / guardian.pending: when the pending token window closes.
+    expires_at: datetime | None = None
+    # guardian.result
+    decision: Literal["approved", "denied", "expired"] | None = None

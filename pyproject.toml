@@ -22,6 +22,10 @@ dependencies = [
   "httpx>=0.27",
   "uuid6>=2024.7.10",
   "python-multipart>=0.0.9",
+  "prometheus-client>=0.26.0",
+  "opentelemetry-sdk>=1.46.1",
+  "opentelemetry-exporter-otlp-proto-http>=1.46.1",
+  "opentelemetry-instrumentation-fastapi>=0.67b1",
 ]
 
 [dependency-groups]
@@ -93,6 +97,18 @@ name = "Executor never imports planner"
 type = "forbidden"
 source_modules = ["kural.executor"]
 forbidden_modules = ["kural.planner"]
+
+[[tool.importlinter.contracts]]
+name = "Profile, consent and forge are side-effect-free of the browser and the guard"
+type = "forbidden"
+source_modules = ["kural.profile", "kural.consent", "kural.forge", "kural.core.i18n"]
+forbidden_modules = ["kural.executor", "kural.planner", "kural.guard.minting", "playwright"]
+
+[[tool.importlinter.contracts]]
+name = "Planner never reads the profile"
+type = "forbidden"
+source_modules = ["kural.planner"]
+forbidden_modules = ["kural.profile", "kural.consent"]
 
 [[tool.importlinter.contracts]]
 name = "Only guard mints tokens (minting module is private to guard + api)"

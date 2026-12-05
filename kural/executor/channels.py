@@ -20,11 +20,21 @@ from kural.contracts.events import RunEvent
 from kural.core.redaction import redact_obj
 from kural.guard.tokens import TokenKind
 
-_NO_REDACT = {"type", "run_id", "step_id", "seq", "input_kind", "requires"}
+_NO_REDACT = {
+    "type",
+    "run_id",
+    "step_id",
+    "seq",
+    "input_kind",
+    "requires",
+    "expires_at",
+    "decision",
+}
 
 
 def sanitise_event(ev: RunEvent) -> dict[str, Any]:
-    d = ev.model_dump(exclude_none=True)
+    # JSON mode: datetimes (expires_at) must serialise to ISO strings for Redis/WS.
+    d = ev.model_dump(mode="json", exclude_none=True)
     return {k: (v if k in _NO_REDACT else redact_obj(v)) for k, v in d.items()}
 
 

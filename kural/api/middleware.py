@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Awaitable, Callable
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from kural.core.ids import new_id
 from kural.core.logging import request_id_var
+from kural.core.observability import HTTP_LATENCY, HTTP_REQUESTS
 
 SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
@@ -45,3 +48,32 @@ class HardeningMiddleware(BaseHTTPMiddleware):
         for k, v in SECURITY_HEADERS.items():
             resp.headers.setdefault(k, v)
         return resp
+
+
+class MetricsMiddleware:
+    """Counts requests by route *template* so ids in paths never become labels."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        status = {"code": 500}
+
+        async def _send(msg: Message) -> None:
+            if msg["type"] == "http.response.start":
+                status["code"] = int(msg["status"])
+            await send(msg)
+
+        start = time.perf_counter()
+        try:
+            await self.app(scope, receive, _send)
+        finally:
+            route = scope.get("route")
+            # Unmatched paths collapse to one label (stops cardinality blow-up / probing).
+            tmpl = getattr(route, "path", "unmatched")
+            method = scope.get("method", "")
+            HTTP_REQUESTS.labels(method, tmpl, str(status["code"])).inc()
+            HTTP_LATENCY.labels(method, tmpl).observe(time.perf_counter() - start)

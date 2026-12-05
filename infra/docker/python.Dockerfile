@@ -26,7 +26,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
     && playwright install --with-deps chromium && chmod -R a+rX /opt/pw-browsers \
     && rm -rf /var/lib/apt/lists/*
 USER kural
-CMD ["celery", "-A", "kural.executor.tasks", "worker", "--loglevel=INFO", "--concurrency=2"]
+CMD ["celery", "-A", "kural.executor.tasks", "worker", "--loglevel=INFO", "--concurrency=1"]
 
 FROM base AS practice_site
 USER kural

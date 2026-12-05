@@ -4,7 +4,7 @@ from typing import Literal
 
 from kural.contracts.common import Strict
 
-Actor = Literal["user", "guard", "executor", "admin", "system"]
+Actor = Literal["user", "guard", "executor", "admin", "system", "guardian", "repair"]
 
 
 class AuditEvent(Strict):

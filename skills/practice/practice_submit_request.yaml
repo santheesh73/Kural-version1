@@ -5,10 +5,31 @@ version: 1
 title:
   ta: "சேவை கோரிக்கை சமர்ப்பிப்பு (பயிற்சி)"
   en: "Submit service request (practice)"
+description:
+  ta: "பயிற்சி தளத்தில் மீட்டர் சோதனை, பெயர் மாற்றம் அல்லது புதிய இணைப்பு கோரிக்கை அனுப்பும்."
+  en: "Submits a meter check, name change or new connection request on the practice site."
+example_utterances:
+  ta: ["மீட்டர் செக் பண்ண கோரிக்கை போடு", "பெயர் மாற்ற கோரிக்கை"]
+  en: ["Request a meter check", "I want to change the name on my connection"]
+official_domains: [practice.kural.local]
+tos_reviewed:
+  url: "http://practice.kural.local:8081/terms"
+  reviewed_on: "2026-12-05"
+  notes: "Kural's own local practice site; automation explicitly permitted."
+requires_login: false
 domain_allowlist: [practice.kural.local]
 slots:
-  service_number: {type: digits, length: 12, pii: true, speak_as: last4, source: profile}
-  request_type: {type: choice, choices: [meter_check, name_change, new_connection], source: user}
+  service_number:
+    type: digits
+    length: 12
+    pii: true
+    speak_as: last4
+    profile_field: service_number
+    ask: {ta: "உங்கள் 12 இலக்க சேவை எண் என்ன?", en: "What is your 12-digit service number?"}
+  request_type:
+    type: enum
+    choices: [meter_check, name_change, new_connection]
+    ask: {ta: "எந்த வகை கோரிக்கை? மீட்டர் சோதனை, பெயர் மாற்றம், அல்லது புதிய இணைப்பு?", en: "Which request: meter check, name change, or new connection?"}
 steps:
   - {id: open_form, action: goto, url: "http://practice.kural.local:8081/request", risk: read,
      post: {text_visible: "Request type"}}
@@ -16,6 +37,7 @@ steps:
   - {id: choose_type, action: select, locator: {label: "Request type"}, value: "{request_type}", risk: read}
   - {id: enter_pin, action: fill, locator: {label: "PIN"}, secret: true, risk: read}
   - {id: submit, action: click, locator: {role: button, name: "Submit request"}, risk: write,
+     progress: {ta: "கோரிக்கையை அனுப்புகிறேன்", en: "Sending your request"},
      post: {text_visible: "Request submitted"}}
   - {id: read_ref, action: extract, locator: {role: status, name: "Reference"}, extract_as: reference}
 extract:
@@ -23,3 +45,6 @@ extract:
 speak:
   ta: "உங்கள் கோரிக்கை சமர்ப்பிக்கப்பட்டது. குறிப்பு எண் {reference}."
   en: "Your request was submitted. Reference {reference}."
+on_failure:
+  ta: "மன்னிக்கவும், இப்போது இதை முடிக்க முடியவில்லை. பிறகு மீண்டும் முயற்சிக்கலாம்."
+  en: "Sorry, I couldn't finish this right now. We can try again later."

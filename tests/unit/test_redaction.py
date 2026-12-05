@@ -99,3 +99,18 @@ def test_filter_keeps_args_shape_for_uvicorn_access_formatter() -> None:
     assert RedactionFilter().filter(rec)
     out = AccessFormatter(use_colors=False).format(rec)
     assert "GET /x?access_token=[REDACTED]" in out and jwt not in out
+
+
+def test_event_with_expires_at_serialises_unredacted() -> None:
+    import json
+    from datetime import UTC, datetime
+
+    from kural.contracts.events import RunEvent
+    from kural.executor.channels import sanitise_event
+
+    when = datetime(2026, 12, 5, 10, 30, 15, tzinfo=UTC)
+    d = sanitise_event(
+        RunEvent(type="confirm.required", run_id="r", step_id="submit", expires_at=when)
+    )
+    json.dumps(d)  # must not raise (regression: datetime broke emit and stalled runs)
+    assert d["expires_at"] == "2026-12-05T10:30:15Z"

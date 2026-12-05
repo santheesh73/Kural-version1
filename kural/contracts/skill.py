@@ -1,12 +1,14 @@
-"""Skill schema — the source of truth for compiled website workflows.
+"""Skill schema (v1) — the source of truth for compiled website workflows.
 
-Every rule here is a security control (see docs/security-controls.md).
+Every rule here is a security control (see docs/security-controls.md and
+docs/skill-format.md). Unknown fields are rejected everywhere.
 """
 
 from __future__ import annotations
 
 import re
 import string
+from datetime import date
 from enum import StrEnum
 from typing import Literal
 from urllib.parse import urlparse
@@ -27,18 +29,46 @@ class Action(StrEnum):
     FILL = "fill"
     CLICK = "click"
     SELECT = "select"
+    CHECK = "check"
     WAIT_FOR = "wait_for"
     EXTRACT = "extract"
+    DOWNLOAD = "download"
 
 
 class SlotSpec(Strict):
-    type: Literal["digits", "text", "date", "choice"]
-    length: int | None = None
+    type: Literal["digits", "text", "date", "choice", "enum"]
+    length: int | None = Field(default=None, ge=1, le=64)
+    pattern: str | None = None
+    choices: list[str] | None = None
     pii: bool = False
     speak_as: Literal["full", "last4", "digits"] = "full"
-    # "profile" slots are filled from the user's encrypted profile, never spoken in full.
-    source: Literal["user", "profile"] = "user"
-    choices: list[str] | None = None
+    # If set, a saved (encrypted) profile value may fill this slot; Kural offers it
+    # by its last 4 digits ("use your saved number ending 4417?").
+    profile_field: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_]{0,63}$")
+    ask: Bilingual
+
+    @model_validator(mode="after")
+    def _shape(self) -> SlotSpec:
+        if self.type in ("choice", "enum") and not self.choices:
+            raise ValueError("choice/enum slots need choices")
+        if self.type not in ("choice", "enum") and self.choices:
+            raise ValueError("only choice/enum slots may have choices")
+        if self.pattern is not None:
+            re.compile(self.pattern)  # must be a valid regex
+        if self.pii and self.speak_as == "full":
+            # PII is only ever spoken/shown as last 4 (or digit by digit for non-PII ids).
+            raise ValueError("pii slots must not be spoken in full")
+        return self
+
+    def accepts(self, value: str) -> bool:
+        """Validate a resolved value before it is ever typed into a page."""
+        if self.length is not None and len(value) != self.length and self.type == "digits":
+            return False
+        if self.type == "digits" and not value.isdigit():
+            return False
+        if self.choices is not None and value not in self.choices:
+            return False
+        return self.pattern is None or re.fullmatch(self.pattern, value) is not None
 
 
 # Anything that looks like a CSS/XPath/engine selector is rejected: semantic locators
@@ -51,6 +81,7 @@ class Locator(Strict):
     name: str | None = None
     label: str | None = None
     text: str | None = None
+    placeholder: str | None = None
 
     @model_validator(mode="after")
     def _semantic_only(self) -> Locator:
@@ -58,14 +89,17 @@ class Locator(Strict):
             self.role is not None,
             self.label is not None,
             self.text is not None,
+            self.placeholder is not None,
         ]
         if sum(kinds) != 1:
-            raise ValueError("locator must be exactly one of {role,name}, {label}, {text}")
+            raise ValueError(
+                "locator must be exactly one of {role,name}, {label}, {text}, {placeholder}"
+            )
         if self.role is not None and not self.name:
             raise ValueError("role locator requires a name")
         if self.role is None and self.name is not None:
             raise ValueError("name only allowed with role")
-        for v in (self.role, self.name, self.label, self.text):
+        for v in (self.role, self.name, self.label, self.text, self.placeholder):
             if v is not None and _SELECTOR_SMELL.search(v):
                 raise ValueError("CSS/XPath selectors are forbidden; use semantic locators")
         return self
@@ -75,6 +109,17 @@ class PostCondition(Strict):
     url_matches: str | None = None
     text_visible: str | None = None
     element_visible: Locator | None = None
+    download_present: bool | None = None
+
+
+_NEEDS_LOCATOR = (
+    Action.FILL,
+    Action.CLICK,
+    Action.SELECT,
+    Action.CHECK,
+    Action.EXTRACT,
+    Action.DOWNLOAD,
+)
 
 
 class Step(Strict):
@@ -85,9 +130,11 @@ class Step(Strict):
     value: str | None = None
     risk: Risk = Risk.READ
     secret: bool = False
+    guardian_required: bool = False
     post: PostCondition | None = None
     timeout_ms: int = Field(default=10_000, ge=100, le=120_000)
-    # For extract steps: which extract name this step fills.
+    # Spoken while the step runs, so the user never sits in more than ~3 s of silence.
+    progress: Bilingual | None = None
     extract_as: str | None = None
 
     @model_validator(mode="after")
@@ -96,21 +143,30 @@ class Step(Strict):
             raise ValueError(f"step {self.id}: goto requires url")
         if self.action != Action.GOTO and self.url:
             raise ValueError(f"step {self.id}: only goto may have url")
-        if self.action in (Action.FILL, Action.CLICK, Action.SELECT, Action.EXTRACT) and (
-            self.locator is None
-        ):
+        if self.action in _NEEDS_LOCATOR and self.locator is None:
             raise ValueError(f"step {self.id}: {self.action} requires locator")
         if self.secret and self.action != Action.FILL:
             raise ValueError(f"step {self.id}: secret steps must be fill")
         if self.secret and self.value is not None:
             # The value of a secret step only ever comes from the one-time secret channel.
             raise ValueError(f"step {self.id}: secret steps must not template a value")
+        if self.risk == Risk.IRREVERSIBLE and not self.guardian_required:
+            # Irreversible actions always need a second human (Guarantee 2).
+            raise ValueError(f"step {self.id}: irreversible steps must set guardian_required")
+        if self.guardian_required and self.risk == Risk.READ:
+            raise ValueError(f"step {self.id}: guardian approval only applies to write steps")
         return self
 
 
 class ExtractSpec(Strict):
     locator: Locator
     type: Literal["currency", "date", "text", "number"]
+
+
+class TosReview(Strict):
+    url: str
+    reviewed_on: date
+    notes: str = Field(min_length=1)
 
 
 _FIELD_RE = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -131,15 +187,26 @@ def host_of(url: str) -> str:
     return (urlparse(url).hostname or "").lower()
 
 
+class ExampleUtterances(Strict):
+    ta: list[str] = Field(default_factory=list)
+    en: list[str] = Field(default_factory=list)
+
+
 class Skill(Strict):
     id: str = Field(pattern=r"^[a-z][a-z0-9_]{2,63}$")
     version: int = Field(ge=1)
     title: Bilingual
+    description: Bilingual
+    example_utterances: ExampleUtterances = Field(default_factory=ExampleUtterances)
     domain_allowlist: list[str] = Field(min_length=1)
+    official_domains: list[str] = Field(min_length=1)
+    tos_reviewed: TosReview
+    requires_login: bool = False
     slots: dict[str, SlotSpec] = Field(default_factory=dict)
     steps: list[Step] = Field(min_length=1)
     extract: dict[str, ExtractSpec] = Field(default_factory=dict)
     speak: Bilingual
+    on_failure: Bilingual
 
     @model_validator(mode="after")
     def _rules(self) -> Skill:
@@ -160,14 +227,14 @@ class Skill(Strict):
                         raise ValueError(f"step {step.id}: unknown slot '{f}'")
             if step.action == Action.EXTRACT and step.extract_as not in self.extract:
                 raise ValueError(f"step {step.id}: extract_as must name an extract")
-        for slot in self.slots.values():
-            if slot.source == "profile" and slot.speak_as == "full" and slot.pii:
-                raise ValueError("pii profile slots must not be spoken in full")
         allowed_names = set(self.extract) | set(self.slots)
         for tmpl in (self.speak.ta, self.speak.en):
             for f in template_fields(tmpl):
                 if f not in allowed_names:
                     raise ValueError(f"speak template references unknown name '{f}'")
+        for tmpl in (self.on_failure.ta, self.on_failure.en):
+            if template_fields(tmpl):
+                raise ValueError("on_failure must be plain text")
         return self
 
     def step(self, step_id: str) -> Step:

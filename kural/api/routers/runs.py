@@ -17,6 +17,7 @@ from kural.api.state import AppState
 from kural.contracts.common import Bilingual
 from kural.contracts.run import ConfirmRequest, SecretRequest, StartRunRequest
 from kural.core.errors import KuralError, PlannerValidationError, PolicyError
+from kural.core.observability import GUARD_MISMATCH, TOKENS_MINTED
 from kural.db.models import Run
 from kural.executor.channels import k_decline, k_events, k_pending, k_secret, k_token
 from kural.guard.allowlist import read_allowlist
@@ -51,6 +52,7 @@ async def guard_check(
         raise HTTPException(409, "cannot confirm this step") from e
     if not hashes_match(guard_hash, rec.get("values_hash")):
         await st.redis.set(k_decline(str(run.id), step_id), "1", ex=60)
+        GUARD_MISMATCH.inc()
         await st.audit.append("guard", "guard.mismatch", {"step_id": step_id}, run_id=str(run.id))
         raise HTTPException(409, "values do not match what was read back; run stopped")
     return guard_hash, read_back
@@ -235,6 +237,7 @@ async def confirm_step(
     if st.minter is None:
         raise HTTPException(503, "guard key not loaded")
     guard_hash, read_back = await guard_check(st, s, run, step_id, rec)
+    TOKENS_MINTED.labels("user").inc()
     tok = st.minter.mint(
         user_id=str(user.id),
         run_id=run_id,
