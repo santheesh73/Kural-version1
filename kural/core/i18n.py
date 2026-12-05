@@ -29,6 +29,10 @@ MESSAGES: dict[str, Bilingual] = {
         ta="எனக்கு எதுவும் கேட்கவில்லை. ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
         en="I didn't hear anything. Please say yes or no.",
     ),
+    "confirm.say_yes_again": Bilingual(
+        ta="உறுதிப்படுத்த, மீண்டும் ஒருமுறை ஆம் என்று சொல்லுங்கள்.",
+        en="To be sure, please say yes once more.",
+    ),
     "confirm.gave_up": Bilingual(
         ta="உறுதி கிடைக்கவில்லை, அதனால் எதையும் சமர்ப்பிக்கவில்லை.",
         en="I didn't get a clear yes, so I have not submitted anything.",

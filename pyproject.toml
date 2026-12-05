@@ -40,6 +40,7 @@ dev = [
   "import-linter>=2.1",
   "types-PyYAML",
   "pip-audit>=2.7",
+  "respx>=0.23.1",
 ]
 
 [build-system]
@@ -132,6 +133,12 @@ name = "Auth never touches the browser, planner or token minting"
 type = "forbidden"
 source_modules = ["kural.auth"]
 forbidden_modules = ["kural.executor", "kural.planner", "kural.guard.minting", "playwright"]
+
+[[tool.importlinter.contracts]]
+name = "Voice is speech I/O only: no browser, planner, tokens, DB or profile"
+type = "forbidden"
+source_modules = ["kural.voice"]
+forbidden_modules = ["kural.executor", "kural.planner", "kural.guard.minting", "kural.db", "kural.profile", "kural.api", "playwright"]
 
 [[tool.importlinter.contracts]]
 name = "Only guard mints tokens (minting module is private to guard + api)"

@@ -116,3 +116,20 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
 - Docs: `docs/api.md` (new), security controls 36–43, threat model rows.
 - Tests: 240 unit, 40 integration (+1 skipped) incl. Chromium virtual-authenticator
   passkey tests, 14 frontend.
+
+## Phase 5 — voice (branch `claude/phase5-voice-*`)
+- **Interfaces** (async STT/TTS, `Transcript`/`Speech`, caps) + fakes; **Sarvam**
+  STT/TTS adapters (httpx, no redirects, key header only) — wire format unverified, see
+  `docs/voice.md`; **voice-local** container (IndicConformer + Indic Parler-TTS,
+  optional compose profile, fake mode for contract tests) + adapters; **fallback**
+  chain with per-provider timeouts and metrics.
+- **Normaliser**: NFC, Tamil numerals, Tamil/English/Tanglish number words incl.
+  double/triple, Indian cardinals, Tanglish yes/no. **Number speech**: Indian-system
+  money words in Tamil and English, long numbers digit by digit, spell-out mode.
+  **Local commands**: repeat/slower/faster/spell out/stop.
+- **API**: `WS /voice/stream` (per-utterance transcripts, commands, cancel, caps,
+  quotas), `POST /voice/tts` (WAV, numbers rewritten, no-store).
+- **Confirm**: `spoken` flag; unscored spoken yes must be said twice.
+- `make bench-voice` latency harness. TS client generator now handles binary
+  responses (`Blob`). Import contract: voice ↛ executor/planner/minting/DB/profile/API.
+- Tests: 295 unit, 46 integration (+1 skipped), 14 frontend.

@@ -18,6 +18,7 @@ from kural.api.routers import (
     receipts,
     runs,
     scam,
+    voice,
 )
 from kural.api.state import AppState, build_state
 from kural.core.config import Settings, get_settings
@@ -82,6 +83,7 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
         guardian.router,
         scam.router,
         files.router,
+        voice.router,
     ):
         app.include_router(r)
     return app

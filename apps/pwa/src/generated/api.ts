@@ -20,6 +20,7 @@ export interface ConfirmRequest {
   utterance?: string;
   confidence?: number | null;
   silence?: boolean;
+  spoken?: boolean;
 }
 
 export interface ConsentGrantRequest {
@@ -147,6 +148,13 @@ export interface StartRunRequest {
   lang?: "ta" | "en";
 }
 
+export interface TtsRequest {
+  text: string;
+  lang?: "ta" | "en";
+  rate?: number;
+  spell_out?: boolean;
+}
+
 export interface UserPatch {
   is_admin: boolean;
 }
@@ -159,7 +167,7 @@ export interface ValidationError {
   ctx?: Record<string, unknown>;
 }
 
-export type Fetcher = <T>(method: string, path: string, body?: unknown) => Promise<T>;
+export type Fetcher = <T>(method: string, path: string, body?: unknown, as?: "blob") => Promise<T>;
 
 const qs = (q: Record<string, unknown>): string => {
   const s = new URLSearchParams();
@@ -325,6 +333,8 @@ export function createClient(f: Fetcher) {
       ),
     /** POST /scam-check */
     scamCheck: (body: ScamCheck) => f<Record<string, unknown>>("POST", `/scam-check`, body),
+    /** POST /voice/tts */
+    tts: (body: TtsRequest) => f<Blob>("POST", `/voice/tts`, body, "blob"),
   };
 }
 

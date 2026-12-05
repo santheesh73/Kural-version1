@@ -12,6 +12,7 @@ export interface ConfirmRequest {
   utterance?: string;
   confidence?: number | null;
   silence?: boolean;
+  spoken?: boolean;
 }
 
 export interface ExampleUtterances {

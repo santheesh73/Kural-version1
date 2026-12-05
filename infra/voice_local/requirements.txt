@@ -1,0 +1,7 @@
+# voice-local only (large; not part of the main image). Pin before production use.
+fastapi>=0.115
+uvicorn>=0.30
+torch>=2.4
+torchaudio>=2.4
+transformers>=4.46
+parler-tts @ git+https://github.com/huggingface/parler-tts.git

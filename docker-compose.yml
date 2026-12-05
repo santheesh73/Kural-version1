@@ -108,6 +108,19 @@ services:
     ports: ["5174:8080"]
     networks: [frontend]
 
+  # Optional self-hosted STT/TTS: `docker compose --profile voice-local up`, then set
+  # VOICE_STT_PROVIDERS=local,sarvam (or local only). Internal network only: audio
+  # never leaves the host. Mount a pre-downloaded Hugging Face cache at /models.
+  voice-local:
+    profiles: [voice-local]
+    build: { context: ., dockerfile: infra/voice_local/Dockerfile }
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes: [./models:/models:ro]
+    networks: [backend]
+
 networks:
   backend: { internal: true }
   egress: { internal: true }

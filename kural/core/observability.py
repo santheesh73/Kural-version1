@@ -20,6 +20,15 @@ RUN_SECONDS = Histogram(
 )
 TOKENS_MINTED = Counter("kural_tokens_minted_total", "Confirmation tokens minted", ["kind"])
 GUARD_MISMATCH = Counter("kural_guard_mismatch_total", "Guard/executor hash mismatches")
+VOICE_FALLBACKS = Counter(
+    "kural_voice_fallbacks_total", "Voice provider failures that fell through", ["kind", "provider"]
+)
+VOICE_SECONDS = Histogram(
+    "kural_voice_seconds",
+    "Voice provider latency",
+    ["kind", "provider"],
+    buckets=(0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5, 10),
+)
 
 
 def setup_tracing(service: str, endpoint: str) -> bool:
