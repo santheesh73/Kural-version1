@@ -219,6 +219,11 @@ def wait_for(
     raise TimeoutError(f"run {run_id} did not reach {event or status}: {d}")
 
 
+def payments() -> int:
+    n: int = httpx.get("http://127.0.0.1:8081/_test/payments").json()["count"]
+    return n
+
+
 def submissions() -> int:
     n: int = httpx.get("http://127.0.0.1:8081/_test/submissions").json()["count"]
     return n

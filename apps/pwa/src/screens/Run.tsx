@@ -1,18 +1,23 @@
 import { useEffect, useReducer } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import type { RunEvent } from "../generated/contracts";
 import { Announcer } from "../components/Announcer";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { PushToTalk, type Utterance } from "../components/PushToTalk";
 import { SecretEntry } from "../components/SecretEntry";
-import { confirmStep, openEvents, submitSecret } from "../lib/api";
+import { cancelRun, confirmStep, openEvents, submitSecret } from "../lib/api";
+import { earcon } from "../lib/earcons";
 import { t, type Lang } from "../lib/i18n";
 import { useSettings } from "../lib/settings";
-import { speak } from "../lib/speech";
+import { repeatLast, speak, stopSpeaking } from "../lib/speech";
 
 export interface RunState {
   message: string;
-  confirm: { stepId: string; readBack: string } | null;
+  confirm: { stepId: string; readBack: string; expiresAt: string | null } | null;
   secret: { stepId: string; label: string } | null;
+  guardian: { expiresAt: string | null } | null;
+  handoff: boolean;
+  download: string | null;
   result: string | null;
   done: boolean;
 }
@@ -21,12 +26,24 @@ export const initial: RunState = {
   message: "",
   confirm: null,
   secret: null,
+  guardian: null,
+  handoff: false,
+  download: null,
   result: null,
   done: false,
 };
 
-type LocalAction = { type: "local.secretSent" } | { type: "local.confirmDone"; message: string };
+type LocalAction =
+  | { type: "local.secretSent" }
+  | { type: "local.confirmDone"; message: string }
+  | { type: "local.stopped" };
 export type RunAction = RunEvent | LocalAction;
+
+const GUARDIAN: Record<string, "guardianApproved" | "guardianDenied" | "guardianExpired"> = {
+  approved: "guardianApproved",
+  denied: "guardianDenied",
+  expired: "guardianExpired",
+};
 
 export function reduce(lang: Lang) {
   return (s: RunState, e: RunAction): RunState => {
@@ -35,50 +52,143 @@ export function reduce(lang: Lang) {
         return { ...s, secret: null, message: t("working", lang) };
       case "local.confirmDone":
         return { ...s, confirm: null, message: e.message };
+      case "local.stopped":
+      case "run.cancelled":
+        return {
+          ...s,
+          confirm: null,
+          secret: null,
+          guardian: null,
+          done: true,
+          message: t("stopped", lang),
+        };
       case "run.started":
         return { ...s, message: t("working", lang) };
       case "progress.say":
         return { ...s, message: e.say?.[lang] ?? s.message };
       case "confirm.required":
-        return { ...s, confirm: { stepId: e.step_id ?? "", readBack: e.read_back?.[lang] ?? "" } };
+        return {
+          ...s,
+          confirm: {
+            stepId: e.step_id ?? "",
+            readBack: e.read_back?.[lang] ?? "",
+            expiresAt: e.expires_at ?? null,
+          },
+        };
+      case "guardian.pending":
+        // Arrives with the confirm question: don't talk over the read-back. "Waiting for
+        // your helper" is said once the user has said yes (see answer()).
+        return { ...s, guardian: { expiresAt: e.expires_at ?? null } };
+      case "guardian.result":
+        return {
+          ...s,
+          guardian: null,
+          message: t(GUARDIAN[e.decision ?? "expired"] ?? "guardianExpired", lang),
+        };
       case "secret.required":
         return { ...s, secret: { stepId: e.step_id ?? "", label: e.label?.[lang] ?? "" } };
+      case "handoff.required":
+        return { ...s, handoff: true, message: e.speak?.[lang] ?? t("handoff", lang) };
+      case "download.ready": {
+        const url = typeof e.data?.url === "string" ? e.data.url : null;
+        // Only a same-origin API path is ever linked (never a URL from page content).
+        return url?.startsWith("/files/") ? { ...s, download: `/api${url}` } : s;
+      }
       case "result.ready":
         return { ...s, result: e.speak?.[lang] ?? "", message: e.speak?.[lang] ?? "" };
       case "run.blocked":
-        return { ...s, confirm: null, secret: null, done: true, message: t("blocked", lang) };
+        return {
+          ...s,
+          confirm: null,
+          secret: null,
+          guardian: null,
+          done: true,
+          message: e.speak?.[lang] ?? t("blocked", lang),
+        };
       case "run.finished":
-        return { ...s, done: true };
+        return { ...s, guardian: null, done: true };
       default:
         return s;
     }
   };
 }
 
+/** Working → (Confirm | Secret | Guardian pending | Handoff) → Result. Every message is
+ *  spoken and shown in the polite live region; "Stop" works at any point. */
 export function Run() {
   const { runId = "" } = useParams();
   const { prefs } = useSettings();
-  const [state, dispatch] = useReducer(reduce(prefs.lang), initial);
+  const lang = prefs.lang;
+  const [state, dispatch] = useReducer(reduce(lang), initial);
+  const voice = { server: prefs.serverVoice, spellOut: prefs.digitByDigit };
 
   useEffect(() => openEvents(runId, dispatch), [runId]);
   useEffect(() => {
-    if (state.message) speak(state.message, prefs.lang, prefs.rate);
-  }, [state.message, prefs.lang, prefs.rate]);
+    if (state.message) speak(state.message, lang, prefs.rate, voice);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.message]);
   useEffect(() => {
-    if (state.confirm) speak(state.confirm.readBack, prefs.lang, prefs.rate);
-  }, [state.confirm, prefs.lang, prefs.rate]);
+    if (state.confirm) {
+      earcon("attention", prefs.sounds);
+      speak(state.confirm.readBack, lang, prefs.rate, voice);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.confirm]);
+  useEffect(() => {
+    if (state.result) earcon("success", prefs.sounds);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.result]);
+
+  const stop = async () => {
+    stopSpeaking();
+    dispatch({ type: "local.stopped" });
+    await cancelRun(runId).catch(() => undefined);
+  };
+  const again = (slower: boolean, spellOut: boolean) =>
+    repeatLast(slower ? Math.max(0.5, prefs.rate - 0.2) : prefs.rate, {
+      ...voice,
+      spellOut: spellOut || voice.spellOut,
+    });
+
+  const answer = async (u: string, spoken?: { confidence: number | null }) => {
+    const r = await confirmStep(runId, state.confirm?.stepId ?? "", u, spoken);
+    if (r.status === "ask_again") {
+      if (r.say) speak(r.say[lang], lang, prefs.rate, voice);
+      return; // keep the dialog open; only a clear yes/no closes it
+    }
+    dispatch({
+      type: "local.confirmDone",
+      message: t(r.status === "awaiting_guardian" ? "guardianWaiting" : "working", lang),
+    });
+  };
+
+  const heard = (u: Utterance) => {
+    if (u.command === "stop") void stop();
+    else if (u.command === "repeat") again(false, false);
+    else if (u.command === "slower") again(true, false);
+    else if (u.command === "spell_out") again(false, true);
+    else if (state.confirm)
+      void answer(u.text, u.spoken ? { confidence: u.confidence ?? null } : undefined);
+  };
 
   return (
     <section aria-labelledby="run-title" className="space-y-6">
       <h1 id="run-title" className="text-3xl font-black">
-        {state.result ? t("result", prefs.lang) : t("working", prefs.lang)}
+        {state.result ? t("result", lang) : t("working", lang)}
       </h1>
       <Announcer message={state.message} />
       {state.result && <p className="text-3xl font-bold">{state.result}</p>}
+      {state.download && (
+        <a className="btn btn-primary block text-center" href={state.download} download>
+          {t("openFile", lang)}
+        </a>
+      )}
+      {state.guardian && !state.confirm && <p className="text-2xl">{t("guardianWaiting", lang)}</p>}
+      {state.handoff && <p className="text-2xl">{t("handoff", lang)}</p>}
       {state.secret && (
         <SecretEntry
           label={state.secret.label}
-          lang={prefs.lang}
+          lang={lang}
           onSubmit={async (v) => {
             const stepId = state.secret?.stepId ?? "";
             dispatch({ type: "local.secretSent" });
@@ -86,19 +196,39 @@ export function Run() {
           }}
         />
       )}
+      <div className="grid grid-cols-3 gap-3">
+        <button type="button" className="btn btn-secondary" onClick={() => again(false, false)}>
+          {t("repeat", lang)}
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={() => again(true, false)}>
+          {t("slower", lang)}
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={() => again(false, true)}>
+          {t("spellOut", lang)}
+        </button>
+      </div>
+      {!state.done ? (
+        <button type="button" className="btn btn-danger w-full" onClick={() => void stop()}>
+          {t("stop", lang)}
+        </button>
+      ) : (
+        <Link to="/" className="btn btn-primary block text-center">
+          {t("newRequest", lang)}
+        </Link>
+      )}
+      {!state.done && !state.secret && !state.confirm && (
+        <PushToTalk lang={lang} onUtterance={heard} label={t("holdToTalk", lang)} />
+      )}
       {state.confirm && (
         <ConfirmDialog
           readBack={state.confirm.readBack}
-          lang={prefs.lang}
-          onAnswer={async (u) => {
-            const r = await confirmStep(runId, state.confirm?.stepId ?? "", u);
-            if (r.status === "ask_again") {
-              if (r.say) speak(r.say[prefs.lang], prefs.lang, prefs.rate);
-              return; // keep the dialog open; only a clear yes/no closes it
-            }
-            dispatch({ type: "local.confirmDone", message: t("working", prefs.lang) });
-          }}
-        />
+          lang={lang}
+          expiresAt={state.confirm.expiresAt}
+          onRepeat={() => again(false, false)}
+          onAnswer={(u) => void answer(u)}
+        >
+          <PushToTalk lang={lang} onUtterance={heard} textFallback={false} />
+        </ConfirmDialog>
       )}
     </section>
   );

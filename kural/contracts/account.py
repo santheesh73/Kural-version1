@@ -102,6 +102,8 @@ class ConsentState(Strict):
     current_version: str
     granted: bool
     granted_at: datetime | None
+    # The notice for current_version, to show and read aloud before granting.
+    notice: Bilingual
 
 
 class DeleteAccountRequest(Strict):

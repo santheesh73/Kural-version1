@@ -1,47 +1,41 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t, type Lang } from "../lib/i18n";
+import { useFocusTrap } from "../lib/focusTrap";
 
 interface Props {
   readBack: string;
   lang: Lang;
   onAnswer: (utterance: string) => void;
+  /** When the confirmation lapses (server timeout). Shown as a countdown; never a hidden limit. */
+  expiresAt?: string | null;
+  /** Ask for more time: re-reads the question; the server keeps its own limit. */
+  onRepeat?: () => void;
+  /** Optional hold-to-talk control so the answer can be spoken. */
+  children?: ReactNode;
+}
+
+function secondsUntil(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  return Math.max(0, Math.round((Date.parse(iso) - Date.now()) / 1000));
 }
 
 /** Modal confirmation: focus is trapped inside; Escape = "No" (fail safe). */
-export function ConfirmDialog({ readBack, lang, onAnswer }: Props) {
+export function ConfirmDialog({ readBack, lang, onAnswer, expiresAt, onRepeat, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const noRef = useRef<HTMLButtonElement>(null);
   const [typed, setTyped] = useState("");
+  const [left, setLeft] = useState(() => secondsUntil(expiresAt));
+  // Default focus on "No": an accidental Enter must never confirm.
+  const onKeyDown = useFocusTrap(ref, noRef, () => onAnswer(t("no", "en")));
 
   useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
-    // Default focus on "No": an accidental Enter must never confirm.
-    noRef.current?.focus();
-    return () => prev?.focus();
-  }, []);
-
-  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      onAnswer(t("no", "en"));
-      return;
-    }
-    if (e.key !== "Tab" || !ref.current) return;
-    const items = ref.current.querySelectorAll<HTMLElement>("button, input");
-    const first = items[0];
-    const last = items[items.length - 1];
-    if (!first || !last) return;
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  }
+    if (!expiresAt) return;
+    const id = setInterval(() => setLeft(secondsUntil(expiresAt)), 1000);
+    return () => clearInterval(id);
+  }, [expiresAt]);
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center bg-black/90 p-4">
+    <div className="fixed inset-0 flex items-center justify-center overflow-y-auto bg-black/90 p-4">
       {/* Keydown on the dialog implements the focus trap + Escape=No (WAI-ARIA dialog pattern). */}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
       <div
@@ -59,6 +53,12 @@ export function ConfirmDialog({ readBack, lang, onAnswer }: Props) {
         <p id="confirm-readback" className="text-2xl">
           {readBack}
         </p>
+        {left !== null && (
+          // Not a live region: a ticking announcement every second would drown the screen reader.
+          <p className="text-xl">
+            {left} {t("secondsLeft", lang)}
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-4">
           <button
             type="button"
@@ -76,6 +76,12 @@ export function ConfirmDialog({ readBack, lang, onAnswer }: Props) {
             {t("no", lang)}
           </button>
         </div>
+        {onRepeat && (
+          <button type="button" className="btn btn-secondary w-full" onClick={onRepeat}>
+            {t("repeat", lang)}
+          </button>
+        )}
+        {children}
         <form
           className="flex gap-2"
           onSubmit={(e) => {

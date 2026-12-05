@@ -1,5 +1,14 @@
 import { t } from "../lib/i18n";
-import { useSettings } from "../lib/settings";
+import { useSettings, type Dialect } from "../lib/settings";
+import type { Key } from "../lib/i18n";
+
+const DIALECTS: [Dialect, Key][] = [
+  ["", "dialectNone"],
+  ["chennai", "dialectChennai"],
+  ["kongu", "dialectKongu"],
+  ["madurai", "dialectMadurai"],
+  ["nellai", "dialectNellai"],
+];
 
 export function Settings() {
   const { prefs, setPrefs } = useSettings();
@@ -46,6 +55,39 @@ export function Settings() {
         />
         {t("digitByDigit", prefs.lang)}
       </label>
+      <label className="block space-y-2 text-xl">
+        <span>{t("dialect", prefs.lang)}</span>
+        <select
+          value={prefs.dialect}
+          onChange={(e) => setPrefs({ ...prefs, dialect: e.target.value as Dialect })}
+          className="min-h-12 w-full rounded-xl bg-white px-3 text-xl text-black"
+        >
+          {DIALECTS.map(([d, k]) => (
+            <option key={d || "none"} value={d}>
+              {t(k, prefs.lang)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex min-h-12 items-center gap-3 text-xl">
+        <input
+          type="checkbox"
+          className="h-8 w-8"
+          checked={prefs.sounds}
+          onChange={(e) => setPrefs({ ...prefs, sounds: e.target.checked })}
+        />
+        {t("sounds", prefs.lang)}
+      </label>
+      <label className="flex min-h-12 items-center gap-3 text-xl">
+        <input
+          type="checkbox"
+          className="h-8 w-8"
+          checked={prefs.serverVoice}
+          onChange={(e) => setPrefs({ ...prefs, serverVoice: e.target.checked })}
+        />
+        {t("serverVoice", prefs.lang)}
+      </label>
+      <p className="text-xl">{t("retention", prefs.lang)}</p>
     </section>
   );
 }

@@ -1,53 +1,181 @@
-import { NavLink, Route, Routes } from "react-router-dom";
+import type { ReactNode } from "react";
+import { Navigate, NavLink, Route, Routes } from "react-router-dom";
+import { ReauthDialog } from "./components/ReauthDialog";
+import { useAuth } from "./lib/auth";
 import { t, type Key } from "./lib/i18n";
+import { useOnline } from "./lib/online";
 import { useSettings } from "./lib/settings";
+import { Consent } from "./screens/Consent";
+import { Guardian } from "./screens/Guardian";
 import { Home } from "./screens/Home";
+import { Offline } from "./screens/Offline";
 import { Practice } from "./screens/Practice";
+import { Privacy } from "./screens/Privacy";
+import { Profile } from "./screens/Profile";
 import { Receipts } from "./screens/Receipts";
 import { Run } from "./screens/Run";
 import { Settings } from "./screens/Settings";
+import { Welcome } from "./screens/Welcome";
 
 const NAV: [string, Key][] = [
   ["/", "home"],
   ["/receipts", "receipts"],
   ["/practice", "practice"],
+  ["/profile", "profile"],
+  ["/guardian", "guardian"],
   ["/settings", "settings"],
+  ["/privacy", "privacy"],
 ];
+
+/** Signed-in screens need consent first; nothing runs without it. */
+function Gate({ children }: { children: ReactNode }) {
+  const { status, me } = useAuth();
+  if (status === "signed_out") return <Navigate to="/welcome" replace />;
+  if (status === "loading" || !me) return null;
+  if (!me.consent_granted) return <Navigate to="/consent" replace />;
+  return <>{children}</>;
+}
 
 export function App() {
   const { prefs, setPrefs } = useSettings();
+  const { status, me } = useAuth();
+  const online = useOnline();
+  const lang = prefs.lang;
+  const full = status === "signed_in" && !!me?.consent_granted;
+
   return (
     <div className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-4">
-      <header className="flex items-center justify-between gap-2">
-        <nav aria-label={prefs.lang === "ta" ? "முதன்மை" : "Main"}>
-          <ul className="flex flex-wrap gap-2">
-            {NAV.map(([to, key]) => (
-              <li key={to}>
-                <NavLink to={to} className="btn btn-secondary text-lg">
-                  {t(key, prefs.lang)}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:rounded-2xl focus:border-4 focus:border-white focus:p-3 focus:text-xl"
+      >
+        {lang === "ta" ? "முக்கிய உள்ளடக்கத்துக்குச் செல்" : "Skip to main content"}
+      </a>
+      <header className="flex items-start justify-between gap-2">
+        {full ? (
+          <nav aria-label={t("mainNav", lang)}>
+            <ul className="flex flex-wrap gap-2">
+              {NAV.map(([to, key]) => (
+                <li key={to}>
+                  {/* Current page: aria-current + underline + inverted colours, never colour alone. */}
+                  <NavLink
+                    to={to}
+                    end={to === "/"}
+                    className="btn btn-secondary text-lg aria-[current=page]:bg-white aria-[current=page]:text-black aria-[current=page]:underline"
+                  >
+                    {t(key, lang)}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ) : (
+          <span />
+        )}
+        {/* Visible text = accessible name (WCAG 2.5.3), in its own language. */}
         <button
           type="button"
           className="btn btn-secondary"
-          aria-label={prefs.lang === "ta" ? "Switch to English" : "தமிழுக்கு மாற்று"}
-          onClick={() => setPrefs({ ...prefs, lang: prefs.lang === "ta" ? "en" : "ta" })}
+          lang={lang === "ta" ? "en" : "ta"}
+          onClick={() => setPrefs({ ...prefs, lang: lang === "ta" ? "en" : "ta" })}
         >
-          {prefs.lang === "ta" ? "EN" : "த"}
+          {lang === "ta" ? "English" : "தமிழ்"}
         </button>
       </header>
-      <main className="flex-1">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/run/:runId" element={<Run />} />
-          <Route path="/receipts" element={<Receipts />} />
-          <Route path="/practice" element={<Practice />} />
-          <Route path="/settings" element={<Settings />} />
-        </Routes>
+      <main id="main" tabIndex={-1} className="flex-1">
+        {!online ? (
+          <Offline />
+        ) : status === "loading" ? (
+          <p role="status" className="text-2xl">
+            {t("loading", lang)}
+          </p>
+        ) : (
+          <Routes>
+            <Route
+              path="/welcome"
+              element={status === "signed_in" ? <Navigate to="/" replace /> : <Welcome />}
+            />
+            <Route
+              path="/consent"
+              element={
+                status !== "signed_in" ? (
+                  <Navigate to="/welcome" replace />
+                ) : me?.consent_granted ? (
+                  <Navigate to="/" replace />
+                ) : (
+                  <Consent />
+                )
+              }
+            />
+            <Route
+              path="/"
+              element={
+                <Gate>
+                  <Home />
+                </Gate>
+              }
+            />
+            <Route
+              path="/run/:runId"
+              element={
+                <Gate>
+                  <Run />
+                </Gate>
+              }
+            />
+            <Route
+              path="/receipts"
+              element={
+                <Gate>
+                  <Receipts />
+                </Gate>
+              }
+            />
+            <Route
+              path="/practice"
+              element={
+                <Gate>
+                  <Practice />
+                </Gate>
+              }
+            />
+            <Route
+              path="/profile"
+              element={
+                <Gate>
+                  <Profile />
+                </Gate>
+              }
+            />
+            <Route
+              path="/guardian"
+              element={
+                <Gate>
+                  <Guardian />
+                </Gate>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <Gate>
+                  <Settings />
+                </Gate>
+              }
+            />
+            <Route
+              path="/privacy"
+              element={
+                <Gate>
+                  <Privacy />
+                </Gate>
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        )}
       </main>
+      <ReauthDialog />
     </div>
   );
 }

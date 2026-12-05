@@ -55,15 +55,19 @@ audit). 6. Skill authors ↔ runtime (signatures).
   is make the user approve one thing while it types another: the Guard derives the
   read-back and `values_hash` itself (signed skill + values it decrypts) and refuses to
   mint when the executor's hash differs (`guard.mismatch`, run stopped).
-- The PWA still keeps the 15-min access token in `sessionStorage` and logs in with the
-  dev shortcut; the passkey/OTP screens and the refresh-cookie client arrive with the
-  PWA in phase 7 (the API side is complete and tested).
+- The PWA keeps the 15-min access token in memory only (never web storage) and restores
+  it from the httpOnly refresh cookie; XSS in the PWA could still use the token while
+  the page is open. CSP + no third-party scripts limit this; Trusted Types not yet on.
 - Device binding is a client-held random key sent as a header; an attacker with full
   control of the device (XSS + storage) could use it. DPoP-style proof of possession
   would be stronger; noted for a later phase.
-- Two tabs refreshing at the same instant: the slower one presents a rotated token and
-  the family is revoked (fail closed; the user signs in again). The PWA must serialise
-  refreshes (phase 7).
+- Two tabs refreshing at the same instant: the PWA serialises refreshes (single-flight
+  per tab + a Web Lock across tabs). Browsers without Web Locks can still race; the
+  slower tab then presents a rotated token and the family is revoked (fail closed; the
+  user signs in again).
+- Guardian approval is a dev-only stand-in (`/dev/guardian/...`); the helper's own app
+  and Web Push delivery are not built yet, so in production irreversible skills time
+  out (fail closed) until they are.
 - OTP delivery channel is undecided; only the fake sender exists.
 - Sarvam adapters are unverified against the live API (no key; docs unreachable when
   built); fixtures are synthetic. voice-local real-model mode is not exercised in CI.

@@ -1,26 +1,58 @@
 import { createClient, type StartRunResponse } from "../generated/api";
 import type { Bilingual, Receipt, RunEvent } from "../generated/contracts";
+import { accessToken, authHeaders, refresh, setAccess } from "./session";
+import * as webauthn from "./webauthn";
 
 const BASE = "/api";
-let token: string | null = sessionStorage.getItem("kural.session");
 
-export function setToken(t: string) {
-  token = t;
-  sessionStorage.setItem("kural.session", t);
+/** The server wants a fresh passkey/OTP check before this change (sensitive action). */
+export class ReauthRequired extends Error {
+  constructor() {
+    super("reauth_required");
+  }
 }
-export const hasToken = () => token !== null;
+export class HttpError extends Error {
+  constructor(public status: number) {
+    super(`HTTP ${status}`);
+  }
+}
 
-async function call<T>(path: string, init?: RequestInit, as?: "blob"): Promise<T> {
-  const r = await fetch(BASE + path, {
+async function send(path: string, init: RequestInit, extra: Record<string, string>) {
+  const token = accessToken();
+  return fetch(BASE + path, {
     ...init,
+    credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...extra,
     },
   });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+}
+
+/** Authenticated call. On 401 the access token is refreshed once (serialised) and the
+ *  call retried; "reauth_required" surfaces as ReauthRequired for the UI to handle. */
+export async function call<T>(
+  path: string,
+  init: RequestInit = {},
+  as?: "blob",
+  extra: Record<string, string> = {},
+): Promise<T> {
+  let r = await send(path, init, extra);
+  if (r.status === 401) {
+    const detail = await r
+      .clone()
+      .json()
+      .then((b: { detail?: string }) => b.detail)
+      .catch(() => undefined);
+    if (detail === "reauth_required") throw new ReauthRequired();
+    if (await refresh()) r = await send(path, init, extra);
+  }
+  if (!r.ok) throw new HttpError(r.status);
   if (as === "blob") return (await r.blob()) as T; // e.g. /voice/tts audio
-  return (r.status === 204 ? undefined : await r.json()) as T;
+  return (
+    r.status === 204 || r.status === 202 ? await r.json().catch(() => undefined) : await r.json()
+  ) as T;
 }
 
 // Typed client generated from the API's OpenAPI schema (make gen-types).
@@ -28,29 +60,142 @@ export const client = createClient((method, path, body, as) =>
   call(path, { method, body: body === undefined ? undefined : JSON.stringify(body) }, as),
 );
 
+// ------------------------------------------------------------------ auth
+
+const post = (path: string, body: unknown, extra: Record<string, string> = {}) =>
+  call<Record<string, unknown>>(
+    path,
+    { method: "POST", body: JSON.stringify(body) },
+    undefined,
+    extra,
+  );
+
+function adopt(r: Record<string, unknown>): void {
+  setAccess(String(r.access_token));
+}
+
+const label = () => (navigator.userAgent.includes("Mobile") ? "phone" : "computer");
+
+/** New account: create a passkey (PIN / fingerprint / face on this device). */
+export async function signUp(displayName: string, lang: "ta" | "en"): Promise<void> {
+  const o = await post("/auth/passkey/register/options", { display_name: displayName });
+  const credential = await webauthn.create(o.options as Record<string, unknown>);
+  adopt(
+    await post(
+      "/auth/passkey/register/verify",
+      {
+        challenge_id: o.challenge_id,
+        credential,
+        display_name: displayName,
+        device_label: label(),
+        lang,
+      },
+      authHeaders(),
+    ),
+  );
+}
+
+/** Sign in with a passkey already on this device (no username needed). */
+export async function signIn(): Promise<void> {
+  const o = await post("/auth/passkey/login/options", {});
+  const credential = await webauthn.get(o.options as Record<string, unknown>);
+  adopt(
+    await post(
+      "/auth/passkey/login/verify",
+      { challenge_id: o.challenge_id, credential, device_label: label() },
+      authHeaders(),
+    ),
+  );
+}
+
+/** OTP fallback: always "accepted" (the server never says whether a number exists). */
+export const otpRequest = (phone: string) => post("/auth/otp/request", { phone });
+export async function otpVerify(phone: string, code: string): Promise<void> {
+  adopt(await post("/auth/otp/verify", { phone, code, device_label: label() }, authHeaders()));
+}
+
+/** Fresh check before a sensitive change (profile, devices, delete account). */
+export async function reauthPasskey(): Promise<void> {
+  const o = await post("/auth/reauth/options", {});
+  const credential = await webauthn.get(o.options as Record<string, unknown>);
+  adopt(await post("/auth/reauth/verify", { challenge_id: o.challenge_id, credential }));
+}
+export async function reauthOtp(phone: string, code: string): Promise<void> {
+  adopt(await post("/auth/reauth/otp", { phone, code }));
+}
+
+export async function signOut(): Promise<void> {
+  try {
+    await call("/auth/logout", { method: "POST" }, undefined, authHeaders());
+  } finally {
+    setAccess(null);
+  }
+}
+
+/** Dev/test only (the API answers 404 in prod). */
+export async function devLogin(name = "dev"): Promise<void> {
+  adopt(await post("/auth/dev-login", { display_name: name }));
+}
+
+// ------------------------------------------------------------------ account
+
+export const me = () => client.me();
+export const consentState = () => client.getConsent();
+export const grantConsent = (version: string, channel: "voice" | "touch" | "text") =>
+  client.grantConsent({ version, channel });
+export const withdrawConsent = () => client.withdrawConsent();
+export const listDevices = () => client.devices();
+export const revokeDevice = (id: string) => client.revokeDevice(id);
+export const listProfile = () => client.getProfile();
+export const setProfile = (field: string, value: string) => client.putProfile(field, { value });
+export const deleteProfile = (field: string) => client.deleteProfile(field);
+export const setOtpPhone = (phone: string) => client.setOtpPhone({ phone });
+export const deleteAccount = () => client.deleteAccount({ confirm: true });
+export const pairGuardian = (helperContact: string) =>
+  call<{ guardian_id: string; pairing_code: string }>("/guardians/pair", {
+    method: "POST",
+    body: JSON.stringify({ helper_contact: helperContact }),
+  });
+
+// ------------------------------------------------------------------ runs
+
 // "Stop" at any point: the executor checks before every action and no token is
 // minted afterwards.
 export const cancelRun = (runId: string) => client.cancelRun(runId);
-
-export async function devLogin(): Promise<void> {
-  const r = await call<{ access_token: string }>("/auth/dev-login", {
-    method: "POST",
-    body: JSON.stringify({ display_name: "dev" }),
-  });
-  setToken(r.access_token);
-}
 
 export type StartResult = StartRunResponse;
 
 // Starts a run, or answers Kural's question when `dialogId` is set (one question at a
 // time: saved-value offer, missing detail, "did you mean ...?").
-export const startRun = (utterance: string, lang: "ta" | "en", dialogId?: string) =>
-  client.startRun({ utterance, lang, ...(dialogId ? { dialog_id: dialogId } : {}) });
+export const startRun = (
+  utterance: string,
+  lang: "ta" | "en",
+  dialogId?: string,
+  confidence?: number | null,
+) =>
+  client.startRun({
+    utterance,
+    lang,
+    ...(dialogId ? { dialog_id: dialogId } : {}),
+    ...(confidence != null ? { confidence } : {}),
+  });
 
-export const confirmStep = (runId: string, stepId: string, utterance: string) =>
+export const confirmStep = (
+  runId: string,
+  stepId: string,
+  utterance: string,
+  spoken?: { confidence: number | null },
+) =>
   call<{ confirmed: boolean; status: string; say?: Bilingual }>(
     `/runs/${runId}/steps/${stepId}/confirm`,
-    { method: "POST", body: JSON.stringify({ utterance }) },
+    {
+      method: "POST",
+      body: JSON.stringify(
+        spoken
+          ? { utterance, spoken: true, confidence: spoken.confidence ?? undefined }
+          : { utterance },
+      ),
+    },
   );
 
 // The secret is sent once, directly; callers must clear their copy right after.
@@ -63,13 +208,38 @@ export const submitSecret = (runId: string, stepId: string, value: string) =>
 export const listReceipts = () => call<Receipt[]>("/receipts");
 export const replay = (runId: string) => call<{ say: Bilingual }>(`/receipts/${runId}/replay`);
 
-export function openEvents(runId: string, onEvent: (e: RunEvent) => void): () => void {
+/** Server text-to-speech (numbers rewritten for listening). */
+export const tts = (text: string, lang: "ta" | "en", rate: number, spellOut = false) =>
+  call<Blob>(
+    "/voice/tts",
+    { method: "POST", body: JSON.stringify({ text, lang, rate, spell_out: spellOut }) },
+    "blob",
+  );
+
+function wsUrl(path: string): string {
   const proto = location.protocol === "https:" ? "wss" : "ws";
-  // Token goes in the subprotocol header, not the URL (keeps it out of access logs).
-  const ws = new WebSocket(`${proto}://${location.host}${BASE}/runs/${runId}/events`, [
-    "kural.bearer",
-    token ?? "",
-  ]);
-  ws.onmessage = (m) => onEvent(JSON.parse(String(m.data)) as RunEvent);
-  return () => ws.close();
+  return `${proto}://${location.host}${BASE}${path}`;
+}
+
+/** Token goes in the subprotocol header, never the URL (keeps it out of access logs). */
+export function socket(path: string): WebSocket {
+  return new WebSocket(wsUrl(path), ["kural.bearer", accessToken() ?? ""]);
+}
+
+export function openEvents(runId: string, onEvent: (e: RunEvent) => void): () => void {
+  let closed = false;
+  let ws: WebSocket;
+  const connect = (retry: boolean) => {
+    ws = socket(`/runs/${runId}/events`);
+    ws.onmessage = (m) => onEvent(JSON.parse(String(m.data)) as RunEvent);
+    ws.onclose = (e) => {
+      // 4401 = token expired mid-run: refresh once and reconnect (events replay by seq).
+      if (!closed && retry && e.code === 4401) void refresh().then((ok) => ok && connect(false));
+    };
+  };
+  connect(true);
+  return () => {
+    closed = true;
+    ws.close();
+  };
 }

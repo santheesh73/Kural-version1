@@ -32,6 +32,7 @@ export interface ConsentState {
   current_version: string;
   granted: boolean;
   granted_at: string | null;
+  notice: Bilingual;
 }
 
 export interface DeleteAccountRequest {

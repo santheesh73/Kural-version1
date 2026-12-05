@@ -16,7 +16,78 @@ import { initial, reduce, Run } from "./screens/Run";
 const axe = configureAxe({ rules: { "color-contrast": { enabled: false } } });
 
 let emit: (e: RunEvent) => void = () => {};
+
+// Auth state the App sees; each test can flip it (signed out, no consent, ...).
+const auth = vi.hoisted(() => ({
+  state: {
+    status: "signed_in" as "loading" | "signed_out" | "signed_in",
+    me: {
+      id: "u1",
+      display_name: "Test",
+      lang: "ta" as const,
+      is_admin: false,
+      has_otp_phone: true,
+      consent_granted: true,
+    },
+    reauthPending: null as ((ok: boolean) => void) | null,
+  },
+}));
+vi.mock("./lib/auth", () => ({
+  AuthProvider: ({ children }: { children: ReactNode }) => children,
+  useAuth: () => ({
+    ...auth.state,
+    reload: vi.fn(async () => {}),
+    withReauth: <T,>(fn: () => Promise<T>) => fn(),
+  }),
+}));
+
 vi.mock("./lib/api", () => ({
+  ReauthRequired: class extends Error {},
+  cancelRun: vi.fn(async () => undefined),
+  tts: vi.fn(async () => new Blob()),
+  socket: vi.fn(),
+  signUp: vi.fn(async () => {}),
+  signIn: vi.fn(async () => {}),
+  signOut: vi.fn(async () => {}),
+  otpRequest: vi.fn(async () => ({})),
+  otpVerify: vi.fn(async () => {}),
+  reauthPasskey: vi.fn(async () => {}),
+  reauthOtp: vi.fn(async () => {}),
+  consentState: vi.fn(async () => ({
+    current_version: "v1",
+    granted: false,
+    granted_at: null,
+    notice: { ta: "அறிவிப்பு உரை", en: "Notice text" },
+  })),
+  grantConsent: vi.fn(async () => ({})),
+  withdrawConsent: vi.fn(async () => ({})),
+  listProfile: vi.fn(async () => [
+    { field: "service_number", last4: "9012", updated_at: "2026-12-05T10:00:00Z" },
+  ]),
+  setProfile: vi.fn(async () => ({})),
+  deleteProfile: vi.fn(async () => undefined),
+  pairGuardian: vi.fn(async () => ({ guardian_id: "g1", pairing_code: "482913" })),
+  listDevices: vi.fn(async () => [
+    {
+      id: "d1",
+      label: "phone",
+      created_at: "2026-12-05T10:00:00Z",
+      last_seen_at: null,
+      current: true,
+      passkeys: 1,
+    },
+    {
+      id: "d2",
+      label: "computer",
+      created_at: "2026-12-05T10:00:00Z",
+      last_seen_at: null,
+      current: false,
+      passkeys: 1,
+    },
+  ]),
+  revokeDevice: vi.fn(async () => undefined),
+  setOtpPhone: vi.fn(async () => ({})),
+  deleteAccount: vi.fn(async () => ({})),
   startRun: vi.fn(async () => ({ status: "started", run_id: "r1" })),
   confirmStep: vi.fn(async () => ({ confirmed: true, status: "token_issued" })),
   submitSecret: vi.fn(async () => undefined),
@@ -36,8 +107,7 @@ vi.mock("./lib/api", () => ({
     emit = cb;
     return () => {};
   },
-  devLogin: vi.fn(),
-  hasToken: () => true,
+  devLogin: vi.fn(async () => {}),
 }));
 
 function wrap(ui: ReactNode, path = "/") {
@@ -54,17 +124,69 @@ function wrap(ui: ReactNode, path = "/") {
 let logSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   localStorage.clear();
+  auth.state.status = "signed_in";
+  auth.state.me.consent_granted = true;
+  auth.state.reauthPending = null;
   logSpy = vi.spyOn(console, "log");
 });
 
 describe("accessibility: axe on every screen", () => {
-  for (const path of ["/", "/receipts", "/practice", "/settings", "/run/r1"]) {
-    it(`no violations on ${path}`, async () => {
-      const { container } = wrap(<App />, path);
-      if (path === "/receipts") await screen.findByText(/1234.50/);
-      expect(await axe(container)).toHaveNoViolations();
-    });
+  const screens: [string, RegExp | null][] = [
+    ["/", null],
+    ["/receipts", /1234.50/],
+    ["/practice", null],
+    ["/settings", null],
+    ["/run/r1", null],
+    ["/profile", /9 0 1 2/],
+    ["/guardian", null],
+    ["/privacy", /computer/],
+  ];
+  for (const [path, ready] of screens) {
+    for (const lang of ["ta", "en"] as const) {
+      it(`no violations on ${path} (${lang})`, async () => {
+        localStorage.setItem("kural.prefs", JSON.stringify({ lang }));
+        const { container } = wrap(<App />, path);
+        if (ready) await screen.findByText(ready);
+        expect(await axe(container)).toHaveNoViolations();
+      });
+    }
   }
+
+  it("welcome screen (signed out) has no violations", async () => {
+    auth.state.status = "signed_out";
+    const { container } = wrap(<App />, "/");
+    await screen.findByRole("heading", { name: /வரவேற்கிறோம்|Welcome/ });
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("consent screen has no violations and shows the notice", async () => {
+    auth.state.me.consent_granted = false;
+    const { container } = wrap(<App />, "/");
+    await screen.findByText("அறிவிப்பு உரை");
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("offline screen in Tamil has no violations", async () => {
+    const on = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const { container } = wrap(<App />, "/");
+    expect(screen.getByRole("heading", { name: "இணைய இணைப்பு இல்லை" })).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+    on.mockRestore();
+  });
+
+  it("re-auth dialog has no violations and traps focus", async () => {
+    auth.state.reauthPending = vi.fn();
+    const user = userEvent.setup();
+    const { container } = wrap(<App />, "/settings");
+    const dialog = screen.getByRole("dialog");
+    expect(await axe(container)).toHaveNoViolations();
+    for (let i = 0; i < 6; i++) {
+      await user.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+    await user.keyboard("{Escape}");
+    expect(auth.state.reauthPending).toHaveBeenCalledWith(false);
+  });
 
   it("confirm dialog and secret entry have no violations", async () => {
     const { container } = wrap(
@@ -78,7 +200,14 @@ describe("accessibility: axe on every screen", () => {
 
   it("all buttons and inputs have accessible names", () => {
     wrap(<App />, "/settings");
-    for (const el of [...screen.getAllByRole("button"), ...screen.getAllByRole("radio")]) {
+    const all = [
+      ...screen.getAllByRole("button"),
+      ...screen.getAllByRole("radio"),
+      ...screen.getAllByRole("checkbox"),
+      ...screen.getAllByRole("combobox"),
+      ...screen.getAllByRole("slider"),
+    ];
+    for (const el of all) {
       expect(el).toHaveAccessibleName();
     }
   });
@@ -197,7 +326,118 @@ describe("run reducer", () => {
     expect(screen.getByRole("group")).toBeInTheDocument();
     await user.click(yes);
     await waitFor(() =>
-      expect(start).toHaveBeenLastCalledWith("yes", expect.anything(), "d".repeat(32)),
+      expect(start).toHaveBeenLastCalledWith("yes", expect.anything(), "d".repeat(32), undefined),
     );
+  });
+});
+
+describe("routing and auth", () => {
+  it("signed-out users land on welcome; no main nav", async () => {
+    auth.state.status = "signed_out";
+    wrap(<App />, "/receipts");
+    await screen.findByRole("heading", { name: /வரவேற்கிறோம்/ });
+    expect(screen.queryByRole("navigation")).toBeNull();
+  });
+
+  it("consent: 'yes' typed grants consent; other words don't", async () => {
+    auth.state.me.consent_granted = false;
+    const user = userEvent.setup();
+    const api = await import("./lib/api");
+    wrap(<App />, "/");
+    await screen.findByText("அறிவிப்பு உரை");
+    const box = screen.getByLabelText("தட்டச்சு செய்யவும்");
+    await user.type(box, "maybe{Enter}");
+    expect(api.grantConsent).not.toHaveBeenCalled();
+    await user.type(box, "ஆம்{Enter}");
+    await waitFor(() => expect(api.grantConsent).toHaveBeenCalledWith("v1", "text"));
+  });
+
+  it("dev sign-in is offered in dev builds", async () => {
+    auth.state.status = "signed_out";
+    const user = userEvent.setup();
+    const api = await import("./lib/api");
+    wrap(<App />, "/welcome");
+    await user.click(await screen.findByRole("button", { name: "டெவலப்பர் உள்நுழைவு" }));
+    expect(api.devLogin).toHaveBeenCalled();
+  });
+});
+
+describe("profile shows last 4 only", () => {
+  it("lists masked values and clears the typed value after saving", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    const user = userEvent.setup();
+    const api = await import("./lib/api");
+    wrap(<App />, "/profile");
+    expect(await screen.findByText(/ending in 9 0 1 2/)).toBeInTheDocument();
+    const input = screen.getByLabelText("Value") as HTMLInputElement;
+    await user.type(input, "123456789012");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(api.setProfile).toHaveBeenCalledWith("service_number", "123456789012"),
+    );
+    expect(input.value).toBe("");
+    expect(document.body.innerHTML).not.toContain("123456789012");
+  });
+});
+
+describe("run screen extras", () => {
+  it("guardian pending, download link and stop", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    const user = userEvent.setup();
+    const api = await import("./lib/api");
+    wrap(
+      <Routes>
+        <Route path="/run/:runId" element={<Run />} />
+      </Routes>,
+      "/run/r1",
+    );
+    act(() => emit({ type: "guardian.pending", run_id: "r1", seq: 1, step_id: "pay" }));
+    expect(screen.getByText("Waiting for your helper to approve.")).toBeInTheDocument();
+    act(() =>
+      emit({ type: "guardian.result", run_id: "r1", seq: 2, step_id: "pay", decision: "approved" }),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("Your helper approved.");
+    act(() =>
+      emit({
+        type: "download.ready",
+        run_id: "r1",
+        seq: 2,
+        data: { ref: "f", url: "/files/f?u=1&exp=1&sig=x" },
+      }),
+    );
+    expect(screen.getByRole("link", { name: "Open the file" })).toHaveAttribute(
+      "href",
+      "/api/files/f?u=1&exp=1&sig=x",
+    );
+    await user.click(screen.getByRole("button", { name: "Stop" }));
+    expect(api.cancelRun).toHaveBeenCalledWith("r1");
+    expect(screen.getByRole("status")).toHaveTextContent("Okay, I have stopped.");
+    expect(screen.getByRole("link", { name: "New request" })).toBeInTheDocument();
+  });
+
+  it("ignores download links that aren't our own file path", () => {
+    const s = reduce("en")(initial, {
+      type: "download.ready",
+      run_id: "r",
+      seq: 1,
+      data: { url: "https://evil.example/x" },
+    });
+    expect(s.download).toBeNull();
+  });
+
+  it("confirm dialog shows a countdown", () => {
+    const at = new Date(Date.now() + 60_000).toISOString();
+    wrap(<ConfirmDialog readBack="Submit?" lang="en" onAnswer={() => {}} expiresAt={at} />);
+    expect(screen.getByText(/seconds left/)).toBeInTheDocument();
+  });
+});
+
+describe("i18n", () => {
+  it("every key has Tamil and English text", async () => {
+    const { KEYS, t } = await import("./lib/i18n");
+    for (const k of KEYS) {
+      expect(t(k, "ta").trim()).not.toBe("");
+      expect(t(k, "en").trim()).not.toBe("");
+    }
   });
 });
