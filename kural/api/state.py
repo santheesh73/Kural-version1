@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Any, Protocol
 
 from celery import Celery
@@ -10,6 +11,8 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kural.audit.store import DbAudit
+from kural.auth.otp import FakeOtpSender, OtpLimits, OtpSender
+from kural.auth.webauthn import Passkeys
 from kural.core.clock import Clock, SystemClock
 from kural.core.config import Settings
 from kural.crypto.fields import FieldCipher
@@ -26,6 +29,7 @@ class Planner(Protocol):
 
 class Dispatcher(Protocol):
     def dispatch(self, run_id: str) -> None: ...
+    def dispatch_deletion(self, job_id: str) -> None: ...
 
 
 class CeleryDispatcher:
@@ -36,6 +40,9 @@ class CeleryDispatcher:
 
     def dispatch(self, run_id: str) -> None:
         self._c.send_task("kural.run_skill", args=[run_id])
+
+    def dispatch_deletion(self, job_id: str) -> None:
+        self._c.send_task("kural.delete_user", args=[job_id])
 
 
 @dataclass
@@ -51,7 +58,20 @@ class AppState:
     dispatcher: Dispatcher
     notifier: GuardianNotifier
     limiter: RedisRateLimiter
+    passkeys: Passkeys
+    otp_sender: OtpSender
+    otp_limits: OtpLimits
     clock: Clock = field(default_factory=SystemClock)
+
+
+def otp_limits(settings: Settings) -> OtpLimits:
+    return OtpLimits(
+        ttl=timedelta(seconds=settings.otp_ttl_s),
+        max_attempts=settings.otp_max_attempts,
+        max_requests=settings.otp_max_requests,
+        window=timedelta(seconds=settings.otp_window_s),
+        lockout=timedelta(seconds=settings.otp_lockout_s),
+    )
 
 
 def build_state(settings: Settings, sm: async_sessionmaker[AsyncSession]) -> AppState:
@@ -78,5 +98,10 @@ def build_state(settings: Settings, sm: async_sessionmaker[AsyncSession]) -> App
         dispatcher=CeleryDispatcher(settings.redis_url),
         notifier=FakeNotifier(),  # TODO: WhatsApp/web-push notifier
         limiter=RedisRateLimiter(redis),
+        passkeys=Passkeys(
+            redis, settings.webauthn_rp_id, settings.webauthn_rp_name, settings.webauthn_origins
+        ),
+        otp_sender=FakeOtpSender(),  # TODO: SMS/WhatsApp sender once the channel is chosen
+        otp_limits=otp_limits(settings),
         clock=clock,
     )

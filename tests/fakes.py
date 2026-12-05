@@ -18,6 +18,7 @@ class MemoryChannels:
         self.tokens: dict[tuple[str, str], dict[TokenKind, str]] = {}
         self.secrets: dict[tuple[str, str], str] = {}
         self.on_pending: Any = None  # callback(run, step, record) -> None
+        self.cancelled_runs: set[str] = set()
 
     async def emit(self, ev: RunEvent) -> None:
         self.events.append(sanitise_event(ev))
@@ -37,6 +38,9 @@ class MemoryChannels:
     async def wait_secret(self, run, step, timeout_s):
         await asyncio.sleep(0)
         return self.secrets.pop((run, step), None)
+
+    async def cancelled(self, run: str) -> bool:
+        return run in self.cancelled_runs
 
     def types(self) -> list[str]:
         return [e["type"] for e in self.events]

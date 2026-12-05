@@ -27,6 +27,7 @@ from kural.contracts.receipt import ReceiptAction
 from kural.contracts.skill import Action, Locator, Risk, Skill, Step
 from kural.core.clock import Clock
 from kural.core.errors import KuralError, PolicyError, TokenError
+from kural.core.i18n import t
 from kural.core.redaction import sensitive_values
 from kural.crypto.keyring import KeyRing
 from kural.executor.channels import Channels
@@ -40,7 +41,7 @@ from kural.guard.values import values_hash
 
 log = logging.getLogger("kural.executor")
 
-Outcome = Literal["succeeded", "blocked", "failed"]
+Outcome = Literal["succeeded", "blocked", "failed", "cancelled"]
 SECRET_MASK = "••••"  # noqa: S105 — a display mask, not a credential
 RepairHook = Callable[[str, str], Awaitable[None]]
 # (bytes, content_type, purpose) -> opaque ref. The engine never stores files itself.
@@ -55,6 +56,10 @@ CAPTCHA_HANDOFF = Bilingual(
     en="This website wants a human check (a puzzle). I won't solve that for you. "
     "You or your helper can continue it yourselves.",
 )
+
+
+class RunCancelledError(KuralError):
+    """The user cancelled the run; stop before the next action, type nothing more."""
 
 
 @dataclass
@@ -157,6 +162,14 @@ class StepEngine:
         await self._audit("run.failed", {"reason": reason, "step_id": step_id})
         return self._finish()
 
+    async def _cancelled(self, step_id: str | None) -> RunResult:
+        self.result.outcome = "cancelled"
+        self.result.reason = "cancelled_by_user"
+        self.result.speak = t("run.cancelled")
+        await self._audit("run.cancelled", {"step_id": step_id})
+        await self._emit("run.cancelled", step_id=step_id, speak=self.result.speak)
+        return self._finish()
+
     def _finish(self) -> RunResult:
         self.result.ended_at = self.cfg.clock.now()
         return self.result
@@ -178,8 +191,13 @@ class StepEngine:
         for i, step in enumerate(self.skill.steps):
             if i and self.cfg.step_delay_s:
                 await asyncio.sleep(self.cfg.step_delay_s)
+            # Checked before every action: a cancel never lands mid-way through typing.
+            if await self.ch.cancelled(self.cfg.run_id):
+                return await self._cancelled(step.id)
             try:
                 res = await self._step(step)
+            except RunCancelledError:
+                return await self._cancelled(step.id)
             except PolicyError as e:
                 return await self._block(f"policy: {e}", step.id)
             except KuralError as e:
@@ -310,6 +328,8 @@ class StepEngine:
         )
         await self.ch.clear_pending(self.cfg.run_id, step.id)
         if not tokens:
+            if await self.ch.cancelled(self.cfg.run_id):
+                raise RunCancelledError
             return await self._block("not_confirmed", step.id)
         base = Expected(
             user_id=self.cfg.user_id,
@@ -390,6 +410,8 @@ class StepEngine:
             secret = await self.ch.wait_secret(self.cfg.run_id, step.id, self.cfg.secret_timeout_s)
             await self.ch.clear_pending(self.cfg.run_id, step.id)
             if secret is None:
+                if await self.ch.cancelled(self.cfg.run_id):
+                    raise RunCancelledError
                 raise PolicyError("secret not provided")
             sensitive_values.add(secret)  # belt-and-braces: mask if it ever hits a log
             self._secrets.append(secret)

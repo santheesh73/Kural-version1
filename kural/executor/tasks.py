@@ -16,6 +16,7 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 
 from kural.audit.store import DbAudit
+from kural.consent.deletion import erase_user, pending_jobs
 from kural.contracts.common import Bilingual
 from kural.contracts.events import RunEvent
 from kural.contracts.receipt import Receipt
@@ -122,8 +123,14 @@ async def execute_run(run_id: str) -> str:
     skill_ring = KeyRing.parse(st.skill_public_keys, expected_len=32)
     channels = RedisChannels(redis)
     async with sm() as s:
-        run = await s.get(Run, uuid.UUID(run_id))
+        # Row lock: a concurrent POST /runs/{id}/cancel either lands before we start
+        # (and we never open the browser) or after (and the engine sees the cancel flag).
+        run = await s.get(Run, uuid.UUID(run_id), with_for_update=True)
         assert run is not None and run.skill_id is not None
+        if run.status != "queued":
+            await s.commit()
+            await redis.aclose()
+            return run.status
         try:
             ls = await latest_published(
                 s, run.skill_id, skill_ring, read_allowlist(st.proxy_allowlist_path)
@@ -326,8 +333,38 @@ def cleanup_receipts() -> dict[str, int]:
     return asyncio.run(purge_expired())
 
 
+async def process_deletion(job_id: str | None = None) -> int:
+    """Erase one queued account (or every queued one, for the beat sweep). Idempotent."""
+    st = get_settings()
+    sm = sessionmaker()
+    audit = DbAudit(sm, st.audit_pepper.encode())
+    async with sm() as s:
+        ids = [uuid.UUID(job_id)] if job_id else await pending_jobs(s)
+    done = 0
+    for jid in ids:
+        async with sm() as s, s.begin():
+            counts = await erase_user(s, jid, datetime.now(UTC))
+        if counts:
+            done += 1
+            # Counts only: which tables were cleared, never what was in them.
+            await audit.append("system", "account.erased", {"job": str(jid), **counts})
+    return done
+
+
+@celery_app.task(name="kural.delete_user")  # type: ignore[untyped-decorator]
+def delete_user(job_id: str) -> int:
+    return asyncio.run(process_deletion(job_id))
+
+
+@celery_app.task(name="kural.sweep_deletions")  # type: ignore[untyped-decorator]
+def sweep_deletions() -> int:
+    # Safety net: a job whose dispatch was lost is still erased within minutes.
+    return asyncio.run(process_deletion())
+
+
 # Retention runs every 5 minutes (downloads expire after 15). Needs a `celery beat`
 # process alongside the worker; see docker-compose.yml.
 celery_app.conf.beat_schedule = {
     "purge-expired": {"task": "kural.cleanup_receipts", "schedule": 300.0},
+    "sweep-deletions": {"task": "kural.sweep_deletions", "schedule": 300.0},
 }

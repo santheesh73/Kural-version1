@@ -23,7 +23,28 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(min_length=32)
     # Rotation: tokens signed with these are still accepted until they expire (15 min).
     jwt_previous_secrets: Annotated[list[str], NoDecode] = Field(default_factory=list)
-    jwt_ttl_seconds: int = 3600
+    # Access tokens are short (15 min); the refresh token (httpOnly cookie, rotated on
+    # every use, bound to the device key) keeps the user signed in.
+    jwt_ttl_seconds: int = 900
+    refresh_ttl_days: int = 30
+    # Browser-visible path of the /auth routes (the PWA reaches the API under /api).
+    # The refresh cookie is scoped to it, so no other request ever carries it.
+    auth_cookie_path: str = "/api/auth"
+    # Sensitive changes (delete account, revoke a device, edit profile, add a passkey)
+    # need a passkey/OTP check this recent.
+    reauth_window_s: int = 300
+    # WebAuthn relying party. Origins are exact (scheme://host[:port]).
+    webauthn_rp_id: str = "localhost"
+    webauthn_rp_name: str = "Kural"
+    webauthn_origins: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["http://localhost:5173"]
+    )
+    # OTP fallback (channel undecided: interface + fake sender until then).
+    otp_ttl_s: int = 300
+    otp_max_attempts: int = 5
+    otp_max_requests: int = 3
+    otp_window_s: int = 900
+    otp_lockout_s: int = 900
     max_request_bytes: int = 64 * 1024
 
     # Keys: "<version>:<base64>" comma-separated. Never committed.
@@ -76,7 +97,9 @@ class Settings(BaseSettings):
     otel_exporter_otlp_endpoint: str = ""
     otel_service_name: str = "kural"
 
-    @field_validator("cors_origins", "jwt_previous_secrets", "trusted_proxies", mode="before")
+    @field_validator(
+        "cors_origins", "jwt_previous_secrets", "trusted_proxies", "webauthn_origins", mode="before"
+    )
     @classmethod
     def _split(cls, v: object) -> object:
         if isinstance(v, str):
@@ -86,6 +109,11 @@ class Settings(BaseSettings):
     @property
     def is_dev(self) -> bool:
         return self.kural_env in ("dev", "test")
+
+    @property
+    def cookie_secure(self) -> bool:
+        # Secure cookies everywhere except plain-http local dev/test.
+        return not self.is_dev
 
 
 @lru_cache(maxsize=1)

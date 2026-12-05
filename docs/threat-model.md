@@ -1,4 +1,4 @@
-# Threat model (v1 foundation)
+# Threat model (v1)
 
 ## Assets
 Users' service numbers and profile data; one-time secrets (PINs/OTPs); the ability to
@@ -25,7 +25,11 @@ audit). 6. Skill authors ↔ runtime (signatures).
 | LLM goes rogue | Strict proposal schema; unknown skill/slot rejected, not fixed; planner import contract | `test_unknown_skill_rejected`, `test_unknown_slot_rejected_not_fixed`, `test_llm_garbage_rejected`, `test_import_linter_contracts_pass` |
 | Phishing / lookalike domains | Skill goto hosts must be allow-listed; redirect guard after every step; scam shield on the Public Suffix List (homoglyph, typosquat, suspicious tokens) | `test_goto_host_must_be_allowlisted`, `test_redirect_off_allowlist_blocks`, `test_homoglyph_cyrillic`, `test_typosquat`, `test_suspicious_suffix_on_other_domain`, `test_registrable_domain_uses_psl` |
 | Credential theft | Secret one-time channel (30 s, read-once); redaction backstop; no secret in events/DB/LLM | `test_secret_canary_never_leaks`, `test_secret_never_in_events_audit_or_receipt`, `test_registered_secrets_never_survive` |
-| Account takeover | Short-lived JWT sessions (pinned alg, `kid` rotation, required claims); dev login gated to dev; per-IP auth limit; WebAuthn in phase 4 | `test_api_hardening`, `test_jwt_rejects_alg_none_and_missing_kid` |
+| Account takeover | Passkeys with user verification required; OTP fallback with attempt limits + lockout and no account oracle; 15-min access JWT (pinned alg, `kid` rotation, required claims); rotating, device-bound, httpOnly refresh token with reuse detection and CSRF; instant revocation (deny list); re-auth for sensitive changes; dev login gated to dev; per-IP auth limit | `test_api_hardening`, `test_jwt_rejects_alg_none_and_missing_kid`, `test_passkey_signup_login_and_reauth`, `test_refresh_rotates_and_reuse_revokes_family`, `test_refresh_from_another_device_is_refused`, `test_otp_wrong_codes_lock_out`, `test_sensitive_changes_need_recent_reauth` |
+| Lost or stolen phone | Devices list + revoke (passkeys and sessions on it stop at once); access tokens on the deny list; passkeys need the device PIN/biometric | `test_devices_list_and_revoke`, `test_unverified_user_cannot_register` |
+| Borrowed unlocked phone makes lasting changes | Delete/profile/device/passkey/admin changes need a passkey or OTP check in the last 5 minutes | `test_sensitive_changes_need_recent_reauth`, `test_admin_crud` |
+| User wants out (consent withdrawal, erasure) | Withdraw is one call and never gated; runs refused without current consent; erasure job removes PII, tombstones the user, keeps the PII-free audit chain | `test_runs_need_current_consent`, `test_delete_account_erases_and_tombstones` |
+| User needs to stop a run mid-way | Cancel honoured before every action and during waits; no token after cancel | `test_cancel_while_awaiting_confirmation`, `tests/unit/test_engine_cancel.py` |
 | Guardian abuse | Guardian token separate kind; user token can't stand in; pairing codes stored hashed; scopes; approval links signed with a separate key, 5-min expiry, stored only as a hash | `test_user_token_cannot_stand_in_for_guardian`, `test_irreversible_requires_guardian`, `test_guardian_link_tamper_and_wrong_key_rejected` |
 | Cross-user leakage | Every run/receipt query scoped by user; same 404 for missing vs foreign | `test_cross_user_isolation` |
 | Data breach (DB dump) | AES-256-GCM field encryption, per-field HKDF keys, receipts encrypted, last4 only plaintext; documented key rotation script | `test_field_binding`, `test_tamper_detected`, `test_secret_canary_never_leaks` (pg_dump) |
@@ -45,5 +49,14 @@ audit). 6. Skill authors ↔ runtime (signatures).
   is make the user approve one thing while it types another: the Guard derives the
   read-back and `values_hash` itself (signed skill + values it decrypts) and refuses to
   mint when the executor's hash differs (`guard.mismatch`, run stopped).
-- Session JWT in `sessionStorage`; move to passkey-bound, httpOnly cookies with WebAuthn.
+- The PWA still keeps the 15-min access token in `sessionStorage` and logs in with the
+  dev shortcut; the passkey/OTP screens and the refresh-cookie client arrive with the
+  PWA in phase 7 (the API side is complete and tested).
+- Device binding is a client-held random key sent as a header; an attacker with full
+  control of the device (XSS + storage) could use it. DPoP-style proof of possession
+  would be stronger; noted for a later phase.
+- Two tabs refreshing at the same instant: the slower one presents a rotated token and
+  the family is revoked (fail closed; the user signs in again). The PWA must serialise
+  refreshes (phase 7).
+- OTP delivery channel is undecided; only the fake sender exists.
 - Confusables table is a subset of Unicode TR39.

@@ -21,10 +21,25 @@ def kid_of(secret: str) -> str:
     return hashlib.sha256(b"kural-jwt-kid:" + secret.encode()).hexdigest()[:16]
 
 
-def issue(secret: str, user_id: str, ttl_s: int, *, admin: bool = False) -> str:
+def issue(
+    secret: str,
+    user_id: str,
+    ttl_s: int,
+    *,
+    admin: bool = False,
+    sid: str | None = None,
+    auth_at: datetime | None = None,
+) -> str:
+    """``sid`` = refresh-token family (revocable); ``aat`` = last passkey/OTP check."""
     now = datetime.now(UTC)
+    extra: dict[str, object] = {}
+    if sid is not None:
+        extra["sid"] = sid
+    if auth_at is not None:
+        extra["aat"] = int(auth_at.timestamp())
     return jwt.encode(
         {
+            **extra,
             "sub": user_id,
             "adm": admin,
             "iat": now,

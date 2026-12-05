@@ -1,0 +1,51 @@
+# API (v1)
+
+The typed TS client is generated from the OpenAPI schema (`make gen-types` →
+`apps/*/src/generated/api.ts`; operation names = route function names). `/docs` and
+`/openapi.json` are served only in dev/test.
+
+## Sign-in
+
+| Flow | Calls |
+|---|---|
+| New account (passkey) | `POST /auth/passkey/register/options {display_name}` → `navigator.credentials.create` → `POST /auth/passkey/register/verify` (header `X-Kural-Device`) |
+| Login (passkey) | `POST /auth/passkey/login/options` → `navigator.credentials.get` (discoverable, no username) → `POST /auth/passkey/login/verify` |
+| Login (OTP fallback) | `POST /auth/otp/request {phone}` (always 202) → `POST /auth/otp/verify {phone, code}` |
+| Stay signed in | `POST /auth/refresh` with the `kural_rt` cookie, `X-CSRF-Token` = `kural_csrf` cookie, and `X-Kural-Device` |
+| Sign out | `POST /auth/logout` |
+| Re-auth (sensitive change) | `POST /auth/reauth/options` → `get()` → `POST /auth/reauth/verify`, or `POST /auth/reauth/otp {phone, code}` |
+
+* **Access token**: 15-min JWT in `Authorization: Bearer`. Claims `sid` (session family,
+  revocable at once) and `aat` (time of the last passkey/OTP check).
+* **Refresh token**: httpOnly, `SameSite=Strict` cookie scoped to `AUTH_COOKIE_PATH`
+  (`/api/auth` behind the PWA proxy); rotated on every refresh. Presenting an old one,
+  or using it from another device, revokes the whole session family.
+* **Device key**: random ≥128-bit value the client generates once and keeps; sent as
+  `X-Kural-Device` at login and refresh. Only its hash is stored.
+* A `401 {"detail": "reauth_required"}` means: run a re-auth flow, then retry with the
+  new access token.
+
+## Account (`/me`)
+
+| Endpoint | Notes |
+|---|---|
+| `GET /me` | display name, language, admin flag, whether an OTP phone and current consent exist |
+| `PUT /me/otp-phone` | re-auth; stores only an HMAC of the number |
+| `GET /me/devices`, `POST /me/devices/{id}/revoke` | revoke needs re-auth; kills that device's passkeys and sessions |
+| `GET /me/profile`, `PUT /me/profile/{field}`, `DELETE /me/profile/{field}` | values go in, only `last4` comes out; PUT needs re-auth |
+| `GET/POST /me/consent`, `POST /me/consent/withdraw` | grant must name the current version; withdraw is never gated |
+| `POST /me/delete {confirm: true}` | re-auth; withdraws consent, cancels runs, signs out everywhere, queues erasure |
+
+## Runs
+
+`POST /runs` (returns `consent_required` without current consent), `GET /runs/{id}`,
+`WS /runs/{id}/events`, `POST /runs/{id}/steps/{step}/confirm`,
+`POST /runs/{id}/steps/{step}/secret`, `POST /runs/{id}/cancel`.
+
+## Admin (`/admin`, admin role; changes also need re-auth)
+
+Skills (`GET /skills`, `GET /skills/{id}/{v}`, `POST /skills/{id}/{v}/retire`), repair
+queue (`GET /repair-queue[/{id}]`, `POST /repair-queue/{id}/dismiss`), users
+(`GET /users`, `PATCH /users/{id} {is_admin}`, `POST /users/{id}/sessions/revoke`),
+`GET /runs`, `GET /audit`, `GET /audit/verify`, `GET /deletion-jobs`. Publishing goes
+through two-person review (phase 9).

@@ -37,6 +37,22 @@ MESSAGES: dict[str, Bilingual] = {
         ta="அந்த இணையதளம் இப்போது பிஸியாக உள்ளது. சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கலாம்.",
         en="That website is busy right now. Let's try again in a little while.",
     ),
+    "auth.otp_sent": Bilingual(
+        ta="இந்த எண் பதிவு செய்யப்பட்டிருந்தால், ஒரு குறியீடு அனுப்பப்படும்.",
+        en="If this number is registered, a code is on its way.",
+    ),
+    "auth.reauth_required": Bilingual(
+        ta="இதைச் செய்ய முன், நீங்கள்தான் என்று மீண்டும் உறுதிப்படுத்துங்கள்.",
+        en="Before I do that, please confirm it's you again.",
+    ),
+    "account.deletion_queued": Bilingual(
+        ta="உங்கள் கணக்கும் தகவல்களும் நீக்கப்படுகின்றன. இனி எதுவும் இயங்காது.",
+        en="Your account and data are being deleted. Nothing more will run.",
+    ),
+    "consent.withdrawn": Bilingual(
+        ta="அனுமதி திரும்பப் பெறப்பட்டது. நீங்கள் மீண்டும் அனுமதிக்கும் வரை எதுவும் இயங்காது.",
+        en="Permission withdrawn. Nothing will run until you allow it again.",
+    ),
     "error.generic": Bilingual(ta="மன்னிக்கவும், ஏதோ தவறு நடந்தது.", en="Sorry, something went wrong."),
 }
 

@@ -48,6 +48,8 @@ def _setup_env() -> dict[str, str]:
             "SECRET_TIMEOUT_S": "20",
             "CORS_ORIGINS": "http://localhost:5173",
             "PROXY_URL": "",
+            # TestClient calls /auth/* directly (no /api prefix as behind the PWA proxy).
+            "AUTH_COOKIE_PATH": "/auth",
         }
     )
     os.environ.update(env)
@@ -103,6 +105,7 @@ def stack() -> Iterator[dict[str, Any]]:
     worker_env = os.environ.copy()
     worker_env.pop("GUARD_SIGNING_KEYS")  # executor never holds the Guard private key
     worker_env.pop("SKILL_SIGNING_KEY")
+    worker_env["PYTHONUNBUFFERED"] = "1"  # child logs reach worker.log even on crash
     worker_log = open(LOGS / "worker.log", "wb")  # noqa: SIM115
     procs.append(
         subprocess.Popen(
@@ -171,7 +174,26 @@ def client(stack: dict[str, Any]) -> Iterator[Any]:
 @pytest.fixture(scope="session")
 def auth(client: Any) -> dict[str, str]:
     tok = client.post("/auth/dev-login", json={"display_name": "dev"}).json()["access_token"]
-    return {"Authorization": f"Bearer {tok}"}
+    h = {"Authorization": f"Bearer {tok}"}
+    # Runs need consent to the current notice.
+    assert client.post("/me/consent", headers=h, json={"version": "v1"}).status_code == 200
+    return h
+
+
+_ip = iter(range(1, 250))
+
+
+@pytest.fixture
+def fresh(stack: dict[str, Any]) -> Iterator[Any]:
+    """A separate app + cookie jar, from its own client IP (auth routes are rate limited
+    per IP, and these tests log in a lot)."""
+    from fastapi.testclient import TestClient
+
+    from kural.api.app import create_app
+    from kural.core.config import get_settings
+
+    with TestClient(create_app(get_settings()), client=(f"203.0.113.{next(_ip)}", 50000)) as c:
+        yield c
 
 
 def wait_for(

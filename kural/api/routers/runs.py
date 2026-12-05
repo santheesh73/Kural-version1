@@ -15,13 +15,18 @@ from kural.api.deps import CurrentUser, current_user, get_session, get_state, us
 from kural.api.guard_service import guard_binding, hashes_match
 from kural.api.routers.files import signed_path
 from kural.api.state import AppState
+from kural.consent.service import has_current
+from kural.contracts.account import CancelResult
 from kural.contracts.common import Bilingual
+from kural.contracts.events import RunEvent
 from kural.contracts.run import ConfirmRequest, SecretRequest, StartRunRequest
 from kural.core.errors import KuralError, PlannerValidationError, PolicyError
 from kural.core.i18n import t
 from kural.core.observability import GUARD_MISMATCH, TOKENS_MINTED
 from kural.db.models import Run
 from kural.executor.channels import (
+    RedisChannels,
+    k_cancel,
     k_confirm_tries,
     k_decline,
     k_events,
@@ -97,6 +102,12 @@ async def start_run(
     st: AppState = Depends(get_state),
     s: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
+    if not await has_current(s, user.id):
+        # No run (and no planner call) without consent to the current notice.
+        return {
+            "status": "consent_required",
+            "say": t("consent.required").model_dump(),
+        }
     skills = await all_published(s, st.skill_ring, read_allowlist(st.settings.proxy_allowlist_path))
     catalog = to_catalog(ls.skill for ls in skills)
     try:
@@ -166,7 +177,7 @@ async def run_events(ws: WebSocket, run_id: str) -> None:
     protos = [p.strip() for p in ws.headers.get("sec-websocket-protocol", "").split(",")]
     token = protos[1] if len(protos) == 2 and protos[0] == "kural.bearer" else ""
     try:
-        user = user_from_token(st, token)
+        user = await user_from_token(st, token)
     except HTTPException:
         await ws.close(code=4401)
         return
@@ -203,7 +214,7 @@ async def run_events(ws: WebSocket, run_id: str) -> None:
                 continue
             sent = json.loads(data).get("seq", sent)
             await relay(data)
-            if json.loads(data)["type"] in ("run.finished", "run.blocked"):
+            if json.loads(data)["type"] in ("run.finished", "run.blocked", "run.cancelled"):
                 break
     except WebSocketDisconnect:
         pass
@@ -234,6 +245,9 @@ async def confirm_step(
     s: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
     run = await _own_run(s, run_id, user)
+    if await st.redis.exists(k_cancel(run_id)):
+        # A cancelled run never gets another token, even for a step already pending.
+        raise HTTPException(409, "run was cancelled")
     rec = await _pending(st, run_id, step_id, "confirm")
     if rec["user_id"] != str(user.id):
         raise HTTPException(404)
@@ -303,3 +317,42 @@ async def submit_secret(
     # never in events, never in the DB, never sent to the planner.
     await st.redis.set(k_secret(run_id, step_id), body.value, ex=st.settings.secret_ttl_s)
     await st.audit.append("user", "secret.submitted", {"step_id": step_id}, run_id=run_id)
+
+
+TERMINAL = ("succeeded", "blocked", "failed", "cancelled")
+
+
+@router.post("/{run_id}/cancel")
+async def cancel_run(
+    run_id: str,
+    user: CurrentUser = Depends(current_user),
+    st: AppState = Depends(get_state),
+    s: AsyncSession = Depends(get_session),
+) -> CancelResult:
+    """Stop a run. Safe at any point: the executor checks the flag before every action
+    and while waiting for a confirmation or secret, and no token is minted after it."""
+    await _own_run(s, run_id, user)
+    # Lock the row so we race cleanly with the worker picking the run up.
+    run = await s.get(Run, uuid.UUID(run_id), with_for_update=True)
+    assert run is not None
+    if run.status in TERMINAL:
+        status = run.status
+        await s.rollback()
+        return CancelResult(status=status, cancelled=status == "cancelled")
+    was = run.status
+    await st.redis.set(k_cancel(run_id), "1", ex=86400)
+    say = t("run.cancelled")
+    if run.status == "queued":
+        # The worker has not started: end it here; the worker will see a non-queued
+        # run and do nothing.
+        run.status = "cancelled"
+        run.block_reason = "cancelled_by_user"
+        run.ended_at = st.clock.now()
+        await s.commit()
+        await RedisChannels(st.redis).emit(RunEvent(type="run.cancelled", run_id=run_id, speak=say))
+    else:
+        await s.commit()
+    await st.audit.append("user", "run.cancel_requested", {"was": was}, run_id=run_id)
+    return CancelResult(
+        status="cancelled" if run.status == "cancelled" else "cancelling", cancelled=True, say=say
+    )

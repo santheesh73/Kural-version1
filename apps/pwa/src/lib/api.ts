@@ -1,3 +1,4 @@
+import { createClient } from "../generated/api";
 import type { Bilingual, Receipt, RunEvent } from "../generated/contracts";
 
 const BASE = "/api";
@@ -20,6 +21,15 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return (r.status === 204 ? undefined : await r.json()) as T;
 }
+
+// Typed client generated from the API's OpenAPI schema (make gen-types).
+export const client = createClient((method, path, body) =>
+  call(path, { method, body: body === undefined ? undefined : JSON.stringify(body) }),
+);
+
+// "Stop" at any point: the executor checks before every action and no token is
+// minted afterwards.
+export const cancelRun = (runId: string) => client.cancelRun(runId);
 
 export async function devLogin(): Promise<void> {
   const r = await call<{ access_token: string }>("/auth/dev-login", {

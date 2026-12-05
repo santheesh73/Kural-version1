@@ -43,6 +43,7 @@ gen-acl:
 
 gen-types:
 	$(PY) scripts/gen_ts_types.py
+	$(PY) scripts/gen_ts_client.py
 	pnpm exec prettier --write "apps/*/src/generated/*.ts"
 
 fmt:

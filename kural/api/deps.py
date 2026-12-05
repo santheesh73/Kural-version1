@@ -3,6 +3,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -11,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kural.api.state import AppState
 from kural.auth.jwt import decode
+from kural.auth.sessions import is_revoked
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -29,26 +31,64 @@ async def get_session(st: AppState = Depends(get_state)) -> AsyncIterator[AsyncS
 class CurrentUser:
     id: uuid.UUID
     admin: bool
+    sid: str | None = None  # refresh-token family; None only for dev-login tokens
+    auth_at: datetime | None = None  # last passkey/OTP check
 
 
-def user_from_token(st: AppState, token: str) -> CurrentUser:
+def _claims_user(st: AppState, token: str) -> CurrentUser:
     try:
         claims = decode(st.settings.jwt_secret, token, st.settings.jwt_previous_secrets)
-        return CurrentUser(uuid.UUID(str(claims["sub"])), bool(claims.get("adm")))
+        aat = claims.get("aat")
+        return CurrentUser(
+            uuid.UUID(str(claims["sub"])),
+            bool(claims.get("adm")),
+            str(claims["sid"]) if claims.get("sid") else None,
+            datetime.fromtimestamp(aat, UTC) if isinstance(aat, int) else None,
+        )
     except (PyJWTError, KeyError, ValueError) as e:
         raise HTTPException(401, "invalid session") from e
 
 
-def current_user(
+async def user_from_token(st: AppState, token: str) -> CurrentUser:
+    u = _claims_user(st, token)
+    # Revoked families (logout, device revoke, refresh-token reuse, account deletion)
+    # stop working at once, not when the 15-minute access token runs out.
+    if u.sid is not None and await is_revoked(st.redis, u.sid):
+        raise HTTPException(401, "invalid session")
+    if u.sid is None and not st.settings.is_dev:
+        raise HTTPException(401, "invalid session")
+    return u
+
+
+async def current_user(
     creds: HTTPAuthorizationCredentials | None = Depends(bearer),
     st: AppState = Depends(get_state),
 ) -> CurrentUser:
     if creds is None:
         raise HTTPException(401, "not authenticated")
-    return user_from_token(st, creds.credentials)
+    return await user_from_token(st, creds.credentials)
+
+
+def recently_authenticated(
+    u: CurrentUser = Depends(current_user), st: AppState = Depends(get_state)
+) -> CurrentUser:
+    """Sensitive changes need a passkey/OTP check within the re-auth window, so a
+    borrowed unlocked phone (or a stolen access token) can't delete or re-key the
+    account. The client answers 401 reauth_required with /auth/reauth/*."""
+    now = st.clock.now()
+    if u.auth_at is None or (now - u.auth_at).total_seconds() > st.settings.reauth_window_s:
+        raise HTTPException(401, "reauth_required")
+    return u
 
 
 def admin_user(u: CurrentUser = Depends(current_user)) -> CurrentUser:
+    if not u.admin:
+        raise HTTPException(403, "admin only")
+    return u
+
+
+def admin_recent(u: CurrentUser = Depends(recently_authenticated)) -> CurrentUser:
+    """Admin changes (publish/retire, roles, repairs) need admin + a recent re-auth."""
     if not u.admin:
         raise HTTPException(403, "admin only")
     return u

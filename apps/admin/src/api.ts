@@ -1,3 +1,5 @@
+import { createClient } from "./generated/api";
+
 let token: string | null = null;
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -12,8 +14,13 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return (await r.json()) as T;
 }
 
+// Typed client generated from the API's OpenAPI schema (make gen-types).
+export const client = createClient((method, path, body) =>
+  call(path, { method, body: body === undefined ? undefined : JSON.stringify(body) }),
+);
+
 export async function devLogin(): Promise<void> {
-  // Dev-only admin login. Production: passkeys + admin role (TODO).
+  // Dev-only admin login. Production: passkeys (/auth/passkey/*) + admin role.
   const r = await call<{ access_token: string }>("/auth/dev-login", {
     method: "POST",
     body: JSON.stringify({ display_name: "admin", admin: true }),
