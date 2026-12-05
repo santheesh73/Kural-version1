@@ -14,8 +14,16 @@ pass "api ready (db, redis, proxy, keys, verified skills)"
 TOKEN=$(curl -sf -XPOST "$API/auth/dev-login" -H 'content-type: application/json' \
   -d '{"display_name":"dev"}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
 AUTH="Authorization: Bearer $TOKEN"
+# Kural offers the saved service number by its last 4 first; answer "yes".
+DIALOG=$(curl -sf -XPOST "$API/runs" -H "$AUTH" -H 'content-type: application/json' \
+  -d '{"utterance":"my bill","lang":"en"}' | python3 -c '
+import sys, json
+r = json.load(sys.stdin)
+assert r["status"] == "needs_input" and r["expect"] == "profile_offer", r
+print(r["dialog_id"])') || fail "no saved-number offer"
 RUN=$(curl -sf -XPOST "$API/runs" -H "$AUTH" -H 'content-type: application/json' \
-  -d '{"utterance":"my bill","lang":"en"}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["run_id"])')
+  -d "{\"utterance\":\"yes\",\"lang\":\"en\",\"dialog_id\":\"$DIALOG\"}" \
+  | python3 -c 'import sys,json;print(json.load(sys.stdin)["run_id"])')
 STATUS=""
 for _ in $(seq 60); do
   STATUS=$(curl -sf "$API/runs/$RUN" -H "$AUTH" | python3 -c 'import sys,json;print(json.load(sys.stdin)["status"])')
@@ -34,6 +42,7 @@ pass "worker root filesystem is read-only"
   || fail "worker has capabilities"
 pass "worker has no Linux capabilities"
 wx env | grep -q '^GUARD_SIGNING_KEYS=$' || fail "worker has the Guard private key"
+wx env | grep -q '^LLM_API_KEY=$' || fail "worker has the LLM key"
 pass "worker has no Guard signing key"
 for k in GUARDIAN_LINK_KEYS VAPID_PRIVATE_KEY SKILL_SIGNING_KEY; do
   wx env | grep -q "^$k=$" || fail "worker has $k"
