@@ -61,11 +61,13 @@ sequenceDiagram
   participant R as Redis
   participant E as Executor
   E->>E: values = what was actually typed; values_hash = sha256(canonical)
-  E->>R: pending{values_hash, read_back, requires}
-  E-->>U: confirm.required {read_back}
+  E->>R: pending{values_hash, requires}  (no read-back from the executor)
+  E->>R: confirm.required
+  A->>A: Guard: resolve values itself (encrypted run slots + profile), from signed skill
+  A-->>U: confirm.required + Guard read-back (relayed over WS)
   U->>A: POST /confirm "ஆமாம்"
-  A->>A: deterministic matcher → yes
-  A->>A: mint Ed25519 token(user, run, step, skill@ver, values_hash, nonce, exp 60s)
+  A->>A: deterministic matcher → yes; Guard hash == executor hash? else refuse + stop
+  A->>A: mint Ed25519 token(user, run, step, skill@ver, GUARD values_hash, nonce, exp 60s)
   A->>R: token
   E->>R: GETDEL token
   E->>E: verify sig, binding, expiry; recompute values_hash; SET NX nonce

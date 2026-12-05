@@ -30,7 +30,7 @@ Open the PWA at http://localhost:5173 and type *"my bill"* (dev text fallback), 
 *"submit a meter check request"* to see the PIN entry and confirmation flow.
 Admin (Skill Forge) is at http://localhost:5174.
 
-Tests: `make lint type test test-int e2e`.
+Tests: `make lint type test test-int e2e`, and `make compose-smoke` against the running stack.
 
 ## Architecture in one paragraph
 The **API** (FastAPI) hosts the planner (pure, proposes `{skill_id, slots}`) and the

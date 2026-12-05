@@ -3,7 +3,7 @@ SHELL := /bin/bash
 UV ?= uv
 PY := $(UV) run python
 
-.PHONY: setup keys up down migrate seed lint type test test-int e2e fmt sign-skills gen-acl gen-types check
+.PHONY: setup keys up down migrate seed compose-smoke lint type test test-int e2e fmt sign-skills gen-acl gen-types check
 
 setup:            ## install python + node deps
 	$(UV) sync
@@ -15,16 +15,25 @@ keys:             ## generate dev keys into .env.local (gitignored), then sign s
 	$(MAKE) sign-skills gen-acl
 
 up:               ## start the full local stack
-	docker compose up -d --build
+	docker compose up -d --build --wait
 
 down:
 	docker compose down
 
+# Inside the api container when the compose stack is up (the DB is on an internal-only
+# network); otherwise on the host (native postgres/redis dev setup).
+IN_API = docker compose ps --status running -q api 2>/dev/null | grep -q .
+
 migrate:
-	$(UV) run alembic upgrade head
+	@if $(IN_API); then docker compose exec -T api alembic upgrade head; \
+	else $(UV) run alembic upgrade head; fi
 
 seed:             ## dev user, consent, encrypted profile, published signed practice skills
-	$(PY) scripts/seed.py
+	@if $(IN_API); then docker compose exec -T api python scripts/seed.py; \
+	else $(PY) scripts/seed.py; fi
+
+compose-smoke:    ## after `make up migrate seed`: end-to-end + sandbox checks against the containers
+	./scripts/compose_smoke.sh
 
 sign-skills:
 	$(PY) scripts/sign_skill.py

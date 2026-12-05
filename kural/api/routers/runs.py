@@ -12,9 +12,11 @@ from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisco
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kural.api.deps import CurrentUser, current_user, get_session, get_state, user_from_token
+from kural.api.guard_service import guard_binding, hashes_match
 from kural.api.state import AppState
+from kural.contracts.common import Bilingual
 from kural.contracts.run import ConfirmRequest, SecretRequest, StartRunRequest
-from kural.core.errors import PlannerValidationError, PolicyError
+from kural.core.errors import KuralError, PlannerValidationError, PolicyError
 from kural.db.models import Run
 from kural.executor.channels import k_decline, k_events, k_pending, k_secret, k_token
 from kural.guard.allowlist import read_allowlist
@@ -35,6 +37,39 @@ async def _own_run(s: AsyncSession, run_id: str, user: CurrentUser) -> Run:
     if run is None or run.user_id != user.id:
         raise HTTPException(404)
     return run
+
+
+async def guard_check(
+    st: AppState, s: AsyncSession, run: Run, step_id: str, rec: dict[str, Any]
+) -> tuple[str, Bilingual]:
+    """Guard derives hash + read-back itself. If the executor's hash disagrees, the
+    executor is about to type something other than what the user heard: refuse, and
+    stop the run."""
+    try:
+        guard_hash, read_back = await guard_binding(st, s, run, step_id, rec)
+    except (KuralError, KeyError) as e:
+        raise HTTPException(409, "cannot confirm this step") from e
+    if not hashes_match(guard_hash, rec.get("values_hash")):
+        await st.redis.set(k_decline(str(run.id), step_id), "1", ex=60)
+        await st.audit.append("guard", "guard.mismatch", {"step_id": step_id}, run_id=str(run.id))
+        raise HTTPException(409, "values do not match what was read back; run stopped")
+    return guard_hash, read_back
+
+
+async def _with_guard_readback(
+    st: AppState, s: AsyncSession, run: Run, ev: dict[str, Any]
+) -> dict[str, Any]:
+    """confirm.required events carry the GUARD's read-back, never the executor's."""
+    if ev.get("type") != "confirm.required" or not ev.get("step_id"):
+        return ev
+    raw = await st.redis.get(k_pending(str(run.id), ev["step_id"]))
+    if not raw:
+        return ev
+    try:
+        _, read_back = await guard_binding(st, s, run, ev["step_id"], json.loads(raw))
+    except (KuralError, KeyError):
+        return ev
+    return {**ev, "read_back": read_back.model_dump()}
 
 
 @router.post("")
@@ -92,7 +127,10 @@ async def run_status(
     s: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
     run = await _own_run(s, run_id, user)
-    events = [json.loads(e) for e in await st.redis.lrange(k_events(run_id), 0, -1)]
+    events = [
+        await _with_guard_readback(st, s, run, json.loads(e))
+        for e in await st.redis.lrange(k_events(run_id), 0, -1)
+    ]
     return {
         "run_id": run_id,
         "skill_id": run.skill_id,
@@ -114,12 +152,20 @@ async def run_events(ws: WebSocket, run_id: str) -> None:
     except HTTPException:
         await ws.close(code=4401)
         return
-    async with st.sm() as s:
+    async with st.sm() as s0:
         try:
-            await _own_run(s, run_id, user)
+            run = await _own_run(s0, run_id, user)
         except HTTPException:
             await ws.close(code=4404)
             return
+
+    async def relay(raw: str) -> None:
+        ev = json.loads(raw)
+        if ev.get("type") == "confirm.required":
+            async with st.sm() as s1:
+                ev = await _with_guard_readback(st, s1, run, ev)
+        await ws.send_text(json.dumps(ev, ensure_ascii=False))
+
     await ws.accept(subprotocol="kural.bearer")
     pubsub = st.redis.pubsub()
     await pubsub.subscribe(f"kural:run:{run_id}")
@@ -127,7 +173,7 @@ async def run_events(ws: WebSocket, run_id: str) -> None:
     try:
         # Replay history first (events are already sanitised by the executor).
         for raw in await st.redis.lrange(k_events(run_id), 0, -1):
-            await ws.send_text(raw.decode() if isinstance(raw, bytes) else raw)
+            await relay(raw.decode() if isinstance(raw, bytes) else raw)
             sent += 1
         while True:
             msg = await pubsub.get_message(ignore_subscribe_messages=True, timeout=1.0)
@@ -138,7 +184,7 @@ async def run_events(ws: WebSocket, run_id: str) -> None:
             if json.loads(data).get("seq", 0) <= sent:
                 continue
             sent = json.loads(data).get("seq", sent)
-            await ws.send_text(data)
+            await relay(data)
             if json.loads(data)["type"] in ("run.finished", "run.blocked"):
                 break
     except WebSocketDisconnect:
@@ -169,7 +215,7 @@ async def confirm_step(
     st: AppState = Depends(get_state),
     s: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
-    await _own_run(s, run_id, user)
+    run = await _own_run(s, run_id, user)
     rec = await _pending(st, run_id, step_id, "confirm")
     if rec["user_id"] != str(user.id):
         raise HTTPException(404)
@@ -188,28 +234,25 @@ async def confirm_step(
         }
     if st.minter is None:
         raise HTTPException(503, "guard key not loaded")
+    guard_hash, read_back = await guard_check(st, s, run, step_id, rec)
     tok = st.minter.mint(
         user_id=str(user.id),
         run_id=run_id,
         step_id=step_id,
         skill_id=rec["skill_id"],
         skill_version=rec["skill_version"],
-        values_hash=rec["values_hash"],
+        values_hash=guard_hash,  # the Guard's own hash, never the executor's claim
         kind="user",
     )
     await st.redis.set(k_token(run_id, step_id, "user"), tok, ex=st.settings.token_ttl_s)
     await st.audit.append(
         "guard",
         "token.minted",
-        {"step_id": step_id, "kind": "user", "values_hash": rec["values_hash"]},
+        {"step_id": step_id, "kind": "user", "values_hash": guard_hash},
         run_id=run_id,
     )
     if "guardian" in rec.get("requires", []):
-        from kural.contracts.common import Bilingual
-
-        st.notifier.request_approval(
-            "paired-guardian", run_id, step_id, Bilingual.model_validate(rec["read_back"])
-        )
+        st.notifier.request_approval("paired-guardian", run_id, step_id, read_back)
         return {"confirmed": True, "status": "awaiting_guardian"}
     return {"confirmed": True, "status": "token_issued"}
 

@@ -127,6 +127,31 @@ def test_submit_blocked_with_token_for_other_values(client, auth) -> None:
     assert submissions() == before
 
 
+def test_guard_readback_and_compromised_executor_hash_refused(client, auth) -> None:
+    """The read-back shown to the user comes from the Guard. If the executor's pending
+    hash disagrees with the Guard's (e.g. it intends to type other values), no token is
+    minted and the run stops."""
+    before = submissions()
+    run_id = _submit_until_confirm(client, auth)
+    ev = next(
+        e
+        for e in client.get(f"/runs/{run_id}", headers=auth).json()["events"]
+        if e["type"] == "confirm.required"
+    )
+    assert "ending in nine zero one two" in ev["read_back"]["en"]
+    assert "meter_check" in ev["read_back"]["en"]
+
+    key = f"kural:run:{run_id}:pending:submit"
+    rec = json.loads(asyncio.run(_redis_get(key)))
+    rec["values_hash"] = "f" * 64  # simulate a compromised executor
+    asyncio.run(_redis_set(key, json.dumps(rec)))
+    r = client.post(f"/runs/{run_id}/steps/submit/confirm", headers=auth, json={"utterance": "yes"})
+    assert r.status_code == 409
+    d = wait_for(client, auth, run_id)
+    assert d["status"] == "blocked" and submissions() == before
+    assert "guard.mismatch" in {a["event_type"] for a in _audit_rows(run_id)}
+
+
 def test_submit_succeeds_once_then_replay_blocked(client, auth) -> None:
     from kural.core.clock import SystemClock
     from kural.core.errors import TokenError

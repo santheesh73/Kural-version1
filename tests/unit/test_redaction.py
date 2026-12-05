@@ -81,3 +81,21 @@ def test_jwt_and_token_params_redacted() -> None:
     jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.abcdefghijklmnop"
     out = redact_text(f"GET /runs/x/events?access_token={jwt}&a=1 auth {jwt}")
     assert jwt not in out and "access_token=[REDACTED]" in out
+
+
+def test_filter_keeps_args_shape_for_uvicorn_access_formatter() -> None:
+    from uvicorn.logging import AccessFormatter
+
+    jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.abcdefghijklmnop"
+    rec = logging.LogRecord(
+        "uvicorn.access",
+        logging.INFO,
+        "",
+        0,
+        '%s - "%s %s HTTP/%s" %d',
+        ("1.2.3.4:5", "GET", f"/x?access_token={jwt}", "1.1", 200),
+        None,
+    )
+    assert RedactionFilter().filter(rec)
+    out = AccessFormatter(use_colors=False).format(rec)
+    assert "GET /x?access_token=[REDACTED]" in out and jwt not in out
