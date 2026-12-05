@@ -256,9 +256,15 @@ async def confirm_step(
     await st.audit.append(
         "guard",
         "confirm.heard",
-        {"step_id": step_id, "verdict": verdict, "spoken": body.confidence is not None},
+        {
+            "step_id": step_id,
+            "verdict": verdict,
+            "spoken": body.spoken or body.confidence is not None,
+        },
         run_id=run_id,
     )
+    if verdict != "yes":
+        await st.redis.delete(k_confirm_tries(run_id, step_id, "yes_unscored"))
     if verdict in ("silence", "unclear"):
         key = k_confirm_tries(run_id, step_id, verdict)
         n = int(await st.redis.incr(key))
@@ -276,6 +282,13 @@ async def confirm_step(
     if verdict == "no":
         await st.redis.set(k_decline(run_id, step_id), "1", ex=60)
         return {"confirmed": False, "status": "declined"}
+    if body.spoken and body.confidence is None:
+        # Speech without a confidence score: we can't tell a clear "yes" from a
+        # misheard one, so require two spoken yeses in a row before minting.
+        key = k_confirm_tries(run_id, step_id, "yes_unscored")
+        if int(await st.redis.incr(key)) < 2:
+            await st.redis.expire(key, st.settings.confirm_timeout_s + 10)
+            return {"confirmed": False, "status": "ask_again", "say": t("confirm.say_yes_again")}
     if st.minter is None:
         raise HTTPException(503, "guard key not loaded")
     guard_hash, read_back = await guard_check(st, s, run, step_id, rec)

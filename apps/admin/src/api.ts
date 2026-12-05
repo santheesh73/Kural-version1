@@ -2,7 +2,7 @@ import { createClient } from "./generated/api";
 
 let token: string | null = null;
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+async function call<T>(path: string, init?: RequestInit, as?: "blob"): Promise<T> {
   const r = await fetch(`/api${path}`, {
     ...init,
     headers: {
@@ -11,12 +11,13 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  if (as === "blob") return (await r.blob()) as T; // e.g. /voice/tts audio
   return (await r.json()) as T;
 }
 
 // Typed client generated from the API's OpenAPI schema (make gen-types).
-export const client = createClient((method, path, body) =>
-  call(path, { method, body: body === undefined ? undefined : JSON.stringify(body) }),
+export const client = createClient((method, path, body, as) =>
+  call(path, { method, body: body === undefined ? undefined : JSON.stringify(body) }, as),
 );
 
 export async function devLogin(): Promise<void> {

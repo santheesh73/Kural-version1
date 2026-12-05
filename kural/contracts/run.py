@@ -23,6 +23,9 @@ class ConfirmRequest(Strict):
     # STT confidence for spoken answers; omitted for typed answers (text fallback).
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     silence: bool = False
+    # True when the answer came from speech recognition. A spoken "yes" whose provider
+    # gives no confidence is only accepted when said twice in a row.
+    spoken: bool = False
 
 
 class SecretRequest(Strict):

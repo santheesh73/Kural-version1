@@ -36,7 +36,7 @@ flowchart LR
 | Executor | `kural/executor` | Celery task, browser runner, semantic-only driver, step engine, typed extractors. |
 | Receipts | `kural/receipts` | receipt model + "what did you do?" replay built from recorded actions. |
 | Guardian / Repair | `kural/guardian`, `kural/repair` | skeleton: pairing codes, fake notifier, repair queue. |
-| Voice | `kural/voice` | STT/TTS interfaces, fakes, provider stubs. |
+| Voice | `kural/voice` | STT/TTS interfaces, fakes, Sarvam + voice-local adapters, fallback chain, transcript normaliser, number speech, local commands (see `docs/voice.md`). API-only: the worker never handles audio. |
 
 ## Data flows
 

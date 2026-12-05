@@ -29,6 +29,9 @@ audit). 6. Skill authors ↔ runtime (signatures).
 | Lost or stolen phone | Devices list + revoke (passkeys and sessions on it stop at once); access tokens on the deny list; passkeys need the device PIN/biometric | `test_devices_list_and_revoke`, `test_unverified_user_cannot_register` |
 | Borrowed unlocked phone makes lasting changes | Delete/profile/device/passkey/admin changes need a passkey or OTP check in the last 5 minutes | `test_sensitive_changes_need_recent_reauth`, `test_admin_crud` |
 | User wants out (consent withdrawal, erasure) | Withdraw is one call and never gated; runs refused without current consent; erasure job removes PII, tombstones the user, keeps the PII-free audit chain | `test_runs_need_current_consent`, `test_delete_account_erases_and_tombstones` |
+| Misheard "yes" from speech recognition | Deterministic matcher; scored yes needs ≥0.80; unscored spoken yes needs two in a row; normaliser maps Tanglish yes/no to one spelling | `test_spoken_yes_without_confidence_needs_saying_twice`, `test_normalised_yes_no_reach_the_confirm_matcher` |
+| Voice data leakage (audio/transcripts in logs or third parties) | API-only provider calls, no logging/storage, local provider option, type-name-only errors | `test_nothing_heard_or_spoken_reaches_logs` |
+| Speech provider outage leaves a blind user in silence | Fallback chain with timeouts; spoken "can't hear, you can type" | `test_fallback_on_error_and_timeout` |
 | User needs to stop a run mid-way | Cancel honoured before every action and during waits; no token after cancel | `test_cancel_while_awaiting_confirmation`, `tests/unit/test_engine_cancel.py` |
 | Guardian abuse | Guardian token separate kind; user token can't stand in; pairing codes stored hashed; scopes; approval links signed with a separate key, 5-min expiry, stored only as a hash | `test_user_token_cannot_stand_in_for_guardian`, `test_irreversible_requires_guardian`, `test_guardian_link_tamper_and_wrong_key_rejected` |
 | Cross-user leakage | Every run/receipt query scoped by user; same 404 for missing vs foreign | `test_cross_user_isolation` |
@@ -59,4 +62,6 @@ audit). 6. Skill authors ↔ runtime (signatures).
   the family is revoked (fail closed; the user signs in again). The PWA must serialise
   refreshes (phase 7).
 - OTP delivery channel is undecided; only the fake sender exists.
+- Sarvam adapters are unverified against the live API (no key; docs unreachable when
+  built); fixtures are synthetic. voice-local real-model mode is not exercised in CI.
 - Confusables table is a subset of Unicode TR39.

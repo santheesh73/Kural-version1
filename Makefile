@@ -3,7 +3,7 @@ SHELL := /bin/bash
 UV ?= uv
 PY := $(UV) run python
 
-.PHONY: setup keys up down migrate seed compose-smoke lint type test test-int e2e fmt sign-skills gen-acl gen-types check
+.PHONY: setup keys up down migrate seed compose-smoke lint type test test-int e2e fmt sign-skills gen-acl gen-types bench-voice check
 
 setup:            ## install python + node deps
 	$(UV) sync
@@ -40,6 +40,9 @@ sign-skills:
 
 gen-acl:
 	$(PY) scripts/gen_proxy_acl.py
+
+bench-voice:      ## voice latency (configured providers; fake by default)
+	$(PY) scripts/bench_voice.py -n 20
 
 gen-types:
 	$(PY) scripts/gen_ts_types.py

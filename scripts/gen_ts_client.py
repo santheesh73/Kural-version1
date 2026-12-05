@@ -86,16 +86,23 @@ def _operation(path: str, method: str, op: dict[str, Any]) -> str:
     if query:
         fields = "; ".join(f"{p['name']}?: {_type(p.get('schema'))}" for p in query)
         args.append(f"query: {{ {fields} }} = {{}}")
-    resp = "void"
+    resp, binary = "void", False
     for code in OK:
         if code in op.get("responses", {}):
             content = op["responses"][code].get("content", {})
             schema = content.get("application/json", {}).get("schema")
-            resp = "void" if code == "204" or schema is None else _type(schema)
+            binary = any(k.startswith(("audio/", "application/pdf", "image/")) for k in content)
+            if binary:
+                resp = "Blob"
+            elif code != "204" and schema is not None:
+                resp = _type(schema)
             break
     url = re.sub(r"\{(\w+)\}", r"${encodeURIComponent(String(\1))}", path)
     url = f"`{url}`" + (" + qs(query)" if query else "")
-    call = f'f<{resp}>("{method.upper()}", {url}{", body" if body is not None else ""})'
+    extra = (", body" if body is not None else ", undefined" if binary else "") + (
+        ', "blob"' if binary else ""
+    )
+    call = f'f<{resp}>("{method.upper()}", {url}{extra})'
     return f"    /** {method.upper()} {path} */\n    {name}: ({', '.join(args)}) =>\n      {call},"
 
 
@@ -104,7 +111,12 @@ def generate(spec: dict[str, Any]) -> str:
     for name, schema in sorted(spec.get("components", {}).get("schemas", {}).items()):
         out.append(_decl(name, schema))
     out.append(
-        "export type Fetcher = <T>(method: string, path: string, body?: unknown) => Promise<T>;\n"
+        "export type Fetcher = <T>(\n"
+        "  method: string,\n"
+        "  path: string,\n"
+        "  body?: unknown,\n"
+        '  as?: "blob",\n'
+        ") => Promise<T>;\n"
     )
     out.append(
         "const qs = (q: Record<string, unknown>): string => {\n"

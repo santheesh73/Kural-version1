@@ -21,6 +21,8 @@ from kural.guard.minting import TokenMinter
 from kural.guard.policy import RedisRateLimiter
 from kural.guardian.pairing import FakeNotifier, GuardianNotifier
 from kural.planner.planner import FakePlanner
+from kural.voice.factory import build_stt, build_tts
+from kural.voice.interfaces import STT, TTS
 
 
 class Planner(Protocol):
@@ -61,6 +63,8 @@ class AppState:
     passkeys: Passkeys
     otp_sender: OtpSender
     otp_limits: OtpLimits
+    stt: STT
+    tts: TTS
     clock: Clock = field(default_factory=SystemClock)
 
 
@@ -103,5 +107,7 @@ def build_state(settings: Settings, sm: async_sessionmaker[AsyncSession]) -> App
         ),
         otp_sender=FakeOtpSender(),  # TODO: SMS/WhatsApp sender once the channel is chosen
         otp_limits=otp_limits(settings),
+        stt=build_stt(settings),
+        tts=build_tts(settings),
         clock=clock,
     )

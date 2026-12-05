@@ -85,6 +85,21 @@ class Settings(BaseSettings):
     site_lock_wait_s: float = 60.0
     download_ttl_minutes: int = 15
 
+    # Voice. Providers are tried in order (fallback on error/timeout): fake | sarvam |
+    # local. The Sarvam key is API-only (the worker never needs it).
+    voice_stt_providers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["fake"])
+    voice_tts_providers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["fake"])
+    voice_timeout_s: float = 8.0
+    sarvam_api_key: str = ""
+    sarvam_base_url: str = "https://api.sarvam.ai"
+    sarvam_stt_model: str = "saarika:v2.5"
+    sarvam_tts_model: str = "bulbul:v2"
+    sarvam_tts_speaker: str = "anushka"
+    voice_local_url: str = "http://voice-local:8090"
+    # Per-user voice quotas (utterances / syntheses per minute).
+    voice_stt_per_min: int = 40
+    voice_tts_per_min: int = 60
+
     # Per-IP rate limits. X-Forwarded-For is trusted only from these CIDRs (e.g. the
     # local reverse proxy); empty = use the direct peer address.
     ip_rate_limit_enabled: bool = True
@@ -98,7 +113,13 @@ class Settings(BaseSettings):
     otel_service_name: str = "kural"
 
     @field_validator(
-        "cors_origins", "jwt_previous_secrets", "trusted_proxies", "webauthn_origins", mode="before"
+        "cors_origins",
+        "jwt_previous_secrets",
+        "trusted_proxies",
+        "webauthn_origins",
+        "voice_stt_providers",
+        "voice_tts_providers",
+        mode="before",
     )
     @classmethod
     def _split(cls, v: object) -> object:
@@ -109,6 +130,14 @@ class Settings(BaseSettings):
     @property
     def is_dev(self) -> bool:
         return self.kural_env in ("dev", "test")
+
+    @field_validator("voice_stt_providers", "voice_tts_providers")
+    @classmethod
+    def _known_providers(cls, v: list[str]) -> list[str]:
+        bad = [p for p in v if p not in ("fake", "sarvam", "local")]
+        if bad or not v:
+            raise ValueError(f"unknown voice provider(s): {bad or 'none given'}")
+        return v
 
     @property
     def cookie_secure(self) -> bool:
