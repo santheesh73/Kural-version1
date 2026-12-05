@@ -11,7 +11,7 @@ setup:            ## install python + node deps
 	[ -f .env ] || cp .env.example .env
 
 keys:             ## generate dev keys into .env.local (gitignored), then sign skills + ACL
-	$(PY) scripts/gen_keys.py
+	$(PY) scripts/gen_keys.py --add-missing
 	$(MAKE) sign-skills gen-acl
 
 up:               ## start the full local stack

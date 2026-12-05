@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from typing import Literal
 from urllib.parse import urlparse
 
+import tldextract
+
 from kural.contracts.common import Bilingual
 
 OFFICIAL_DOMAINS: tuple[str, ...] = (
@@ -20,7 +22,6 @@ OFFICIAL_DOMAINS: tuple[str, ...] = (
     "practice.kural.local",
 )
 
-_MULTI_SUFFIXES = ("gov.in", "nic.in", "co.in", "org.in", "net.in", "ac.in", "tn.gov.in")
 SUSPICIOUS_TOKENS = (
     "bill-pay",
     "billpay",
@@ -78,13 +79,18 @@ def _decode_host(host: str) -> str:
         return host
 
 
+# Public Suffix List from tldextract's bundled snapshot. suffix_list_urls=() means it
+# never fetches over the network (deterministic, works in the sandbox, no SSRF surface).
+# Private suffixes are included: on "evil.github.io" the attacker owns "evil.github.io",
+# so it must not collapse to "github.io".
+_PSL = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None, include_psl_private_domains=True)
+
+
 def registrable_domain(host: str) -> str:
-    labels = host.lower().strip(".").split(".")
-    for suf in sorted(_MULTI_SUFFIXES, key=len, reverse=True):
-        n = suf.count(".") + 1
-        if len(labels) > n and ".".join(labels[-n:]) == suf:
-            return ".".join(labels[-(n + 1) :])
-    return ".".join(labels[-2:])
+    """eTLD+1 per the Public Suffix List; the bare host for non-public names (.local)."""
+    host = host.lower().strip(".")
+    reg = _PSL(host).top_domain_under_public_suffix
+    return reg or host
 
 
 def _edit_distance(a: str, b: str) -> int:

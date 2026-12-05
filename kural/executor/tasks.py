@@ -30,13 +30,13 @@ from kural.crypto.keyring import KeyRing
 from kural.db.models import ReceiptRow, Run, RunStep
 from kural.db.session import sessionmaker
 from kural.executor.channels import RedisChannels
+from kural.executor.drift import record_drift
 from kural.executor.driver import PlaywrightDriver
 from kural.executor.engine import EngineConfig, RunResult, StepEngine
 from kural.executor.runner import browser_page
 from kural.guard.allowlist import read_allowlist
 from kural.guard.tokens import RedisNonceStore
 from kural.profile.service import resolve_slots
-from kural.repair.queue import enqueue
 from kural.skills.repository import latest_published
 
 log = logging.getLogger("kural.executor")
@@ -140,7 +140,7 @@ async def execute_run(run_id: str) -> str:
 
     async def repair(step_id: str, reason: str) -> None:
         async with sm() as s2, s2.begin():
-            await enqueue(
+            await record_drift(
                 s2,
                 skill_id=ls.skill.id,
                 version=ls.skill.version,

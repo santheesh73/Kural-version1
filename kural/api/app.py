@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from kural.api.middleware import HardeningMiddleware, MetricsMiddleware
+from kural.api.middleware import HardeningMiddleware, IpRateLimitMiddleware, MetricsMiddleware
 from kural.api.routers import admin, auth, guardian, health, metrics, receipts, runs, scam
 from kural.api.state import AppState, build_state
 from kural.core.config import Settings, get_settings
@@ -44,6 +44,12 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
         allow_methods=["GET", "POST"],
         allow_headers=["Authorization", "Content-Type"],
     )
+    if settings.ip_rate_limit_enabled:
+        app.add_middleware(
+            IpRateLimitMiddleware,
+            pepper=settings.audit_pepper.encode(),
+            trusted_proxies=settings.trusted_proxies,
+        )
     if settings.metrics_enabled:
         app.add_middleware(MetricsMiddleware)
         app.include_router(metrics.router)

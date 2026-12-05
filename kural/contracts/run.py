@@ -18,7 +18,11 @@ class StartRunRequest(Strict):
 
 
 class ConfirmRequest(Strict):
-    utterance: str = Field(min_length=1, max_length=200)
+    # Empty is allowed only together with silence=true (the mic heard nothing).
+    utterance: str = Field(default="", max_length=200)
+    # STT confidence for spoken answers; omitted for typed answers (text fallback).
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    silence: bool = False
 
 
 class SecretRequest(Strict):

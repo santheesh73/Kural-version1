@@ -47,3 +47,22 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
   any unexpected executor error ends the run as `failed` + audited `run.crashed` +
   spoken generic error, instead of leaving it `running`.
 - Tests: 166 unit, 13 integration (+1 skipped), 14 frontend.
+
+## Phase 2 — security core v1 (branch `claude/phase2-security-core-*`)
+- **Keys**: JWT `kid` rotation (`JWT_PREVIOUS_SECRETS`), pinned HS256, required claims,
+  `typ=access`; guardian-link Ed25519 keys + `kural/guardian/links.py` (signed, 5-min,
+  stored as hash); VAPID P-256 keys; `make keys` now `--add-missing` (never rotates
+  existing keys). Worker gets no guardian-link/VAPID/skill private keys (compose-smoke
+  checks).
+- **`scripts/rotate_field_keys.py`**: dry-run, batched, counts only, audited; profile rows
+  rotated inside `kural.profile`. Procedure in `docs/security-controls.md` #25.
+- **Scam shield on the PSL** (tldextract bundled snapshot, no network, private suffixes).
+- **Per-IP rate limiting** middleware (auth/sensitive/default buckets, HMAC-ed IPs,
+  trusted-proxy-only XFF, 429 with bilingual message + Retry-After). Fixed the existing
+  limiter so the window is always set (INCR + EXPIRE NX in one transaction).
+- **Confirmation**: STT confidence (yes < 0.80 → ask again), silence (never yes; 2 →
+  declined), 3 unclear → declined; "no" always honoured; `ConfirmRequest` gains
+  `confidence` + `silence`.
+- **Import contracts** (7): executor ↛ repair (drift recording moved to
+  `kural/executor/drift.py`); repair ↛ executor/minting/signing/publishing/API/Playwright.
+- Tests: 206 unit, 17 integration (+1 skipped), 14 frontend; gitleaks clean on history.

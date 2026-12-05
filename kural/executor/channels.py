@@ -54,6 +54,10 @@ def k_secret(run: str, step: str) -> str:
     return f"kural:run:{run}:secret:{step}"
 
 
+def k_confirm_tries(run: str, step: str, kind: str) -> str:
+    return f"kural:run:{run}:confirm_tries:{step}:{kind}"
+
+
 def k_decline(run: str, step: str) -> str:
     return f"kural:run:{run}:decline:{step}"
 

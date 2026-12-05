@@ -33,7 +33,7 @@ class CurrentUser:
 
 def user_from_token(st: AppState, token: str) -> CurrentUser:
     try:
-        claims = decode(st.settings.jwt_secret, token)
+        claims = decode(st.settings.jwt_secret, token, st.settings.jwt_previous_secrets)
         return CurrentUser(uuid.UUID(str(claims["sub"])), bool(claims.get("adm")))
     except (PyJWTError, KeyError, ValueError) as e:
         raise HTTPException(401, "invalid session") from e

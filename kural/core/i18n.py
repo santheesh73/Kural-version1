@@ -22,6 +22,17 @@ MESSAGES: dict[str, Bilingual] = {
         ta="உங்கள் உதவியாளரின் ஒப்புதலுக்காகக் காத்திருக்கிறேன்.",
         en="Waiting for your helper to approve.",
     ),
+    "confirm.ask_yes_no": Bilingual(
+        ta="ஆம் அல்லது இல்லை என்று மட்டும் சொல்லுங்கள்.", en="Please say only yes or no."
+    ),
+    "confirm.silence": Bilingual(
+        ta="எனக்கு எதுவும் கேட்கவில்லை. ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
+        en="I didn't hear anything. Please say yes or no.",
+    ),
+    "confirm.gave_up": Bilingual(
+        ta="உறுதி கிடைக்கவில்லை, அதனால் எதையும் சமர்ப்பிக்கவில்லை.",
+        en="I didn't get a clear yes, so I have not submitted anything.",
+    ),
     "error.generic": Bilingual(ta="மன்னிக்கவும், ஏதோ தவறு நடந்தது.", en="Sorry, something went wrong."),
 }
 

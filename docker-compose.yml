@@ -59,6 +59,8 @@ services:
       # The executor never holds private signing keys: it can verify, never mint.
       GUARD_SIGNING_KEYS: ""
       SKILL_SIGNING_KEY: ""
+      GUARDIAN_LINK_KEYS: ""
+      VAPID_PRIVATE_KEY: ""
     depends_on: [postgres, redis, proxy]
     volumes: [./infra/squid/allowlist.txt:/app/infra/squid/allowlist.txt:ro]
     read_only: true

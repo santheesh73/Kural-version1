@@ -13,6 +13,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from kural.core.ids import new_id
 from kural.core.logging import request_id_var
 from kural.core.observability import HTTP_LATENCY, HTTP_REQUESTS
+from kural.guard.ip_limit import WINDOW_S, allow, client_ip
 
 SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
@@ -77,3 +78,44 @@ class MetricsMiddleware:
             method = scope.get("method", "")
             HTTP_REQUESTS.labels(method, tmpl, str(status["code"])).inc()
             HTTP_LATENCY.labels(method, tmpl).observe(time.perf_counter() - start)
+
+
+class IpRateLimitMiddleware:
+    """429s a client IP that exceeds its bucket (see kural.guard.ip_limit)."""
+
+    def __init__(self, app: ASGIApp, pepper: bytes, trusted_proxies: list[str]) -> None:
+        self.app = app
+        self.pepper = pepper
+        self.trusted = trusted_proxies
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] not in ("http", "websocket"):
+            await self.app(scope, receive, send)
+            return
+        state = getattr(scope["app"].state, "kural", None)
+        if state is None:  # app still starting
+            await self.app(scope, receive, send)
+            return
+        headers = dict(scope.get("headers") or [])
+        xff = headers.get(b"x-forwarded-for", b"").decode("latin-1") or None
+        peer = (scope.get("client") or (None,))[0]
+        ip = client_ip(peer, xff, self.trusted)
+        over = await allow(state.limiter, self.pepper, ip, scope["path"])
+        if over is None:
+            await self.app(scope, receive, send)
+            return
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1013})
+            return
+        resp = JSONResponse(
+            {
+                "error": "rate_limited",
+                "say": {
+                    "ta": "மிக அதிகமான கோரிக்கைகள். சிறிது நேரம் கழித்து முயற்சிக்கவும்.",
+                    "en": "Too many requests. Please try again in a minute.",
+                },
+            },
+            status_code=429,
+            headers={"Retry-After": str(WINDOW_S)},
+        )
+        await resp(scope, receive, send)
