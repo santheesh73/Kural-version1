@@ -21,6 +21,8 @@ class Settings(BaseSettings):
         default_factory=lambda: ["http://localhost:5173"]
     )
     jwt_secret: str = Field(min_length=32)
+    # Rotation: tokens signed with these are still accepted until they expire (15 min).
+    jwt_previous_secrets: Annotated[list[str], NoDecode] = Field(default_factory=list)
     jwt_ttl_seconds: int = 3600
     max_request_bytes: int = 64 * 1024
 
@@ -30,6 +32,13 @@ class Settings(BaseSettings):
     guard_public_keys: str
     skill_signing_key: str = ""  # only needed by scripts/sign_skill.py
     skill_public_keys: str
+    # Guardian approval links (API only). Empty in the worker container.
+    guardian_link_keys: str = ""
+    guardian_link_public_keys: str = ""
+    # Web Push (VAPID). Public key is served to the PWA; private key stays in the API.
+    vapid_private_key: str = ""
+    vapid_public_key: str = ""
+    vapid_subject: str = "https://kural.invalid/contact"
     field_encryption_keys: str
     audit_pepper: str = Field(min_length=16)
 
@@ -49,6 +58,11 @@ class Settings(BaseSettings):
     receipt_retention_days: int = 90
     celery_eager: bool = False
 
+    # Per-IP rate limits. X-Forwarded-For is trusted only from these CIDRs (e.g. the
+    # local reverse proxy); empty = use the direct peer address.
+    ip_rate_limit_enabled: bool = True
+    trusted_proxies: Annotated[list[str], NoDecode] = Field(default_factory=list)
+
     # Observability. Metrics carry no PII (route templates and status codes only).
     metrics_enabled: bool = True
     worker_metrics_port: int = 0  # 0 = off; set e.g. 9101 to expose worker metrics
@@ -56,7 +70,7 @@ class Settings(BaseSettings):
     otel_exporter_otlp_endpoint: str = ""
     otel_service_name: str = "kural"
 
-    @field_validator("cors_origins", mode="before")
+    @field_validator("cors_origins", "jwt_previous_secrets", "trusted_proxies", mode="before")
     @classmethod
     def _split(cls, v: object) -> object:
         if isinstance(v, str):

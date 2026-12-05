@@ -9,7 +9,9 @@ export interface Bilingual {
 }
 
 export interface ConfirmRequest {
-  utterance: string;
+  utterance?: string;
+  confidence?: number | null;
+  silence?: boolean;
 }
 
 export interface ExampleUtterances {

@@ -35,6 +35,10 @@ pass "worker root filesystem is read-only"
 pass "worker has no Linux capabilities"
 wx env | grep -q '^GUARD_SIGNING_KEYS=$' || fail "worker has the Guard private key"
 pass "worker has no Guard signing key"
+for k in GUARDIAN_LINK_KEYS VAPID_PRIVATE_KEY SKILL_SIGNING_KEY; do
+  wx env | grep -q "^$k=$" || fail "worker has $k"
+done
+pass "worker has no guardian-link, VAPID or skill signing key"
 
 PYGET='import sys,urllib.request as u
 h=u.ProxyHandler({"http":sys.argv[2]} if sys.argv[2] else {})

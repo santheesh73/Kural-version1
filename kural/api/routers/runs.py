@@ -17,11 +17,19 @@ from kural.api.state import AppState
 from kural.contracts.common import Bilingual
 from kural.contracts.run import ConfirmRequest, SecretRequest, StartRunRequest
 from kural.core.errors import KuralError, PlannerValidationError, PolicyError
+from kural.core.i18n import t
 from kural.core.observability import GUARD_MISMATCH, TOKENS_MINTED
 from kural.db.models import Run
-from kural.executor.channels import k_decline, k_events, k_pending, k_secret, k_token
+from kural.executor.channels import (
+    k_confirm_tries,
+    k_decline,
+    k_events,
+    k_pending,
+    k_secret,
+    k_token,
+)
 from kural.guard.allowlist import read_allowlist
-from kural.guard.confirm import classify
+from kural.guard.confirm import MAX_SILENCES, MAX_UNCLEAR, classify
 from kural.guard.policy import check_rate
 from kural.skills.catalog import to_catalog
 from kural.skills.repository import all_published
@@ -221,19 +229,31 @@ async def confirm_step(
     rec = await _pending(st, run_id, step_id, "confirm")
     if rec["user_id"] != str(user.id):
         raise HTTPException(404)
-    verdict = classify(body.utterance)  # deterministic matcher, never an LLM
+    # Deterministic matcher, never an LLM. Low-confidence "yes" and silence never confirm.
+    verdict = classify(body.utterance, confidence=body.confidence, silence=body.silence)
     await st.audit.append(
-        "guard", "confirm.heard", {"step_id": step_id, "verdict": verdict}, run_id=run_id
+        "guard",
+        "confirm.heard",
+        {"step_id": step_id, "verdict": verdict, "spoken": body.confidence is not None},
+        run_id=run_id,
     )
-    if verdict == "no":
-        await st.redis.set(k_decline(run_id, step_id), "1", ex=60)
-        return {"confirmed": False, "status": "declined"}
-    if verdict == "unclear":
+    if verdict in ("silence", "unclear"):
+        key = k_confirm_tries(run_id, step_id, verdict)
+        n = int(await st.redis.incr(key))
+        await st.redis.expire(key, st.settings.confirm_timeout_s + 10)
+        limit = MAX_SILENCES if verdict == "silence" else MAX_UNCLEAR
+        if n >= limit:
+            # Fail closed: repeated silence/unclear answers decline; nothing is submitted.
+            await st.redis.set(k_decline(run_id, step_id), "1", ex=60)
+            return {"confirmed": False, "status": "declined", "say": t("confirm.gave_up")}
         return {
             "confirmed": False,
             "status": "ask_again",
-            "say": {"ta": "ஆம் அல்லது இல்லை என்று மட்டும் சொல்லுங்கள்.", "en": "Please say only yes or no."},
+            "say": t("confirm.silence" if verdict == "silence" else "confirm.ask_yes_no"),
         }
+    if verdict == "no":
+        await st.redis.set(k_decline(run_id, step_id), "1", ex=60)
+        return {"confirmed": False, "status": "declined"}
     if st.minter is None:
         raise HTTPException(503, "guard key not loaded")
     guard_hash, read_back = await guard_check(st, s, run, step_id, rec)

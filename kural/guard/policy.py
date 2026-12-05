@@ -38,9 +38,13 @@ class RedisRateLimiter:
 
     async def hit(self, key: str, limit: int, window_s: int) -> bool:
         k = f"kural:rl:{key}"
-        n = await self._r.incr(k)  # type: ignore[attr-defined]
-        if n == 1:
-            await self._r.expire(k, window_s)  # type: ignore[attr-defined]
+        # INCR + EXPIRE NX in one transaction: the window is always set, even if an
+        # earlier call died between the two commands (otherwise a key could live forever
+        # and lock the user out permanently).
+        pipe = self._r.pipeline(transaction=True)  # type: ignore[attr-defined]
+        pipe.incr(k)
+        pipe.expire(k, window_s, nx=True)
+        n, _ = await pipe.execute()
         return int(n) <= limit
 
 

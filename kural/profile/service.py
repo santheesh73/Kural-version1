@@ -59,3 +59,34 @@ async def resolve_slots(
             sensitive_values.add(value)
         out[name] = value
     return out
+
+
+async def rotate_profile_keys(
+    s: AsyncSession, cipher: FieldCipher, *, batch: int = 500, dry_run: bool = False
+) -> int:
+    """Re-encrypt profile values not yet under the current key. Returns rows changed."""
+    current = cipher.current_version
+    changed = 0
+    while True:
+        rows = (
+            (
+                await s.execute(
+                    select(Profile)
+                    .where(Profile.key_version != current)
+                    .order_by(Profile.id)
+                    .limit(batch)
+                    .offset(changed if dry_run else 0)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        if not rows:
+            return changed
+        for row in rows:
+            if not dry_run:
+                row.ciphertext = cipher.rotate(row.field_name, row.ciphertext)
+                row.key_version = current
+            changed += 1
+        if not dry_run:
+            await s.commit()
