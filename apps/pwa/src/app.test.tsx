@@ -177,4 +177,27 @@ describe("run reducer", () => {
     const api = await import("./lib/api");
     await waitFor(() => expect(api.startRun).toHaveBeenCalled());
   });
+
+  it("answers Kural's yes/no question with the conversation id", async () => {
+    const user = userEvent.setup();
+    const api = await import("./lib/api");
+    const start = vi.mocked(api.startRun);
+    start.mockResolvedValueOnce({
+      status: "needs_input",
+      dialog_id: "d".repeat(32),
+      expect: "profile_offer",
+      say: { ta: "சேமித்த எண்?", en: "Shall I use your saved number ending 9 0 1 2?" },
+    });
+    start.mockResolvedValueOnce({ status: "started", run_id: "r2" });
+    wrap(<App />, "/practice");
+    const [billBtn] = screen.getAllByRole("button", { name: /bill|பில்/i });
+    if (!billBtn) throw new Error("missing button");
+    await user.click(billBtn);
+    const yes = await screen.findByRole("button", { name: /^(Yes|ஆம்)$/ });
+    expect(screen.getByRole("group")).toBeInTheDocument();
+    await user.click(yes);
+    await waitFor(() =>
+      expect(start).toHaveBeenLastCalledWith("yes", expect.anything(), "d".repeat(32)),
+    );
+  });
 });

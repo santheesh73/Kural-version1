@@ -1,4 +1,4 @@
-import { createClient } from "../generated/api";
+import { createClient, type StartRunResponse } from "../generated/api";
 import type { Bilingual, Receipt, RunEvent } from "../generated/contracts";
 
 const BASE = "/api";
@@ -40,14 +40,12 @@ export async function devLogin(): Promise<void> {
   setToken(r.access_token);
 }
 
-export interface StartResult {
-  status: "started" | "needs_input" | "no_match";
-  run_id?: string;
-  say?: Bilingual | null;
-}
+export type StartResult = StartRunResponse;
 
-export const startRun = (utterance: string, lang: string) =>
-  call<StartResult>("/runs", { method: "POST", body: JSON.stringify({ utterance, lang }) });
+// Starts a run, or answers Kural's question when `dialogId` is set (one question at a
+// time: saved-value offer, missing detail, "did you mean ...?").
+export const startRun = (utterance: string, lang: "ta" | "en", dialogId?: string) =>
+  client.startRun({ utterance, lang, ...(dialogId ? { dialog_id: dialogId } : {}) });
 
 export const confirmStep = (runId: string, stepId: string, utterance: string) =>
   call<{ confirmed: boolean; status: string; say?: Bilingual }>(

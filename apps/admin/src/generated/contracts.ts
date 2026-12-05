@@ -37,8 +37,8 @@ export interface PlannerProposal {
   skill_id: string;
   slots?: Record<string, string>;
   missing_slots?: Array<string>;
-  clarifying_question?: Bilingual | null;
   confidence: number;
+  alternative?: string | null;
   language?: "ta" | "en";
 }
 
@@ -152,8 +152,11 @@ export interface SlotSpec {
 }
 
 export interface StartRunRequest {
-  utterance: string;
+  utterance?: string;
   lang?: "ta" | "en";
+  dialog_id?: string | null;
+  confidence?: number | null;
+  silence?: boolean;
 }
 
 export interface Step {

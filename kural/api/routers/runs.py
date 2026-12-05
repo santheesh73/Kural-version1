@@ -11,6 +11,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from kural.api import dialogs
 from kural.api.deps import CurrentUser, current_user, get_session, get_state, user_from_token
 from kural.api.guard_service import guard_binding, hashes_match
 from kural.api.routers.files import signed_path
@@ -19,11 +20,18 @@ from kural.consent.service import has_current
 from kural.contracts.account import CancelResult
 from kural.contracts.common import Bilingual
 from kural.contracts.events import RunEvent
-from kural.contracts.run import ConfirmRequest, SecretRequest, StartRunRequest
-from kural.core.errors import KuralError, PlannerValidationError, PolicyError
+from kural.contracts.run import (
+    ConfirmRequest,
+    SecretRequest,
+    StartRunRequest,
+    StartRunResponse,
+)
+from kural.core.errors import KuralError, PolicyError
 from kural.core.i18n import t
-from kural.core.observability import GUARD_MISMATCH, TOKENS_MINTED
+from kural.core.observability import GUARD_MISMATCH, PLANNER_OUTCOMES, TOKENS_MINTED
 from kural.db.models import Run
+from kural.dialog.engine import Context as DialogContext
+from kural.dialog.engine import Dialog
 from kural.executor.channels import (
     RedisChannels,
     k_cancel,
@@ -37,6 +45,8 @@ from kural.executor.channels import (
 from kural.guard.allowlist import read_allowlist
 from kural.guard.confirm import MAX_SILENCES, MAX_UNCLEAR, classify
 from kural.guard.policy import check_rate
+from kural.planner.llm import LLMError
+from kural.profile.service import list_masked
 from kural.skills.catalog import to_catalog
 from kural.skills.repository import all_published
 
@@ -95,57 +105,83 @@ async def _with_guard_readback(
     return {**ev, "read_back": read_back.model_dump()}
 
 
-@router.post("")
+@router.post("", response_model=StartRunResponse, response_model_exclude_none=True)
 async def start_run(
     body: StartRunRequest,
     user: CurrentUser = Depends(current_user),
     st: AppState = Depends(get_state),
     s: AsyncSession = Depends(get_session),
-) -> dict[str, Any]:
+) -> StartRunResponse:
+    """Start a run, or carry on the conversation that leads to one.
+
+    The planner only proposes; the dialog asks for anything missing one question at a
+    time (authored questions, deterministic yes/no). Only when every slot is known is a
+    run created and queued.
+    """
     if not await has_current(s, user.id):
         # No run (and no planner call) without consent to the current notice.
-        return {
-            "status": "consent_required",
-            "say": t("consent.required").model_dump(),
-        }
+        return StartRunResponse(status="consent_required", say=t("consent.required"))
+    uid = str(user.id)
+    if not await st.limiter.hit(f"planner:{uid}", limit=st.settings.planner_per_min, window_s=60):
+        PLANNER_OUTCOMES.labels(outcome="rate_limited").inc()
+        return StartRunResponse(status="busy", say=t("dialog.busy"))
     skills = await all_published(s, st.skill_ring, read_allowlist(st.settings.proxy_allowlist_path))
     catalog = to_catalog(ls.skill for ls in skills)
-    try:
-        proposal = st.planner.propose(body.utterance, catalog)
-    except (LookupError, PlannerValidationError):
-        return {
-            "status": "no_match",
-            "say": {"ta": "மன்னிக்கவும், அது எனக்குப் புரியவில்லை.", "en": "Sorry, I didn't understand."},
-        }
-    if proposal.missing_slots:
-        return {
-            "status": "needs_input",
-            "skill_id": proposal.skill_id,
-            "missing_slots": proposal.missing_slots,
-            "say": proposal.clarifying_question.model_dump()
-            if proposal.clarifying_question
-            else None,
-        }
-    try:
-        domain = next(
-            ls.skill.domain_allowlist[0] for ls in skills if ls.skill.id == proposal.skill_id
+    saved = {f: l4 for f, l4, _ in await list_masked(s, user.id) if l4}
+    dialog = Dialog(
+        DialogContext(
+            catalog,
+            st.planner,
+            saved,
+            high=st.settings.planner_confidence_high,
+            low=st.settings.planner_confidence_low,
         )
-        await check_rate(st.limiter, str(user.id), domain)
+    )
+    dialog_id = body.dialog_id or dialogs.new_id()
+    try:
+        if body.dialog_id:
+            state = await dialogs.load(st, uid, body.dialog_id)
+            if state is None:
+                return StartRunResponse(status="no_match", say=t("dialog.expired"))
+            out = await dialog.reply(
+                state, body.utterance, confidence=body.confidence, silence=body.silence
+            )
+        else:
+            out = await dialog.begin(body.utterance, body.lang)
+    except LLMError:
+        # Provider down and no keyword fallback configured: nothing happens.
+        PLANNER_OUTCOMES.labels(outcome="llm_error").inc()
+        return StartRunResponse(status="busy", say=t("dialog.busy"))
+    PLANNER_OUTCOMES.labels(outcome=out.status).inc()
+    if out.state is not None:
+        await dialogs.save(st, uid, dialog_id, out.state)
+        return StartRunResponse(
+            status=out.status,
+            dialog_id=dialog_id,
+            skill_id=out.skill_id,
+            expect=out.state.expect,
+            say=out.say,
+        )
+    await dialogs.drop(st, uid, dialog_id)
+    if out.status != "started":
+        return StartRunResponse(status=out.status, say=out.say)
+    assert out.skill_id is not None and out.run_slots is not None
+    try:
+        domain = next(ls.skill.domain_allowlist[0] for ls in skills if ls.skill.id == out.skill_id)
+        await check_rate(st.limiter, uid, domain)
     except PolicyError as e:
         raise HTTPException(429, "rate limited") from e
     run = Run(
         user_id=user.id,
-        skill_id=proposal.skill_id,
+        skill_id=out.skill_id,
         lang=body.lang,
-        slots_ciphertext=st.cipher.encrypt("run_slots", json.dumps(proposal.slots)),
+        slots_ciphertext=st.cipher.encrypt("run_slots", json.dumps(out.run_slots)),
     )
     s.add(run)
     await s.commit()
-    await st.audit.append(
-        "user", "run.requested", {"skill_id": proposal.skill_id}, run_id=str(run.id)
-    )
+    await st.audit.append("user", "run.requested", {"skill_id": out.skill_id}, run_id=str(run.id))
     st.dispatcher.dispatch(str(run.id))
-    return {"status": "started", "run_id": str(run.id), "skill_id": proposal.skill_id}
+    return StartRunResponse(status="started", run_id=str(run.id), skill_id=out.skill_id)
 
 
 @router.get("/{run_id}")

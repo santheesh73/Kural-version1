@@ -30,6 +30,14 @@ VOICE_SECONDS = Histogram(
     buckets=(0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5, 10),
 )
 
+LLM_SECONDS = Histogram(
+    "kural_llm_seconds",
+    "Planner LLM call latency",
+    ["provider"],
+    buckets=(0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5, 10),
+)
+PLANNER_OUTCOMES = Counter("kural_planner_outcomes_total", "Planner/dialog outcomes", ["outcome"])
+
 
 def setup_tracing(service: str, endpoint: str) -> bool:
     """Enable OTLP/HTTP tracing when an endpoint is configured. Off by default."""

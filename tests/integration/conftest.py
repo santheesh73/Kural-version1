@@ -50,6 +50,9 @@ def _setup_env() -> dict[str, str]:
             "PROXY_URL": "",
             # TestClient calls /auth/* directly (no /api prefix as behind the PWA proxy).
             "AUTH_COOKIE_PATH": "/auth",
+            # The suite reuses one user for many runs; the limit itself is tested with
+            # its own app in test_planner_api.py.
+            "PLANNER_PER_MIN": "10000",
         }
     )
     os.environ.update(env)

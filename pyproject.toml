@@ -91,7 +91,7 @@ source_modules = ["kural.planner"]
 forbidden_modules = [
   "kural.executor", "kural.db", "kural.crypto", "kural.guard", "kural.api",
   "kural.audit", "kural.receipts", "playwright", "httpx", "requests",
-  "redis", "sqlalchemy", "celery", "socket", "urllib",
+  "redis", "sqlalchemy", "celery", "socket", "urllib", "kural.llm", "kural.dialog",
 ]
 allow_indirect_imports = true
 
@@ -139,6 +139,25 @@ name = "Voice is speech I/O only: no browser, planner, tokens, DB or profile"
 type = "forbidden"
 source_modules = ["kural.voice"]
 forbidden_modules = ["kural.executor", "kural.planner", "kural.guard.minting", "kural.db", "kural.profile", "kural.api", "playwright"]
+
+[[tool.importlinter.contracts]]
+name = "LLM adapters are transport only: no browser, DB, profile, guard, API or dialog"
+type = "forbidden"
+source_modules = ["kural.llm"]
+forbidden_modules = [
+  "kural.executor", "kural.db", "kural.profile", "kural.consent", "kural.guard", "kural.api",
+  "kural.dialog", "kural.voice", "kural.crypto", "playwright", "redis", "sqlalchemy",
+]
+
+[[tool.importlinter.contracts]]
+name = "Dialog is pure: no browser, DB, keys, network or profile values"
+type = "forbidden"
+source_modules = ["kural.dialog"]
+forbidden_modules = [
+  "kural.executor", "kural.db", "kural.profile", "kural.crypto", "kural.api", "kural.llm",
+  "kural.guard.minting", "playwright", "httpx", "redis", "sqlalchemy",
+]
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "Only guard mints tokens (minting module is private to guard + api)"

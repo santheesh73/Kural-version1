@@ -144,8 +144,20 @@ export interface SetProfileValue {
 }
 
 export interface StartRunRequest {
-  utterance: string;
+  utterance?: string;
   lang?: "ta" | "en";
+  dialog_id?: string | null;
+  confidence?: number | null;
+  silence?: boolean;
+}
+
+export interface StartRunResponse {
+  status: "started" | "needs_input" | "no_match" | "cancelled" | "consent_required" | "busy";
+  run_id?: string | null;
+  skill_id?: string | null;
+  dialog_id?: string | null;
+  expect?: "slot" | "profile_offer" | "confirm_skill" | "rephrase" | null;
+  say?: Bilingual | null;
 }
 
 export interface TtsRequest {
@@ -310,7 +322,7 @@ export function createClient(f: Fetcher) {
     whatDidYouDo: (run_id: string) =>
       f<Record<string, unknown>>("GET", `/receipts/${encodeURIComponent(String(run_id))}/replay`),
     /** POST /runs */
-    startRun: (body: StartRunRequest) => f<Record<string, unknown>>("POST", `/runs`, body),
+    startRun: (body: StartRunRequest) => f<StartRunResponse>("POST", `/runs`, body),
     /** GET /runs/{run_id} */
     runStatus: (run_id: string) =>
       f<Record<string, unknown>>("GET", `/runs/${encodeURIComponent(String(run_id))}`),

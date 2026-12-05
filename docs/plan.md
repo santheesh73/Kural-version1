@@ -113,8 +113,8 @@ Each phase ships as its own branch + PR so CI (incl. compose-smoke) gates it.
 
 1. **Cadence:** one PR per phase, merged by Claude when CI (incl. compose-smoke) is green.
 2. **LLM:** Llama models via **Groq** (OpenAI-compatible endpoint) — the OpenAI-compatible
-   adapter is primary; `KURAL_LLM_BASE_URL=https://api.groq.com/openai/v1`, model and key
-   from env. Anthropic/Ollama adapters still built, tested against mocks.
+   adapter is primary (`PLANNER_PROVIDER=openai`,
+   `LLM_BASE_URL=https://api.groq.com/openai/v1`); model and key from env. Anthropic/Ollama adapters still built, tested against mocks.
    **No Sarvam or WhatsApp credentials for now:** voice adapters and the WhatsApp notifier
    are tested against recorded/mocked responses; Guardian delivery uses Web Push (VAPID,
    self-generated keys) + fake in practice.

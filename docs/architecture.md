@@ -28,7 +28,9 @@ flowchart LR
 | Component | Path | Notes |
 |---|---|---|
 | Contracts | `kural/contracts` | Pydantic source of truth; TS generated into `apps/*/src/generated`. |
-| Planner | `kural/planner` | `FakePlanner` (keywords) / `LLMPlanner(LLM)`; output strictly validated. |
+| Planner | `kural/planner` | Pure: `KeywordPlanner` / `LLMPlanner(LLM)` / `FallbackPlanner`; PII placeholdering, forced tool call, strict validation (see `docs/planner.md`). |
+| LLM adapters | `kural/llm` | OpenAI-compatible (Groq), Anthropic, Ollama; injected into the planner at startup; API process only. |
+| Dialog | `kural/dialog` | One question at a time: confidence bands, saved-value offer (last4), skill `ask`; deterministic yes/no. State encrypted in Redis by the API. |
 | Guard | `kural/guard` | tokens (verify), minting (API only), confirm, readback, policy, scam shield, allow-list. |
 | Crypto | `kural/crypto` | versioned `KeyRing`, AES-256-GCM field encryption (HKDF per field), skill signing. |
 | Audit | `kural/audit` | hash-chained log; DB trigger forbids UPDATE/DELETE/TRUNCATE. |
@@ -41,8 +43,10 @@ flowchart LR
 ## Data flows
 
 ### Read task ("my bill")
-1. PWA `POST /runs {utterance}` → planner proposes `practice_bill_status` (no slots; the
-   service number is a *profile* slot the planner never sees).
+1. PWA `POST /runs {utterance}` → planner proposes `practice_bill_status` (numbers in
+   the utterance reach the model only as placeholders). The dialog offers the saved
+   service number by its last 4 ("ending 9 0 1 2?"); on "yes" (`POST /runs` with the
+   `dialog_id`) the run starts with no slot value: the executor reads the profile.
 2. API encrypts proposed slots into `runs.slots_ciphertext`, audits `run.requested`,
    enqueues `kural.run_skill`.
 3. Worker loads the published skill, verifies its signature and ACL, decrypts the profile

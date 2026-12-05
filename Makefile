@@ -3,7 +3,7 @@ SHELL := /bin/bash
 UV ?= uv
 PY := $(UV) run python
 
-.PHONY: setup keys up down migrate seed compose-smoke lint type test test-int e2e fmt sign-skills gen-acl gen-types bench-voice check
+.PHONY: setup keys up down migrate seed compose-smoke lint type test test-int e2e fmt sign-skills gen-acl gen-types bench-voice record-planner check
 
 setup:            ## install python + node deps
 	$(UV) sync
@@ -43,6 +43,9 @@ gen-acl:
 
 bench-voice:      ## voice latency (configured providers; fake by default)
 	$(PY) scripts/bench_voice.py -n 20
+
+record-planner:   ## re-record planner suite against the configured LLM (needs a key)
+	$(PY) scripts/record_planner.py
 
 gen-types:
 	$(PY) scripts/gen_ts_types.py
