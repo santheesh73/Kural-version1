@@ -88,3 +88,31 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
   mangled UUIDs in `download.ready` (digit runs looked like phone numbers) — data for
   that event is now built from a fixed allow-list of keys.
 - Tests: 226 unit, 23 integration (+1 skipped), 14 frontend.
+
+## Phase 4 — API + realtime (branch `claude/phase4-api-*`)
+- **Passkeys** (`kural/auth/webauthn.py`, py_webauthn 3): user verification required,
+  discoverable credentials, single-use purpose-bound challenges in Redis, sign-count
+  check; sign-up, login, add-a-key (fresh session required), re-auth.
+- **Sessions** (`kural/auth/sessions.py`, migration 0004): 15-min access JWT with `sid`
+  + `aat`; rotating refresh token in an httpOnly SameSite=Strict cookie, hashed at rest,
+  bound to a device key; reuse/other-device detection revokes the family; double-submit
+  CSRF; Redis deny list makes logout/revoke/deletion immediate. `JWT_TTL_SECONDS` now
+  900.
+- **OTP fallback** (`kural/auth/otp.py`): attempt limit + lockout, request limit, TTL,
+  single use, no account oracle, phone stored as HMAC only; fake sender (channel still
+  undecided).
+- **Re-auth** dependency for sensitive changes; **devices** list/revoke; **profile**
+  (last4 only); **consent** grant/withdraw/version (runs now refuse without consent);
+  **`POST /me/delete`** → deletion job → worker erasure + tombstone (+ beat sweep).
+- **`POST /runs/{id}/cancel`** → `run.cancelled`; engine checks before every action and
+  while waiting; queued runs end under a row lock; worker skips non-queued runs (also
+  makes redelivered Celery tasks harmless).
+- **Admin CRUD**: users (role, revoke sessions), skill detail + retire (kill switch),
+  repair item + dismiss, runs, audit list, deletion jobs; changes need re-auth.
+- **TS client**: `scripts/gen_ts_client.py` generates a typed client for every operation
+  from the OpenAPI schema; both apps use it; a unit test fails if it goes stale. Fixed
+  boolean `const`/`enum` literals in the TS type generator.
+- New import contract: `kural.auth` ↛ executor/planner/minting/Playwright (8 total).
+- Docs: `docs/api.md` (new), security controls 36–43, threat model rows.
+- Tests: 240 unit, 40 integration (+1 skipped) incl. Chromium virtual-authenticator
+  passkey tests, 14 frontend.

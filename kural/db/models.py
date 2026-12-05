@@ -42,6 +42,10 @@ class User(Base):
     lang: Mapped[str] = mapped_column(String(2), default="ta")
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = _ts()
+    # Erasure leaves a tombstone row (FKs from runs/audit stay valid, no PII remains).
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # HMAC of the OTP fallback phone number: lookup without storing the number.
+    login_phone_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
 
 
 class Device(Base):
@@ -54,6 +58,10 @@ class Device(Base):
     public_key: Mapped[str | None] = mapped_column(Text)
     sign_count: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = _ts()
+    # Hash of the client-held device key: refresh tokens only work from this device.
+    key_hash: Mapped[str | None] = mapped_column(String(64), index=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Session(Base):
@@ -64,6 +72,14 @@ class Session(Base):
     created_at: Mapped[datetime] = _ts()
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # One row per refresh token. Rows of one login share family_id (also the access
+    # token's "sid"); presenting a rotated token revokes the whole family.
+    family_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), index=True)
+    refresh_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    csrf_hash: Mapped[str | None] = mapped_column(String(64))
+    # Time of the last passkey/OTP check (drives re-auth for sensitive changes).
+    auth_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Profile(Base):

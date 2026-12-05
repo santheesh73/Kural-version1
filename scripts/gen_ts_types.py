@@ -6,6 +6,7 @@ Small, dependency-free JSON-Schema -> TS converter (covers what our contracts us
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -38,9 +39,9 @@ def ts_type(s: dict[str, Any]) -> str:
     if "anyOf" in s:
         return " | ".join(ts_type(x) for x in s["anyOf"])
     if "enum" in s:
-        return " | ".join(f'"{v}"' for v in s["enum"])
+        return " | ".join(json.dumps(v) for v in s["enum"])
     if "const" in s:
-        return f'"{s["const"]}"' if isinstance(s["const"], str) else str(s["const"])
+        return json.dumps(s["const"])  # "x" / true / 1, valid TS literal types
     t = s.get("type")
     if t == "string":
         return "string"

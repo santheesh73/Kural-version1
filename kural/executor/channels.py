@@ -7,6 +7,8 @@ Keys (all TTL'd):
   kural:run:{id}:tok:{step}:{k}  minted token (executor GETDELs)
   kural:run:{id}:secret:{step}   one-time secret, 30 s TTL (executor GETDELs)
   kural:run:{id}:decline:{step}  user said no
+  kural:run:{id}:cancel          user cancelled the whole run (checked between steps
+                                 and while waiting for a confirmation or a secret)
 """
 
 from __future__ import annotations
@@ -67,6 +69,10 @@ def k_decline(run: str, step: str) -> str:
     return f"kural:run:{run}:decline:{step}"
 
 
+def k_cancel(run: str) -> str:
+    return f"kural:run:{run}:cancel"
+
+
 class Channels(Protocol):
     async def emit(self, ev: RunEvent) -> None: ...
     async def set_pending(self, run: str, step: str, record: dict[str, Any], ttl: int) -> None: ...
@@ -75,6 +81,7 @@ class Channels(Protocol):
         self, run: str, step: str, kinds: list[TokenKind], timeout_s: float
     ) -> dict[TokenKind, str] | None: ...
     async def wait_secret(self, run: str, step: str, timeout_s: float) -> str | None: ...
+    async def cancelled(self, run: str) -> bool: ...
 
 
 class RedisChannels:
@@ -105,7 +112,7 @@ class RedisChannels:
         got: dict[TokenKind, str] = {}
         deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
-            if await self.r.getdel(k_decline(run, step)):
+            if await self.r.getdel(k_decline(run, step)) or await self.cancelled(run):
                 return None
             for kind in kinds:
                 if kind not in got:
@@ -120,9 +127,14 @@ class RedisChannels:
     async def wait_secret(self, run: str, step: str, timeout_s: float) -> str | None:
         deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
+            if await self.cancelled(run):
+                return None
             # GETDEL: read-once; the secret never sits in Redis after use.
             v = await self.r.getdel(k_secret(run, step))
             if v:
                 return v.decode() if isinstance(v, bytes) else str(v)
             await asyncio.sleep(self.POLL_S)
         return None
+
+    async def cancelled(self, run: str) -> bool:
+        return bool(await self.r.exists(k_cancel(run)))

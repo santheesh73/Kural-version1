@@ -13,6 +13,7 @@ from kural.api.routers import (
     files,
     guardian,
     health,
+    me,
     metrics,
     receipts,
     runs,
@@ -43,6 +44,9 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
         docs_url="/docs" if settings.is_dev else None,
         redoc_url=None,
         openapi_url="/openapi.json" if settings.is_dev else None,
+        # Operation ids = route function names: the generated TS client uses them as
+        # method names (scripts/gen_ts_client.py).
+        generate_unique_id_function=lambda route: route.name,
     )
     if state is not None:
         app.state.kural = state
@@ -50,9 +54,10 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_credentials=False,
-        allow_methods=["GET", "POST"],
-        allow_headers=["Authorization", "Content-Type"],
+        # Credentials: the refresh cookie. Origins are an explicit list (never "*").
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", "X-CSRF-Token", "X-Kural-Device"],
     )
     if settings.ip_rate_limit_enabled:
         app.add_middleware(
@@ -70,6 +75,7 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
     for r in (
         health.router,
         auth.router,
+        me.router,
         runs.router,
         receipts.router,
         admin.router,

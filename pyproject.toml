@@ -27,6 +27,7 @@ dependencies = [
   "opentelemetry-exporter-otlp-proto-http>=1.46.1",
   "opentelemetry-instrumentation-fastapi>=0.67b1",
   "tldextract>=5.4.0",
+  "webauthn>=3.0.1",
 ]
 
 [dependency-groups]
@@ -125,6 +126,12 @@ forbidden_modules = [
   "kural.executor", "kural.guard.minting", "kural.crypto.signing", "kural.skills.repository",
   "kural.api", "playwright",
 ]
+
+[[tool.importlinter.contracts]]
+name = "Auth never touches the browser, planner or token minting"
+type = "forbidden"
+source_modules = ["kural.auth"]
+forbidden_modules = ["kural.executor", "kural.planner", "kural.guard.minting", "playwright"]
 
 [[tool.importlinter.contracts]]
 name = "Only guard mints tokens (minting module is private to guard + api)"
