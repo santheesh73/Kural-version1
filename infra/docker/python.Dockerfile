@@ -1,0 +1,31 @@
+# Shared image for api / worker / practice_site. Non-root, no build tools at runtime.
+FROM python:3.12-slim AS base
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy \
+    PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+COPY --from=ghcr.io/astral-sh/uv:0.5 /uv /usr/local/bin/uv
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY kural ./kural
+COPY practice_site ./practice_site
+COPY scripts ./scripts
+COPY alembic.ini ./
+RUN uv sync --frozen --no-dev && useradd --uid 10001 --create-home kural
+ENV PATH="/app/.venv/bin:$PATH"
+
+FROM base AS api
+USER kural
+EXPOSE 8000
+HEALTHCHECK CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz')"
+CMD ["uvicorn", "--factory", "kural.api.app:create_app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+
+FROM base AS worker
+# Chromium + its OS deps installed at build time; the running container has no internet.
+RUN playwright install --with-deps chromium && chmod -R a+rX /opt/pw-browsers
+USER kural
+CMD ["celery", "-A", "kural.executor.tasks", "worker", "--loglevel=INFO", "--concurrency=2"]
+
+FROM base AS practice_site
+USER kural
+EXPOSE 8081
+CMD ["uvicorn", "practice_site.app:app", "--host", "0.0.0.0", "--port", "8081"]

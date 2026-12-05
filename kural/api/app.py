@@ -1,0 +1,56 @@
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from kural.api.middleware import HardeningMiddleware
+from kural.api.routers import admin, auth, guardian, health, receipts, runs, scam
+from kural.api.state import AppState, build_state
+from kural.core.config import Settings, get_settings
+from kural.core.logging import configure_logging
+from kural.db.session import sessionmaker
+
+
+def create_app(settings: Settings | None = None, state: AppState | None = None) -> FastAPI:
+    settings = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        configure_logging()
+        if not hasattr(app.state, "kural"):
+            app.state.kural = state or build_state(settings, sessionmaker())
+        yield
+        await app.state.kural.redis.aclose()
+
+    app = FastAPI(
+        title="Kural API",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url="/docs" if settings.is_dev else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if settings.is_dev else None,
+    )
+    if state is not None:
+        app.state.kural = state
+    app.add_middleware(HardeningMiddleware, max_bytes=settings.max_request_bytes)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+    for r in (
+        health.router,
+        auth.router,
+        runs.router,
+        receipts.router,
+        admin.router,
+        guardian.router,
+        scam.router,
+    ):
+        app.include_router(r)
+    return app

@@ -1,0 +1,94 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read  # gitleaks-action lists PR commits
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with: { python-version: "3.12" }
+      - run: uv sync --frozen
+      - name: lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run lint-imports
+      - name: type
+        run: uv run mypy kural
+      - name: unit
+        run: uv run pytest
+      - name: pip-audit
+        run: uv export --frozen --no-hashes --no-dev --no-emit-project -o /tmp/req.txt && uv run pip-audit -r /tmp/req.txt --strict
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint && pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm --filter "./apps/*" test
+      - run: pnpm --filter "./apps/*" build
+      - run: pnpm audit --prod --audit-level high
+
+  integration-and-e2e:
+    runs-on: ubuntu-latest
+    needs: [python, frontend]
+    env:
+      KURAL_ENV: test
+      DATABASE_URL: postgresql+asyncpg://kural:kural@localhost:5432/kural_test
+      TEST_DATABASE_URL: postgresql+asyncpg://kural:kural@localhost:5432/kural_test
+      REDIS_URL: redis://localhost:6379/0
+      BROWSER_HOST_RULES: "MAP practice.kural.local 127.0.0.1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with: { python-version: "3.12" }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: uv sync --frozen && pnpm install --frozen-lockfile
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: uv run playwright install --with-deps chromium
+      - name: keys, signed skills, proxy ACL (ephemeral, CI-only)
+        run: |
+          cp .env.example .env
+          uv run python scripts/gen_keys.py
+          uv run python scripts/sign_skill.py
+          uv run python scripts/gen_proxy_acl.py
+      - name: services
+        run: docker compose -f docker-compose.test.yml up -d --wait
+      - name: integration
+        run: uv run pytest -m integration tests/integration
+      - name: e2e (PWA -> API -> worker -> practice site)
+        env:
+          # Separate DB: the integration suite uses its own ephemeral keys.
+          DATABASE_URL: postgresql+asyncpg://kural:kural@localhost:5432/kural
+        run: |
+          PGPASSWORD=kural psql -h localhost -U kural -d kural_test -c "CREATE DATABASE kural"
+          uv run alembic upgrade head
+          uv run python scripts/seed.py
+          pnpm --filter @kural/e2e exec playwright install chromium
+          pnpm --filter @kural/e2e test
+      - if: always()
+        run: docker compose -f docker-compose.test.yml down -v
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

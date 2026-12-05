@@ -1,0 +1,10 @@
+{
+  "name": "@kural/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "playwright test --trace off" },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.0",
+    "@playwright/test": "^1.48.0"
+  }
+}

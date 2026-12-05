@@ -1,0 +1,91 @@
+# Architecture
+
+```mermaid
+flowchart LR
+  subgraph Client
+    PWA[PWA: push-to-talk, announcer,<br/>confirm, secret entry, receipts]
+    ADM[Admin: Skill Forge]
+  end
+  subgraph API["API process (FastAPI) — holds Guard private key"]
+    PL[Planner<br/>pure: utterance+catalog → proposal]
+    GU[Guard<br/>confirm matcher · read-back · mint tokens · policy · scam shield]
+    RC[Receipts / replay]
+  end
+  subgraph Worker["Executor worker (Celery) — public keys only"]
+    EX[Step engine]
+    BR[Chromium<br/>fresh context per run]
+  end
+  PWA -- REST / WS --> API
+  ADM -- REST --> API
+  API -- send_task run_skill --> R[(Redis<br/>queue · events · tokens · secrets 30s)]
+  R --> EX
+  EX --> BR -- HTTP(S)_PROXY --> SQ[Squid<br/>ACL from signed skills] --> SITE[Allow-listed site]
+  API --> DB[(Postgres<br/>ciphertext PII · append-only audit)]
+  EX --> DB
+```
+
+## Components
+| Component | Path | Notes |
+|---|---|---|
+| Contracts | `kural/contracts` | Pydantic source of truth; TS generated into `apps/*/src/generated`. |
+| Planner | `kural/planner` | `FakePlanner` (keywords) / `LLMPlanner(LLM)`; output strictly validated. |
+| Guard | `kural/guard` | tokens (verify), minting (API only), confirm, readback, policy, scam shield, allow-list. |
+| Crypto | `kural/crypto` | versioned `KeyRing`, AES-256-GCM field encryption (HKDF per field), skill signing. |
+| Audit | `kural/audit` | hash-chained log; DB trigger forbids UPDATE/DELETE/TRUNCATE. |
+| Skills | `kural/skills` | loader verifies signature → schema → egress ACL; repository re-verifies on load. |
+| Executor | `kural/executor` | Celery task, browser runner, semantic-only driver, step engine, typed extractors. |
+| Receipts | `kural/receipts` | receipt model + "what did you do?" replay built from recorded actions. |
+| Guardian / Repair | `kural/guardian`, `kural/repair` | skeleton: pairing codes, fake notifier, repair queue. |
+| Voice | `kural/voice` | STT/TTS interfaces, fakes, provider stubs. |
+
+## Data flows
+
+### Read task ("my bill")
+1. PWA `POST /runs {utterance}` → planner proposes `practice_bill_status` (no slots; the
+   service number is a *profile* slot the planner never sees).
+2. API encrypts proposed slots into `runs.slots_ciphertext`, audits `run.requested`,
+   enqueues `kural.run_skill`.
+3. Worker loads the published skill, verifies its signature and ACL, decrypts the profile
+   slot just-in-time, opens a fresh Chromium context (egress filtered), runs steps, checks
+   post-conditions and that the page is still on an allow-listed host after every step.
+4. Extract steps parse page text into typed values (currency/date/number). Page text goes
+   nowhere else — never to the planner.
+5. `result.ready` (speech with PII as last4, digits spoken one by one) → `run.finished`;
+   encrypted receipt stored (90-day expiry); audit events appended.
+
+### Write task (token)
+```mermaid
+sequenceDiagram
+  participant U as User (PWA)
+  participant A as API / Guard
+  participant R as Redis
+  participant E as Executor
+  E->>E: values = what was actually typed; values_hash = sha256(canonical)
+  E->>R: pending{values_hash, read_back, requires}
+  E-->>U: confirm.required {read_back}
+  U->>A: POST /confirm "ஆமாம்"
+  A->>A: deterministic matcher → yes
+  A->>A: mint Ed25519 token(user, run, step, skill@ver, values_hash, nonce, exp 60s)
+  A->>R: token
+  E->>R: GETDEL token
+  E->>E: verify sig, binding, expiry; recompute values_hash; SET NX nonce
+  E->>E: click submit (only now)
+```
+"No" → decline key → `run.blocked`. Unclear → ask again (dialog stays open). Timeout,
+bad signature, wrong values, replay → `run.blocked`, audited.
+
+### Secret entry
+`secret.required` → PWA secure field → `POST /runs/{id}/steps/{step}/secret` (only
+accepted while that step is pending) → Redis key with 30 s TTL → executor `GETDEL` → typed
+into the page → reference dropped. Never logged (registered with the redaction filter as a
+backstop), never in events, DB, receipts or planner input.
+
+### Guardian approval (irreversible)
+Executor requires `["user","guardian"]` tokens. After the user's yes, the API calls the
+`GuardianNotifier` (fake in v1). In dev, `POST /dev/guardian/{run}/{step}/approve` stands
+in for the guardian app and mints the `guardian` token. Missing either → blocked.
+
+### Step failure
+Post-condition or action failure → repair queue row (for human/LLM review; never
+auto-publish). Write step → `run.blocked`. Read step → `step.failed` + a clear spoken
+message ("the website has changed…").
