@@ -6,8 +6,12 @@ import asyncio
 import uuid
 from typing import Any
 
+import pytest
+
 from tests.integration.conftest import wait_for
 from tests.integration.test_slice import _submit_until_confirm
+
+pytestmark = pytest.mark.integration
 
 
 def test_metrics_use_route_templates_not_ids(client: Any, auth: dict[str, str]) -> None:

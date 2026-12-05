@@ -43,3 +43,7 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
 - Import contracts: profile/consent/forge/i18n can't import executor/planner/minting/
   playwright; planner can't import profile/consent.
 - Practice site gains `/terms` (referenced by the practice skills' ToS records).
+- Fixes found by the new tests: events with `expires_at` now serialise (JSON mode);
+  any unexpected executor error ends the run as `failed` + audited `run.crashed` +
+  spoken generic error, instead of leaving it `running`.
+- Tests: 166 unit, 13 integration (+1 skipped), 14 frontend.
