@@ -15,6 +15,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -87,6 +88,10 @@ class Guardian(Base):
     scopes: Mapped[list[str]] = mapped_column(JSONB, default=list)
     created_at: Mapped[datetime] = _ts()
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Encrypted helper contact (phone / push endpoint); the hash allows lookup without
+    # decrypting. paired_at is set only after the voice-confirmed pairing completes.
+    contact_ciphertext: Mapped[str | None] = mapped_column(Text)
+    paired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class SkillRow(Base):
@@ -97,6 +102,10 @@ class SkillRow(Base):
     signature: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16), default="draft")
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Two-person publishing: the reviewer must differ from the author (enforced in the
+    # publish service; solo-dev override is dev-only and audited).
+    author_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    reviewer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
 
 
 class Run(Base):
@@ -123,6 +132,10 @@ class RunStep(Base):
     risk: Mapped[str] = mapped_column(String(16))
     status: Mapped[str] = mapped_column(String(16), default="pending")
     token_nonce: Mapped[str | None] = mapped_column(String(64))
+    # All nonces consumed for this step (user + guardian for irreversible steps).
+    token_nonces: Mapped[list[str]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
     repaired: Mapped[bool] = mapped_column(Boolean, default=False)
     updated_at: Mapped[datetime] = _ts()
 
@@ -163,6 +176,13 @@ class RepairQueue(Base):
     reason: Mapped[str] = mapped_column(String(200))
     status: Mapped[str] = mapped_column(String(16), default="open")
     created_at: Mapped[datetime] = _ts()
+    # Locators are schema-validated JSON ({role,name}|{label}|{text}|{placeholder}).
+    old_locator: Mapped[dict[str, str] | None] = mapped_column(JSONB)
+    new_locator: Mapped[dict[str, str] | None] = mapped_column(JSONB)
+    # Masked evidence only (accessibility snippet with values replaced).
+    evidence: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    reviewer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Consent(Base):
@@ -172,3 +192,79 @@ class Consent(Base):
     version: Mapped[str] = mapped_column(String(16))
     granted_at: Mapped[datetime] = _ts()
     channel: Mapped[str] = mapped_column(String(16))
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class WebAuthnCredential(Base):
+    __tablename__ = "webauthn_credentials"
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    device_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("devices.id"))
+    credential_id: Mapped[str] = mapped_column(String(512), unique=True)
+    public_key: Mapped[str] = mapped_column(Text)
+    sign_count: Mapped[int] = mapped_column(Integer, default=0)
+    transports: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    created_at: Mapped[datetime] = _ts()
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OtpAttempt(Base):
+    __tablename__ = "otp_attempts"
+    id: Mapped[uuid.UUID] = _pk()
+    # Hash of the phone number: attempts are rate-limited per contact without storing it.
+    contact_hash: Mapped[str] = mapped_column(String(64), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = _ts()
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class GuardianRequest(Base):
+    __tablename__ = "guardian_requests"
+    id: Mapped[uuid.UUID] = _pk()
+    guardian_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("guardians.id"), index=True)
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("runs.id"), index=True)
+    step_id: Mapped[str] = mapped_column(String(64))
+    values_hash: Mapped[str] = mapped_column(String(64))
+    # Hash of the single-use approval link token; the token itself is never stored.
+    link_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    created_at: Mapped[datetime] = _ts()
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ForgeRecording(Base):
+    __tablename__ = "forge_recordings"
+    id: Mapped[uuid.UUID] = _pk()
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    target_host: Mapped[str] = mapped_column(String(253))
+    # Captured steps with typed values already replaced by {placeholders}.
+    steps: Mapped[list[dict[str, object]]] = mapped_column(JSONB, default=list)
+    status: Mapped[str] = mapped_column(String(16), default="recording")
+    draft_skill_id: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = _ts()
+
+
+class DeletionJob(Base):
+    __tablename__ = "deletion_jobs"
+    id: Mapped[uuid.UUID] = _pk()
+    # Not a FK: the user row is tombstoned by this job.
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    status: Mapped[str] = mapped_column(String(16), default="queued")
+    requested_at: Mapped[datetime] = _ts()
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    detail: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict)
+
+
+class EvalRun(Base):
+    __tablename__ = "eval_runs"
+    id: Mapped[uuid.UUID] = _pk()
+    suite: Mapped[str] = mapped_column(String(32))
+    git_sha: Mapped[str | None] = mapped_column(String(40))
+    metrics: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict)
+    passed: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _ts()

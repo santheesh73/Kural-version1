@@ -59,6 +59,7 @@ def test_replay_text() -> None:
     r = Receipt(
         run_id="r",
         skill_id="s",
+        skill_version=1,
         started_at=datetime.now(UTC),
         ended_at=datetime.now(UTC),
         outcome="succeeded",

@@ -12,3 +12,34 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
 ## Kickoff master prompt
 - `docs/plan.md` written: phases 1–11, risks, open questions. Awaiting answers before
   phases that depend on them (live skills, providers, guardian delivery).
+
+## Phase 1 — foundation v1 deltas (branch `claude/phase1-foundation-v1-*`)
+- **Contracts v1**: skill `description`, `example_utterances`, `official_domains`,
+  required `tos_reviewed`, `requires_login`, plain-text `on_failure`; slot `enum`,
+  `pattern`, `ask`, `profile_field` (replaces `source`) and `accepts()`; steps `check`,
+  `download`, `placeholder` locator, `guardian_required` (mandatory for irreversible),
+  `progress`; post `download_present`. Planner `language`. Events `clarify.required`,
+  `guardian.pending`, `guardian.result`, `run.cancelled`, `expires_at`, `decision`.
+  Receipt `skill_version`, `repaired`, `screenshot_refs`, `expires_at`. Audit actors
+  `guardian`, `repair`.
+- **Behaviour**: `run.blocked` and failed receipts speak the skill's `on_failure` line
+  (internal reasons stay in the audit log); `confirm.required` carries `expires_at`;
+  irreversible steps also emit `guardian.pending`.
+- **kural/profile**: single place that decrypts profile fields; resolves run slot →
+  profile value, validates every value, fails closed. Executor and Guard both use it
+  (AST test forbids any other module importing the `Profile` model).
+- **Migration 0002**: `webauthn_credentials`, `otp_attempts`, `guardian_requests`,
+  `forge_recordings`, `deletion_jobs`, `eval_runs`; skill `author_id`/`reviewer_id`;
+  guardian `contact_ciphertext`/`paired_at`; `run_steps.token_nonces`; repair queue
+  old/new locator, evidence, reviewer; consent `withdrawn_at`. Up/down/up verified,
+  `alembic check` clean.
+- **kural/consent** (versioned grant, withdraw, deletion-job skeleton), **kural/forge**
+  (interfaces + invariants), **core/i18n** (bilingual message table, Tamil first).
+- **Observability**: Prometheus `/metrics` on the API (route-template labels only — no
+  ids/PII), run/token/guard-mismatch counters; worker metrics on `WORKER_METRICS_PORT`
+  (off by default); OpenTelemetry tracing only when `OTEL_EXPORTER_OTLP_ENDPOINT` is
+  set. Worker now runs one browser task per container (`--concurrency=1`, scale with
+  replicas) for isolation and a single metrics registry.
+- Import contracts: profile/consent/forge/i18n can't import executor/planner/minting/
+  playwright; planner can't import profile/consent.
+- Practice site gains `/terms` (referenced by the practice skills' ToS records).

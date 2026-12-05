@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from kural.api.deps import CurrentUser, current_user, get_session, get_state
 from kural.api.routers.runs import _own_run, _pending, guard_check
 from kural.api.state import AppState
+from kural.core.observability import TOKENS_MINTED
 from kural.db.models import Guardian
 from kural.executor.channels import k_token
 from kural.guardian.pairing import hash_code, new_pairing_code
@@ -60,6 +61,7 @@ async def dev_guardian_approve(
     if "guardian" not in rec.get("requires", []):
         raise HTTPException(409, "guardian approval not required")
     guard_hash, _ = await guard_check(st, s, run, step_id, rec)
+    TOKENS_MINTED.labels("guardian").inc()
     tok = st.minter.mint(
         user_id=rec["user_id"],
         run_id=run_id,

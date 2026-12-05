@@ -1,0 +1,41 @@
+"""Prometheus metrics and opt-in OpenTelemetry tracing.
+
+Labels are limited to route templates, methods, status codes, skill ids and outcomes:
+never paths with ids, slot values, user ids or anything typed by a user.
+"""
+
+from __future__ import annotations
+
+import logging
+
+from prometheus_client import Counter, Histogram
+
+log = logging.getLogger("kural.observability")
+
+HTTP_REQUESTS = Counter("kural_http_requests_total", "HTTP requests", ["method", "route", "status"])
+HTTP_LATENCY = Histogram("kural_http_request_seconds", "HTTP request latency", ["method", "route"])
+RUNS = Counter("kural_runs_total", "Finished runs", ["skill_id", "outcome"])
+RUN_SECONDS = Histogram(
+    "kural_run_seconds", "Run duration", ["skill_id"], buckets=(1, 2, 5, 10, 20, 30, 60, 120)
+)
+TOKENS_MINTED = Counter("kural_tokens_minted_total", "Confirmation tokens minted", ["kind"])
+GUARD_MISMATCH = Counter("kural_guard_mismatch_total", "Guard/executor hash mismatches")
+
+
+def setup_tracing(service: str, endpoint: str) -> bool:
+    """Enable OTLP/HTTP tracing when an endpoint is configured. Off by default."""
+    if not endpoint:
+        return False
+    from opentelemetry import trace
+    from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+    from opentelemetry.sdk.resources import Resource
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import BatchSpanProcessor
+
+    provider = TracerProvider(resource=Resource.create({"service.name": service}))
+    provider.add_span_processor(
+        BatchSpanProcessor(OTLPSpanExporter(endpoint=f"{endpoint.rstrip('/')}/v1/traces"))
+    )
+    trace.set_tracer_provider(provider)
+    log.info("otel tracing enabled")
+    return True

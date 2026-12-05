@@ -4,11 +4,30 @@ version: 1
 title:
   ta: "மின் கட்டண நிலை (பயிற்சி)"
   en: "Electricity bill status (practice)"
+description:
+  ta: "பயிற்சி தளத்தில் தற்போதைய மின் கட்டணத் தொகையும் கடைசி தேதியும் பார்க்கும்."
+  en: "Looks up the current electricity bill amount and due date on the practice site."
+example_utterances:
+  ta: ["என் கரண்ட் பில் எவ்வளவு?", "மின் கட்டணம் சொல்லு"]
+  en: ["How much is my electricity bill?", "When is my power bill due?"]
+official_domains: [practice.kural.local]
+tos_reviewed:
+  url: "http://practice.kural.local:8081/terms"
+  reviewed_on: "2026-12-05"
+  notes: "Kural's own local practice site; automation explicitly permitted."
+requires_login: false
 domain_allowlist: [practice.kural.local]
 slots:
-  service_number: {type: digits, length: 12, pii: true, speak_as: last4, source: profile}
+  service_number:
+    type: digits
+    length: 12
+    pii: true
+    speak_as: last4
+    profile_field: service_number
+    ask: {ta: "உங்கள் 12 இலக்க சேவை எண் என்ன?", en: "What is your 12-digit service number?"}
 steps:
   - {id: open_bill, action: goto, url: "http://practice.kural.local:8081/bill", risk: read,
+     progress: {ta: "மின் தளத்தைத் திறக்கிறேன்", en: "Opening the bill site"},
      post: {text_visible: "Service number"}}
   - {id: enter_service, action: fill, locator: {label: "Service number"}, value: "{service_number}", risk: read}
   - {id: lookup, action: click, locator: {role: button, name: "Check bill"}, risk: read,
@@ -21,3 +40,6 @@ extract:
 speak:
   ta: "சேவை எண் {service_number} க்கான கட்டணம் {amount} ரூபாய். கடைசி தேதி {due_date}."
   en: "The bill for service number {service_number} is {amount} rupees, due on {due_date}."
+on_failure:
+  ta: "மன்னிக்கவும், இப்போது இதை முடிக்க முடியவில்லை. பிறகு மீண்டும் முயற்சிக்கலாம்."
+  en: "Sorry, I couldn't finish this right now. We can try again later."

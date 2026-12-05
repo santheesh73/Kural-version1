@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Literal
 
 from kural.audit.chain import AuditSink
@@ -110,7 +110,9 @@ class StepEngine:
         self.result.outcome = "blocked"
         self.result.reason = reason
         await self._audit("run.blocked", {"reason": reason, "step_id": step_id})
-        await self._emit("run.blocked", reason=reason, step_id=step_id)
+        # The reason is a machine code for the UI/audit; what is spoken is the skill's own
+        # plain on_failure line, so no page text or internals are ever read out.
+        await self._emit("run.blocked", reason=reason, step_id=step_id, speak=self.skill.on_failure)
         return self._finish()
 
     async def _fail(self, reason: str, step_id: str) -> RunResult:
@@ -225,7 +227,10 @@ class StepEngine:
         )
         # No read-back from the executor: the Guard (API) derives what the user hears from
         # the signed skill + values it resolves itself, and fills it in when relaying.
-        await self._emit("confirm.required", step_id=step.id, requires=kinds)
+        expires = self.cfg.clock.now() + timedelta(seconds=self.cfg.confirm_timeout_s)
+        await self._emit("confirm.required", step_id=step.id, requires=kinds, expires_at=expires)
+        if "guardian" in kinds:
+            await self._emit("guardian.pending", step_id=step.id, expires_at=expires)
         await self._audit("confirm.requested", {"step_id": step.id, "values_hash": vh})
         tokens = await self.ch.wait_tokens(
             self.cfg.run_id, step.id, kinds, self.cfg.confirm_timeout_s

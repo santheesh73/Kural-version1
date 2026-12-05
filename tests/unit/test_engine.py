@@ -127,7 +127,7 @@ async def test_write_with_valid_token_succeeds_then_replay_blocked(setup) -> Non
 
 async def test_irreversible_requires_guardian(setup) -> None:
     make, minter, submit, _ = setup
-    irr = submit.replace("risk: write", "risk: irreversible")
+    irr = submit.replace("risk: write", "risk: irreversible, guardian_required: true")
     eng, ch, d, _ = make(irr, {"service_number": SN, "request_type": "meter_check"})
     _auto_confirm(ch, minter, kinds=("user",))
     res = await eng.run()

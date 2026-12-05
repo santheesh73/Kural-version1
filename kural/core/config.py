@@ -49,6 +49,13 @@ class Settings(BaseSettings):
     receipt_retention_days: int = 90
     celery_eager: bool = False
 
+    # Observability. Metrics carry no PII (route templates and status codes only).
+    metrics_enabled: bool = True
+    worker_metrics_port: int = 0  # 0 = off; set e.g. 9101 to expose worker metrics
+    # OpenTelemetry tracing is off unless an OTLP endpoint is configured.
+    otel_exporter_otlp_endpoint: str = ""
+    otel_service_name: str = "kural"
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split(cls, v: object) -> object:

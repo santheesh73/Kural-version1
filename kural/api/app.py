@@ -6,11 +6,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from kural.api.middleware import HardeningMiddleware
-from kural.api.routers import admin, auth, guardian, health, receipts, runs, scam
+from kural.api.middleware import HardeningMiddleware, MetricsMiddleware
+from kural.api.routers import admin, auth, guardian, health, metrics, receipts, runs, scam
 from kural.api.state import AppState, build_state
 from kural.core.config import Settings, get_settings
 from kural.core.logging import configure_logging
+from kural.core.observability import setup_tracing
 from kural.db.session import sessionmaker
 
 
@@ -43,6 +44,13 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
         allow_methods=["GET", "POST"],
         allow_headers=["Authorization", "Content-Type"],
     )
+    if settings.metrics_enabled:
+        app.add_middleware(MetricsMiddleware)
+        app.include_router(metrics.router)
+    if setup_tracing(f"{settings.otel_service_name}-api", settings.otel_exporter_otlp_endpoint):
+        from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+
+        FastAPIInstrumentor.instrument_app(app)
     for r in (
         health.router,
         auth.router,

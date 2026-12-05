@@ -34,6 +34,16 @@ def home() -> HTMLResponse:
     return page("Home", '<a href="/bill">Check bill</a> <a href="/request">Service request</a>')
 
 
+@app.get("/terms", response_class=HTMLResponse)
+def terms() -> HTMLResponse:
+    # Referenced by each practice skill's tos_reviewed record.
+    return page(
+        "Terms",
+        "<h1>Terms</h1><p>This is Kural's local practice site. Automated assistive "
+        "access is permitted. No real accounts or payments exist here.</p>",
+    )
+
+
 @app.get("/bill", response_class=HTMLResponse)
 def bill_form() -> HTMLResponse:
     return page(
