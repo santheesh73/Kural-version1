@@ -28,7 +28,7 @@ from kural.executor.channels import Channels
 from kural.executor.driver import Driver
 from kural.executor.extractors import PARSERS, ExtractError
 from kural.guard.policy import check_host, check_runtime_url
-from kural.guard.readback import build_readback, masked_value, spoken_value
+from kural.guard.readback import masked_value, spoken_value
 from kural.guard.tokens import Expected, NonceStore, TokenKind, required_kinds, verify_authorisation
 from kural.guard.values import values_hash
 
@@ -210,7 +210,6 @@ class StepEngine:
         if step.value is not None:
             vals.update(self._template_values(step))
         vh = values_hash(self.skill.id, step.id, vals)
-        read_back = build_readback(self.skill, step.id, vals)
         await self.ch.set_pending(
             self.cfg.run_id,
             step.id,
@@ -219,13 +218,14 @@ class StepEngine:
                 "values_hash": vh,
                 "skill_id": self.skill.id,
                 "skill_version": self.version,
-                "read_back": read_back.model_dump(),
                 "requires": kinds,
                 "user_id": self.cfg.user_id,
             },
             ttl=self.cfg.pending_ttl_s,
         )
-        await self._emit("confirm.required", step_id=step.id, read_back=read_back, requires=kinds)
+        # No read-back from the executor: the Guard (API) derives what the user hears from
+        # the signed skill + values it resolves itself, and fills it in when relaying.
+        await self._emit("confirm.required", step_id=step.id, requires=kinds)
         await self._audit("confirm.requested", {"step_id": step.id, "values_hash": vh})
         tokens = await self.ch.wait_tokens(
             self.cfg.run_id, step.id, kinds, self.cfg.confirm_timeout_s

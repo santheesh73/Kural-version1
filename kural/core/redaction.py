@@ -88,8 +88,13 @@ def last4(value: str) -> str:
 
 class RedactionFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
-        record.msg = redact_text(record.getMessage())
-        record.args = None
+        # Redact the template and each argument in place (keeping args' shape), so
+        # formatters that unpack record.args (e.g. uvicorn's access log) still work.
+        if isinstance(record.args, dict):
+            record.args = redact_obj(record.args)
+        elif record.args:
+            record.args = tuple(redact_obj(a) for a in record.args)
+        record.msg = redact_text(record.msg) if isinstance(record.msg, str) else record.msg
         for key, val in list(record.__dict__.items()):
             if key.startswith("k_") and isinstance(val, str | dict | list):
                 record.__dict__[key] = redact_obj(val)

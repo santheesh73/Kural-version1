@@ -84,6 +84,27 @@ jobs:
       - if: always()
         run: docker compose -f docker-compose.test.yml down -v
 
+  compose-smoke:
+    # The full docker compose stack, built from the Dockerfiles, exercised end to end.
+    runs-on: ubuntu-latest
+    needs: [python, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with: { python-version: "3.12" }
+      - name: keys, signed skills, proxy ACL (ephemeral, CI-only)
+        run: |
+          cp .env.example .env
+          uv sync --frozen
+          make keys
+      - run: make up
+      - run: make migrate && make seed
+      - run: make compose-smoke
+      - if: failure()
+        run: docker compose ps -a && docker compose logs --tail 200
+      - if: always()
+        run: docker compose down -v
+
   gitleaks:
     runs-on: ubuntu-latest
     steps:

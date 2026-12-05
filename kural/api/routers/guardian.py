@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kural.api.deps import CurrentUser, current_user, get_session, get_state
-from kural.api.routers.runs import _own_run, _pending
+from kural.api.routers.runs import _own_run, _pending, guard_check
 from kural.api.state import AppState
 from kural.db.models import Guardian
 from kural.executor.channels import k_token
@@ -55,17 +55,18 @@ async def dev_guardian_approve(
     """DEV ONLY stand-in for the guardian's own app approving. Mints a guardian token."""
     if not st.settings.is_dev or st.minter is None:
         raise HTTPException(404)
-    await _own_run(s, run_id, user)
+    run = await _own_run(s, run_id, user)
     rec = await _pending(st, run_id, step_id, "confirm")
     if "guardian" not in rec.get("requires", []):
         raise HTTPException(409, "guardian approval not required")
+    guard_hash, _ = await guard_check(st, s, run, step_id, rec)
     tok = st.minter.mint(
         user_id=rec["user_id"],
         run_id=run_id,
         step_id=step_id,
         skill_id=rec["skill_id"],
         skill_version=rec["skill_version"],
-        values_hash=rec["values_hash"],
+        values_hash=guard_hash,
         kind="guardian",
     )
     await st.redis.set(k_token(run_id, step_id, "guardian"), tok, ex=st.settings.token_ttl_s)

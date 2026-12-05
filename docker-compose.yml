@@ -13,7 +13,7 @@ services:
     image: postgres:16-alpine
     environment: { POSTGRES_USER: kural, POSTGRES_PASSWORD: kural, POSTGRES_DB: kural }
     volumes: [pgdata:/var/lib/postgresql/data]
-    ports: ["5432:5432"]
+    # backend is internal-only, so no host port: `make migrate/seed` run inside the api container.
     networks: [backend]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U kural"]
@@ -22,7 +22,6 @@ services:
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]  # secrets must not persist
-    ports: ["6379:6379"]
     networks: [backend]
     healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s }
 
@@ -31,7 +30,6 @@ services:
     networks:
       sites:
         aliases: [practice.kural.local]
-    ports: ["8081:8081"]
 
   proxy:
     image: ubuntu/squid:6.6-24.04_beta
@@ -64,7 +62,8 @@ services:
     depends_on: [postgres, redis, proxy]
     volumes: [./infra/squid/allowlist.txt:/app/infra/squid/allowlist.txt:ro]
     read_only: true
-    tmpfs: ["/tmp:size=512m", "/home/kural:size=256m"]
+    # Writable scratch only in tmpfs, owned by the non-root user (uid 10001).
+    tmpfs: ["/tmp:size=512m,mode=1777", "/home/kural:size=256m,uid=10001,gid=10001,mode=0700"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     shm_size: 512m
