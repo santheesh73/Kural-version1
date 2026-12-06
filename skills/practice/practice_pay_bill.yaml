@@ -38,7 +38,7 @@ steps:
   - {id: read_ref, action: extract, locator: {role: status, name: "Reference"}, extract_as: reference}
 extract:
   amount: {locator: {role: status, name: "Amount paid"}, type: currency}
-  reference: {locator: {role: status, name: "Reference"}, type: text}
+  reference: {locator: {role: status, name: "Reference"}, type: text, pattern: "PY-[0-9]{4}"}
 speak:
   ta: "{amount} ரூபாய் செலுத்தப்பட்டது. குறிப்பு எண் {reference}."
   en: "Paid {amount} rupees. Reference {reference}."

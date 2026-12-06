@@ -1,0 +1,96 @@
+# Privacy and consent
+
+Kural handles sensitive things for people who may not be able to check what a screen
+says: their voice, service numbers, phone numbers, PINs and OTPs, and what they did on
+government and utility sites. This page says what is collected, why, where it goes, for
+how long, and how a user gets it removed. It follows the spirit of India's Digital
+Personal Data Protection Act, 2023 (notice, consent, purpose limitation, minimisation,
+erasure, grievance). It is an engineering description, **not legal advice**: an
+operator must have it reviewed before offering Kural to the public.
+
+## Consent
+- Before any run, the user sees and can hear a short notice (`kural/consent/service.py`,
+  Tamil first). They agree with a button, by typing "yes"/"ஆம்", or by saying it (STT
+  confidence ≥ 0.8). "Not now" signs them out. Nothing runs without current consent:
+  `POST /runs` answers `consent_required` and the planner is never called.
+- Consent is **per notice version**. When the notice text changes, `CURRENT_VERSION` is
+  bumped and everyone is asked again. Consent can only be recorded for the version that
+  was shown.
+- **Withdrawal** is one tap in *Data & privacy* (or `POST /me/consent/withdraw`). It is
+  never behind re-authentication, takes effect at once, and stops new runs.
+- A **helper** (guardian) is added only with the user's spoken or typed agreement and the
+  helper's own OTP. The user is told of every helper action and can remove the helper by
+  voice.
+- The user-study kit (`evals/user_study/consent_script.md`) and the dialect recordings
+  (`evals/dialect_set/CONSENT.md`) have their own consent scripts, read aloud in Tamil
+  first, separate from product consent.
+
+## What is collected, and where it goes
+
+| Data | Why | Stored | Shown / sent |
+|---|---|---|---|
+| Voice audio | To understand the request | **Never**: held in memory for one utterance | Only to the configured STT provider |
+| Transcript | To plan | Never logged or stored | Normalised, then personal numbers replaced by placeholders before the planner (and any LLM) sees it |
+| Saved details (service number, phone…) | So the user needn't repeat them | Encrypted per user (envelope encryption) | Only the **last 4 digits** are ever shown or spoken |
+| Slots for one run | To fill the website form | Encrypted on the run row | Typed into the official site only |
+| Secrets (PIN, OTP, password, CAPTCHA answer) | One step of one run | Redis, encrypted, **30 s**, read once (GETDEL) | Typed into the site; never logged, stored, audited or spoken |
+| Receipt (what was done, masked values) | So the user can check later | Encrypted, **90 days** (`RECEIPT_RETENTION_DAYS`) | To the user (and, masked, to their helper for an approval) |
+| Downloaded files | To give the user the document | Encrypted, **15 minutes**, then purged | Signed 5-minute download link |
+| Audit log | Tamper-evident trail | Hash-chained, kept | Holds **no personal data** by construction (ids, step names, hashes) |
+| Account (passkeys, devices, sessions) | Sign-in | Until removed; refresh tokens 30 days | — |
+| Drift snapshots (repair) | Fix a skill when a site changes | Values and numbers masked at capture; admins only | Never sent to the planner |
+
+Logs carry no secrets or full personal numbers. The code never writes them, and the
+redaction filter is a backstop. The `leak` eval and the integration canary test check
+both (`docs/evals.md`).
+
+## Providers
+Speech (STT/TTS), the LLM planner and WhatsApp are third parties. Only the API process
+talks to them, and each sees only what it needs:
+- STT gets audio. TTS gets the sentence to speak: already masked, last 4 digits only.
+- The LLM gets the transcript with numbers replaced by placeholders, plus the skill
+  catalogue. It never sees page text. Personal names and street addresses in free text
+  are **not** detected yet (see `docs/threat-model.md`), so skills avoid free-text
+  personal slots.
+- WhatsApp gets the helper's number and a template with masked values.
+
+Before turning on a real provider, the operator must:
+1. Choose an account or plan where requests are **not retained beyond processing and not
+   used for training**, get that in writing, and record it next to the provider key.
+2. Prefer providers that process data in India where one is available.
+3. List each provider in the published privacy notice.
+
+The repository ships with offline fakes for all of them (`*_PROVIDER=fake`). CI never
+sends anything to a provider.
+
+## Erasure
+*Data & privacy → Delete my data* (re-authentication, confirm dialog, focus starts on
+Cancel), or `POST /me/delete`:
+1. At once: consent is withdrawn, active runs are cancelled, and every session is
+   signed out.
+2. The worker then erases profile values, passkeys, devices, sessions, helpers and their
+   requests, receipts, files, consent rows, OTP attempts, and the encrypted slots of past
+   runs (`kural/consent/deletion.py`).
+3. A tombstone user row and PII-free run rows remain, so the hash-chained audit log
+   stays verifiable.
+
+Receipts and files also expire on their own (above); a periodic task purges them.
+
+## Access and correction
+The user can hear or see their saved details (last 4 digits), devices, helper and
+consent state at any time, and change or remove them (changes need recent
+re-authentication). Their receipts list every run and what was submitted.
+
+## Children and other people's data
+Kural is for adults acting for themselves. A helper acts only with the user's approval.
+Skills never ask for another person's details.
+
+## Research data
+Dialect recordings and user-study sheets are research data. They are kept **outside the
+repository** under participant codes, never with names, and deleted on request
+(`evals/dialect_set/README.md`, `evals/user_study/protocol.md`).
+
+## Open items
+- A grievance contact and a published privacy notice are needed before any public use.
+- Provider agreements (retention and training) are not in place: no provider keys yet.
+- The OTP channel is undecided (only a fake sender exists).

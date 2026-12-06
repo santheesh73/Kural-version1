@@ -68,8 +68,13 @@ def to_locator(old: Locator, c: Candidate) -> Locator | None:
     try:
         if old.role is not None:
             return Locator(role=c.role, name=c.name)
-        if old.label is not None or old.placeholder is not None:
-            # A field's accessible name is its label (or its placeholder, as a fallback).
+        if old.placeholder is not None:
+            # A field with no label is named by its placeholder, and only a placeholder
+            # locator finds it again (get_by_label never matches placeholder text). Found
+            # by the drift fuzzer (evals/drift_fuzzer).
+            return Locator(placeholder=c.name)
+        if old.label is not None:
+            # A field's accessible name is its label.
             return Locator(label=c.name)
         return Locator(text=c.name)
     except ValidationError:

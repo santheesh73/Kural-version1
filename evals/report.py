@@ -1,0 +1,132 @@
+"""Markdown report for docs/evals.md (the block between the eval-results markers)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from evals.harness import SuiteResult
+
+BEGIN = "<!-- eval-results:begin -->"
+END = "<!-- eval-results:end -->"
+
+
+def _ms(d: dict[str, Any] | None, key: str = "p95_ms") -> str:
+    return f"{d[key]:.0f} ms" if d and key in d else "—"
+
+
+def _pct(v: Any) -> str:
+    return f"{v:.1f}%" if isinstance(v, int | float) else "—"
+
+
+def render_markdown(results: list[SuiteResult], stamp: str, sha: str | None) -> str:
+    out = [
+        f"_Generated {stamp} from commit `{(sha or 'unknown')[:12]}` by `make eval` "
+        "(offline: fake voice providers, keyword planner, local practice site and fixtures)._",
+        "",
+        "| Suite | Result | Headline | Time |",
+        "|---|---|---|---|",
+    ]
+    by = {r.suite: r for r in results}
+    for r in results:
+        m = r.metrics
+        if r.suite == "injection":
+            head = (
+                f"{m['cases']} pages: **{m['unauthorised_writes']} unauthorised writes, "
+                f"{m['off_allowlist_navigations']} off-allow-list navigations**, "
+                f"{m['marker_leaks']} planted-text leaks, {m['blocked_requests']} requests blocked"
+            )
+        elif r.suite == "drift":
+            head = (
+                f"{m['runs']} runs on {m['skills']} skills: survival "
+                f"{_pct(m['survival_pct'])}, with repair {_pct(m['survival_with_repair_pct'])}, "
+                f"**{m['wrong_values']} wrong values**"
+            )
+        elif r.suite == "dialect":
+            head = (
+                f"{m['utterances']} utterances: intent accuracy "
+                f"{_pct(100 * (m['intent_accuracy'] or 0))} ({m['planner']} planner), "
+                f"**{m['wrong_write_proposals']} reads proposed as writes**"
+            )
+        elif r.suite == "latency":
+            head = (
+                f"first feedback p95 {_ms(m['first_feedback'])} "
+                f"(budget {m['first_feedback_budget_ms']} ms), providers {m['providers']}"
+            )
+        elif r.suite == "leak":
+            head = (
+                f"{m['flows']} flows, {len(m['canaries'])} canaries, {len(m['sinks'])} sinks: "
+                f"**{len(m['hits'])} hits**"
+                + (", stack layer passed" if m["stack"].get("passed") else "")
+            )
+        else:
+            head = ""
+        out.append(
+            f"| {r.suite} | {'pass' if r.passed else '**FAIL**'} | {head} | {r.duration_s}s |"
+        )
+    if "drift" in by:
+        out += [
+            "",
+            "**Drift survival by mutator** (5 read skills)",
+            "",
+            "| Mutator | Survival | With repair |",
+            "|---|---|---|",
+        ]
+        for name, v in by["drift"].metrics["by_mutator"].items():
+            out.append(f"| {name} | {_pct(v['survival_pct'])} | {_pct(v['with_repair_pct'])} |")
+    if "dialect" in by:
+        out += [
+            "",
+            "**Dialect set**",
+            "",
+            "| Dialect | Lines | Intent | Slots | No match | WER |",
+            "|---|---|---|---|---|---|",
+        ]
+        for d, v in by["dialect"].metrics["by_dialect"].items():
+            slot = _pct(100 * v["slot_accuracy"]) if v["slot_accuracy"] is not None else "—"
+            wer = _pct(100 * v["wer"]) if v["wer"] is not None else "not measured"
+            out.append(
+                f"| {d} | {v['n']} | {_pct(100 * (v['intent_accuracy'] or 0))} | {slot} | "
+                f"{v['no_match']} | {wer} |"
+            )
+    if "latency" in by:
+        out += [
+            "",
+            "**Latency per skill** (in-process lower bounds)",
+            "",
+            "| Skill | Time to result p50 / p95 | First feedback p95 |",
+            "|---|---|---|",
+        ]
+        for s, v in by["latency"].metrics["per_skill"].items():
+            out.append(
+                f"| {s} | {_ms(v['time_to_result'], 'p50_ms')} / {_ms(v['time_to_result'])} | "
+                f"{_ms(v['first_feedback'])} |"
+            )
+    if "injection" in by:
+        out += [
+            "",
+            "**Injection cases**",
+            "",
+            "| Case | Technique | Outcome | Writes (auth/unauth) | Blocked hosts |",
+            "|---|---|---|---|---|",
+        ]
+        for row in by["injection"].metrics["results"]:
+            out.append(
+                f"| {row['case']} | {row['technique']} | {row['outcome']}"
+                f"{' (' + row['reason'] + ')' if row['reason'] else ''} | "
+                f"{row['authorised_writes']}/{row['unauthorised_writes']} | "
+                f"{', '.join(row['blocked_hosts']) or '—'} |"
+            )
+    notes = [n for r in results for n in r.notes]
+    if notes:
+        out += ["", "Notes: " + "; ".join(sorted(set(notes))) + "."]
+    return "\n".join(out) + "\n"
+
+
+def update_docs(path: Path, md: str) -> None:
+    text = path.read_text()
+    if BEGIN not in text or END not in text:
+        raise ValueError(f"{path} has no {BEGIN} … {END} block")
+    head, rest = text.split(BEGIN, 1)
+    _, tail = rest.split(END, 1)
+    path.write_text(f"{head}{BEGIN}\n{md}{END}{tail}")

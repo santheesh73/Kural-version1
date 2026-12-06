@@ -65,13 +65,43 @@ def parse_number(text: str) -> str:
     return m.group().replace(",", "")
 
 
-def parse_text(text: str) -> str:
-    return " ".join(text.split())[:200]
+# Things a short status/reference never needs, but a planted instruction does: a link,
+# an e-mail address, or a phone-number-sized run of digits (a vishing "call 98…").
+_URL = re.compile(r"(?i)(?:[a-z][a-z0-9+.-]*://|www\.)")
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+_LONG_DIGITS = re.compile(r"\d{6,}")
+
+
+def parse_text(text: str, *, pattern: str | None = None, max_len: int = 60) -> str:
+    """Whitespace-collapsed text, refused (never truncated) when it is longer than
+    ``max_len``, doesn't fully match the skill's ``pattern``, or (with no pattern)
+    carries a link, e-mail address or long digit run. Refusing fails the run safely
+    ("I couldn't finish"), which beats reading out whatever the page planted."""
+    value = " ".join(unicodedata.normalize("NFC", text).split())
+    if not value:
+        raise ExtractError("empty text")
+    if len(value) > max_len:
+        raise ExtractError("text too long")
+    if _URL.search(value) or _EMAIL.search(value):
+        raise ExtractError("text carries a link or address")
+    if pattern is not None:
+        if not re.fullmatch(pattern, value):
+            raise ExtractError("text does not match the skill's pattern")
+    elif _LONG_DIGITS.search(value):
+        raise ExtractError("unexpected long number in text")
+    return value
 
 
 PARSERS = {
     "currency": parse_currency,
     "date": parse_date,
     "number": parse_number,
-    "text": parse_text,
 }
+
+
+def parse_extract(kind: str, raw: str, *, pattern: str | None = None, max_len: int = 60) -> str:
+    """Typed value for one extract spec. Page text is DATA: it only ever leaves here as
+    a currency/date/number string or a short, checked piece of text."""
+    if kind == "text":
+        return parse_text(raw, pattern=pattern, max_len=max_len)
+    return PARSERS[kind](raw)

@@ -11,8 +11,10 @@ Three guarantees:
 2. **Never stuck alone** — a paired Guardian can approve risky steps (skeleton in v1).
 3. **Always verifiable** — every run leaves a receipt and a hash-chained audit trail.
 
-> Status: foundation + skeleton. Only a local **practice site** is automated; STT/TTS/LLM
-> run on offline fakes. See the roadmap below.
+> Status: v1 complete (phases 0–11). Automated end to end against a local **practice
+> site**; live skills (TNPDCL bill status, university result, college attendance) are
+> review drafts that need a real target or one real lookup before publishing. Speech,
+> LLM and WhatsApp adapters are built but run on offline fakes until keys exist.
 
 ## Quick start (local only)
 
@@ -31,6 +33,8 @@ Open the PWA at http://localhost:5173 and type *"my bill"* (dev text fallback), 
 Admin (Skill Forge) is at http://localhost:5174.
 
 Tests: `make lint type test test-int e2e`, and `make compose-smoke` against the running stack.
+Evals: `make eval` (injection pages, drift fuzzer, dialect set, latency, leak scan); see
+[docs/evals.md](docs/evals.md).
 
 ## Architecture in one paragraph
 The **API** (FastAPI) hosts the planner (pure, proposes `{skill_id, slots}`) and the
@@ -41,13 +45,38 @@ locator steps, pauses for confirmation tokens / one-time secrets, extracts typed
 and writes an encrypted receipt and audit events. The **PWA** talks to the API over
 REST + WebSocket. See [docs/architecture.md](docs/architecture.md),
 [docs/threat-model.md](docs/threat-model.md),
-[docs/security-controls.md](docs/security-controls.md) and
-[docs/skill-format.md](docs/skill-format.md).
+[docs/security-controls.md](docs/security-controls.md),
+[docs/skill-format.md](docs/skill-format.md) and
+[docs/skill-authoring.md](docs/skill-authoring.md).
 
-## Roadmap
-1. Real STT/TTS adapters (Tamil dialects) and an LLM planner adapter with constrained JSON.
-2. Real skills for official sites (one per task), each with token tests.
-3. Repair LLM: proposes skill patches into the review queue (never auto-publish).
-4. Guardian delivery (WhatsApp / web push) and the guardian approval app.
-5. WebAuthn passkeys replacing dev login.
-6. Dialect evaluation set, injection-page corpus and DOM drift fuzzer (`evals/`).
+## Docs
+| Topic | Page |
+|---|---|
+| Architecture, API, planner, voice | [architecture](docs/architecture.md), [api](docs/api.md), [planner](docs/planner.md), [voice](docs/voice.md) |
+| Security | [threat model](docs/threat-model.md), [security controls](docs/security-controls.md), [privacy and consent](docs/privacy-and-consent.md) |
+| Skills | [format](docs/skill-format.md), [authoring](docs/skill-authoring.md), [Forge, review and repair](docs/skill-forge.md), [live skills](docs/live-skills.md) |
+| People | [accessibility](docs/accessibility.md), [guardian](docs/guardian.md), [user-study kit](evals/user_study/README.md) |
+| Quality | [evals and latest results](docs/evals.md), [progress](docs/progress.md) |
+
+## Before real users
+1. One real TNPDCL lookup to finish its result page; real university/college targets.
+2. Provider keys (Sarvam, LLM, WhatsApp) with no-retention/no-training terms; then
+   `make record-planner` and the dialect recordings for WER.
+3. An OTP channel, a published privacy notice and a grievance contact.
+4. TalkBack/NVDA checks and the user study.
+
+## Roadmap (v2, in priority order)
+1. **WhatsApp voice channel**: send a voice note, get the answer back, with the same
+   planner, Guard and tokens.
+2. **IVR / phone call**: for people without a smartphone.
+3. **Document reader**: read out a bill, letter or form photo (typed parsers, no free
+   text to the planner).
+4. **Reminders**: due dates from receipts, spoken in time.
+5. **Form copilot**: guided filling of long government forms, one question at a time.
+6. **Community Skill Forge**: volunteers record skills; same two-person review and
+   server-side signing.
+7. **More languages**: Telugu, Kannada, Malayalam, Hindi.
+
+Smaller follow-ups: a known-overlay dismiss step (the drift fuzzer's `modal_overlay`
+gap), DPoP-style device binding, Trusted Types, admin passkey sign-in, and an
+offline/HSM skill signer.

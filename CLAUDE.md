@@ -23,7 +23,8 @@ Guard, bound to the exact values typed (`values_hash`). Irreversible steps need 
 repair,guardian,receipts}`, `skills/` (YAML; `.sig` generated per-developer, gitignored; `skills/live/` = review-only
 live skills, templates, fixtures),
 `practice_site/` (fake bill site with a hidden prompt-injection string), `apps/pwa`,
-`apps/admin`, `e2e/`, `infra/`, `scripts/`, `docs/`.
+`apps/admin`, `e2e/`, `evals/` (injection pages, drift fuzzer, dialect set, latency, leak
+scan, user-study kit; `make eval`), `infra/`, `scripts/`, `docs/`.
 
 ## Run / test (local only)
 ```
@@ -32,6 +33,7 @@ make up            # full docker compose stack
 make lint type test
 make test-int      # postgres+redis+chromium; starts worker+practice site itself
 make e2e           # Playwright drives the PWA end to end
+make eval          # eval suites -> eval_runs + evals/results/ (docs/evals.md)
 ```
 Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if needed and
 `BROWSER_HOST_RULES="MAP practice.kural.local 127.0.0.1"`.
@@ -60,6 +62,12 @@ Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if neede
   capture, never sent to the planner, and only ever turned into a validated `Locator`.
 - Live skills (`skills/live/`) are review drafts: never sign them from disk or add them
   to `skills/practice/`; verify the official domain and terms first (`docs/live-skills.md`).
+- Every `text` extract needs a tight `pattern`: extracted text is spoken, so treat it as
+  attacker-controlled. Prefer currency/date/number.
+- Evals never weaken a control to pass: tokens only from the harness's ephemeral keys
+  when a case says the user said yes; secrets only via the secret channel. Product code
+  must not import `evals`/`tests`/`scripts`. New injection techniques → a new case page.
+- Dialect recordings and user-study sheets are personal data: never in git.
 - **Never** solve or bypass a CAPTCHA. Expected ones are `captcha` steps answered by a
   human through the secret channel; anything else is a handoff.
 - Fixtures from real sites go through `scripts/sanitise_fixture.py` + human review; no

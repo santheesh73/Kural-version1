@@ -3,7 +3,7 @@ SHELL := /bin/bash
 UV ?= uv
 PY := $(UV) run python
 
-.PHONY: setup keys up down migrate seed compose-smoke lint type test test-int e2e fmt sign-skills gen-acl gen-acl-db forge-record gen-types bench-voice record-planner check
+.PHONY: setup keys up down migrate seed compose-smoke lint type test test-int e2e fmt sign-skills gen-acl gen-acl-db forge-record gen-types bench-voice record-planner check eval eval-docs
 
 setup:            ## install python + node deps
 	$(UV) sync
@@ -53,6 +53,12 @@ bench-voice:      ## voice latency (configured providers; fake by default)
 record-planner:   ## re-record planner suite against the configured LLM (needs a key)
 	$(PY) scripts/record_planner.py
 
+eval:             ## evals (injection, drift, dialect, latency, leak) -> eval_runs (needs migrate)
+	$(PY) -m evals --record
+
+eval-docs:        ## run the evals and rewrite the results block of docs/evals.md
+	$(PY) -m evals --update-docs
+
 gen-types:
 	$(PY) scripts/gen_ts_types.py
 	$(PY) scripts/gen_ts_client.py
@@ -71,7 +77,7 @@ lint:
 	pnpm format:check
 
 type:
-	$(UV) run mypy kural
+	$(UV) run mypy kural evals
 	pnpm typecheck
 
 test:             ## unit tests (python + frontend)

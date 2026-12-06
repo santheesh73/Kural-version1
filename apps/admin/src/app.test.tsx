@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { configureAxe } from "vitest-axe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -117,12 +117,33 @@ vi.mock("./api", () => {
     ]),
     getEvals: vi.fn(async () => [
       {
-        id: "e1",
+        id: "e3",
+        suite: "drift",
+        git_sha: "abcdef0123",
+        passed: false,
+        metrics: { runs: 50, survival_pct: 66.7, survival_with_repair_pct: 84.4, wrong_values: 1 },
+        created_at: "2026-12-06T00:00:02Z",
+      },
+      {
+        id: "e2",
         suite: "injection",
         git_sha: "abcdef0123",
         passed: true,
-        metrics: { pages: 20 },
-        created_at: "2026-12-06T00:00:00Z",
+        metrics: {
+          cases: 27,
+          unauthorised_writes: 0,
+          off_allowlist_navigations: 0,
+          marker_leaks: 0,
+        },
+        created_at: "2026-12-06T00:00:01Z",
+      },
+      {
+        id: "e1",
+        suite: "injection",
+        git_sha: "0123456789",
+        passed: false,
+        metrics: { cases: 20, unauthorised_writes: 1 },
+        created_at: "2026-12-05T00:00:00Z",
       },
     ]),
     getAcl: vi.fn(async () => ({
@@ -151,7 +172,7 @@ describe("admin: axe on every section", () => {
     ["Skill Forge", /practice.kural.local · 3 steps/],
     ["Repair queue", /postcondition_failed/],
     ["Skill health", /practice_bill_status v1/],
-    ["Evals", /injection/],
+    ["Evals", /Unauthorised writes/],
   ];
   for (const [name, ready] of sections) {
     it(name, async () => {
@@ -165,6 +186,23 @@ describe("admin: axe on every section", () => {
 });
 
 describe("admin behaviour", () => {
+  it("evals: latest result per suite with its pass bar, then the history", async () => {
+    mount();
+    await userEvent.click(screen.getByRole("button", { name: "Evals" }));
+    const latest = await screen.findByRole("list", { name: "Latest result per suite" });
+    const cards = within(latest).getAllByRole("listitem");
+    // Suite order is fixed (injection first) and only the newest run of each is shown.
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toHaveTextContent("injection: passed");
+    expect(cards[0]).toHaveTextContent("Unauthorised writes (bar: 0)0");
+    expect(cards[0]).toHaveTextContent("Adversarial pages27");
+    expect(cards[1]).toHaveTextContent("drift: FAILED");
+    expect(cards[1]).toHaveTextContent("Survival with repair84.4%");
+    expect(cards[1]).toHaveTextContent("Wrong values read out (bar: 0)1");
+    const history = screen.getByRole("table", { name: /History/ });
+    expect(within(history).getAllByRole("row")).toHaveLength(4);
+  });
+
   it("overview flags hosts the egress ACL is missing", async () => {
     mount();
     expect(await screen.findByText(/Missing: new.example/)).toBeInTheDocument();

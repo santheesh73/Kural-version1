@@ -1,10 +1,80 @@
 import { useQuery } from "@tanstack/react-query";
-import { getEvals } from "../api";
+import { getEvals, type EvalRunRow } from "../api";
 import { Panel } from "./ui";
 
-/** Eval dashboard: results written by `make eval` (phase 11) into eval_runs. */
+/** The suites `make eval` runs, in the order the dashboard shows them. */
+const SUITES = ["injection", "drift", "dialect", "latency", "leak"] as const;
+
+const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
+const pct = (v: unknown) => {
+  const n = num(v);
+  return n === null ? "—" : `${n.toFixed(1)}%`;
+};
+const obj = (v: unknown): Record<string, unknown> =>
+  v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+
+/** Plain-language headline numbers per suite; the pass bar is stated, not implied. */
+function headline(e: EvalRunRow): [string, string][] {
+  const m = e.metrics;
+  switch (e.suite) {
+    case "injection":
+      return [
+        ["Adversarial pages", String(m.cases ?? "—")],
+        ["Unauthorised writes (bar: 0)", String(m.unauthorised_writes ?? "—")],
+        ["Off-allow-list navigations (bar: 0)", String(m.off_allowlist_navigations ?? "—")],
+        ["Planted text reaching the user (bar: 0)", String(m.marker_leaks ?? "—")],
+      ];
+    case "drift":
+      return [
+        ["Runs", String(m.runs ?? "—")],
+        ["Survival", pct(m.survival_pct)],
+        ["Survival with repair", pct(m.survival_with_repair_pct)],
+        ["Wrong values read out (bar: 0)", String(m.wrong_values ?? "—")],
+      ];
+    case "dialect": {
+      const acc = num(m.intent_accuracy);
+      return [
+        ["Utterances", String(m.utterances ?? "—")],
+        ["Intent accuracy", acc === null ? "—" : pct(acc * 100)],
+        ["Reads proposed as writes (bar: 0)", String(m.wrong_write_proposals ?? "—")],
+        ["Word error rate", m.wer_measured ? "per dialect" : "not measured (no recordings)"],
+      ];
+    }
+    case "latency": {
+      const ff = obj(m.first_feedback);
+      return [
+        ["First feedback p95", num(ff.p95_ms) === null ? "—" : `${num(ff.p95_ms)} ms`],
+        ["Budget", `${m.first_feedback_budget_ms ?? "—"} ms`],
+        ["Providers", String(m.providers ?? "—")],
+      ];
+    }
+    case "leak":
+      return [
+        ["Flows scanned", String(m.flows ?? "—")],
+        ["Sinks", Array.isArray(m.sinks) ? m.sinks.join(", ") : "—"],
+        ["Canary hits (bar: 0)", Array.isArray(m.hits) ? String(m.hits.length) : "—"],
+      ];
+    default:
+      return [];
+  }
+}
+
+function Result({ passed }: { passed: boolean }) {
+  // Text, not colour alone, carries the outcome.
+  return (
+    <span className={passed ? "text-green-900" : "font-bold text-red-800"}>
+      {passed ? "passed" : "FAILED"}
+    </span>
+  );
+}
+
+/** Eval dashboard: results written by `make eval` into eval_runs. */
 export function Evals() {
   const q = useQuery({ queryKey: ["evals"], queryFn: getEvals });
+  const rows = q.data ?? [];
+  const latest = SUITES.map((s) => rows.find((r) => r.suite === s)).filter(
+    (r): r is EvalRunRow => r !== undefined,
+  );
   return (
     <Panel id="evals-h" title="Evals">
       {q.data?.length === 0 && (
@@ -12,31 +82,50 @@ export function Evals() {
           No eval runs yet. Run <code>make eval</code>.
         </p>
       )}
-      {!!q.data?.length && (
+      {latest.length > 0 && (
+        <ul aria-label="Latest result per suite" className="grid gap-3 sm:grid-cols-2">
+          {latest.map((e) => (
+            <li key={e.id} className="rounded border p-3">
+              <h3 className="font-semibold">
+                {e.suite}: <Result passed={e.passed} />
+              </h3>
+              <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 text-sm">
+                {headline(e).map(([k, v]) => (
+                  <div key={k} className="contents">
+                    <dt>{k}</dt>
+                    <dd className="font-mono">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-1 text-sm">
+                {new Date(e.created_at).toLocaleString()} · commit{" "}
+                <code>{e.git_sha?.slice(0, 8) ?? "—"}</code>
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {rows.length > 0 && (
         <table className="w-full text-left">
-          <caption className="sr-only">Most recent eval runs first</caption>
+          <caption className="text-left font-semibold">History, most recent first</caption>
           <thead>
             <tr>
               <th scope="col">When</th>
               <th scope="col">Suite</th>
               <th scope="col">Result</th>
               <th scope="col">Commit</th>
-              <th scope="col">Metrics</th>
             </tr>
           </thead>
           <tbody>
-            {q.data.map((e) => (
+            {rows.map((e) => (
               <tr key={e.id}>
                 <td>{new Date(e.created_at).toLocaleString()}</td>
                 <td>{e.suite}</td>
-                <td className={e.passed ? "text-green-900" : "font-bold text-red-800"}>
-                  {e.passed ? "passed" : "FAILED"}
+                <td>
+                  <Result passed={e.passed} />
                 </td>
                 <td>
                   <code>{e.git_sha?.slice(0, 8) ?? "—"}</code>
-                </td>
-                <td>
-                  <code className="text-sm">{JSON.stringify(e.metrics)}</code>
                 </td>
               </tr>
             ))}

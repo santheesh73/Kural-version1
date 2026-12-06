@@ -33,7 +33,7 @@ from kural.crypto.keyring import KeyRing
 from kural.executor.channels import Channels
 from kural.executor.driver import Driver
 from kural.executor.evidence import mask_snapshot, url_path
-from kural.executor.extractors import PARSERS, ExtractError
+from kural.executor.extractors import ExtractError, parse_extract
 from kural.executor.files import (
     CHALLENGE_TYPES,
     CONTENT_TYPES,
@@ -148,6 +148,9 @@ class StepEngine:
         self._secrets: list[str] = []
         self._index = 0
         self._captcha_answered = False
+        # True once a write/irreversible action has been performed (even if its check then
+        # failed): from then on every early end says so (see _ending_say).
+        self._sent = False
         self.result = RunResult("failed", started_at=cfg.clock.now())
 
     async def _emit(self, type_: str, **kw: object) -> None:
@@ -164,6 +167,8 @@ class StepEngine:
         await self._audit("run.blocked", {"reason": reason, "step_id": step_id})
         # The reason is a machine code for the UI/audit; what is spoken is the skill's own
         # plain on_failure line (or a fixed Kural line), so no page text is ever read out.
+        if speak is None and self._sent:
+            speak = t("run.sent_unconfirmed")
         say = speak or self.skill.on_failure
         if speak is not None:
             self.result.speak = speak
@@ -174,13 +179,15 @@ class StepEngine:
         self.result.outcome = "failed"
         self.result.reason = reason
         await self._emit("step.failed", step_id=step_id, reason=reason)
-        await self._emit(
-            "progress.say",
-            say=Bilingual(
+        if self._sent:
+            self.result.speak = t("run.sent_unconfirmed")
+            say = self.result.speak
+        else:
+            say = Bilingual(
                 ta="மன்னிக்கவும், இந்த இணையதளம் மாறியுள்ளது. இப்போது தொடர முடியவில்லை.",
                 en="Sorry, the website has changed and I can't continue right now.",
-            ),
-        )
+            )
+        await self._emit("progress.say", say=say)
         await self._audit("run.failed", {"reason": reason, "step_id": step_id})
         return self._finish()
 
@@ -256,6 +263,8 @@ class StepEngine:
             await self._emit("progress.say", step_id=step.id, say=step.progress)
         masked: dict[str, str] = {}
         try:
+            if step.risk != Risk.READ:
+                self._sent = True  # set before acting: a half-done submit may have landed
             async with self._heartbeat(step.id):
                 masked = await self._do(step)
         except ExtractError:
@@ -323,11 +332,12 @@ class StepEngine:
 
     async def _handoff(self, reason: str, step_id: str) -> RunResult:
         await self._evidence("handoff")
-        await self._emit("handoff.required", step_id=step_id, reason=reason, speak=CAPTCHA_HANDOFF)
+        say = t("run.sent_unconfirmed") if self._sent else CAPTCHA_HANDOFF
+        await self._emit("handoff.required", step_id=step_id, reason=reason, speak=say)
         await self._audit("run.handoff", {"reason": reason, "step_id": step_id})
         self.result.outcome = "blocked"
         self.result.reason = reason
-        self.result.speak = CAPTCHA_HANDOFF
+        self.result.speak = say
         return self._finish()
 
     async def _drift_evidence(self) -> dict[str, object]:
@@ -573,5 +583,7 @@ class StepEngine:
             spec = self.skill.extract[step.extract_as]
             raw = await self.d.text_of(spec.locator, t)
             # Page text is parsed into a typed value; the raw string goes nowhere else.
-            self.result.extracted[step.extract_as] = PARSERS[spec.type](raw)
+            self.result.extracted[step.extract_as] = parse_extract(
+                spec.type, raw, pattern=spec.pattern, max_len=spec.max_len
+            )
         return masked

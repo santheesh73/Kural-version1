@@ -42,7 +42,7 @@ steps:
   - {id: read_status, action: extract, locator: {role: status, name: "Account status"}, extract_as: status}
   - {id: read_paid, action: extract, locator: {role: status, name: "Last payment"}, extract_as: last_payment}
 extract:
-  status: {locator: {role: status, name: "Account status"}, type: text}
+  status: {locator: {role: status, name: "Account status"}, type: text, pattern: "[A-Za-z ]{1,20}"}
   last_payment: {locator: {role: status, name: "Last payment"}, type: currency}
 speak:
   ta: "உங்கள் கணக்கு நிலை {status}. கடைசியாக {last_payment} ரூபாய் கட்டியுள்ளீர்கள்."

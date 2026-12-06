@@ -92,6 +92,14 @@ async def test_heuristic_picks_the_renamed_control_of_the_same_role() -> None:
     # Field locators stay field locators.
     field = await HeuristicProposer().propose(Locator(label="Service no"), "fill", SNAP)
     assert field == Locator(label="Service number")
+    # A placeholder-only field is found again by its placeholder (drift fuzzer finding:
+    # a {label} locator never matches placeholder text).
+    snap = '- textbox "Service Connection No."\n- button "Submit"\n'
+    ph = await HeuristicProposer().propose(Locator(placeholder="S/C Number"), "fill", snap)
+    assert ph is None  # too different: refused rather than guessed
+    snap = '- textbox "S/C Number (12 digits)"\n- button "Submit"\n'
+    ph = await HeuristicProposer().propose(Locator(placeholder="S/C Number"), "fill", snap)
+    assert ph == Locator(placeholder="S/C Number (12 digits)")
 
 
 async def test_heuristic_refuses_weak_or_tied_matches() -> None:

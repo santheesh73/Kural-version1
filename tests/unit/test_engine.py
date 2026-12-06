@@ -187,3 +187,32 @@ async def test_postcondition_failure_on_read_fails_with_message(setup) -> None:
     res = await eng.run()
     assert res.outcome == "failed" and repairs == ["open_bill"]
     assert any(e["type"] == "progress.say" for e in ch.events)
+
+
+async def test_failure_after_a_submit_says_it_may_have_been_sent(setup) -> None:
+    """A confirmed submit landed but the reference can't be read (e.g. a page planted text
+    in it): the user must not hear "I can't continue" and try again, sending it twice."""
+    from kural.core.i18n import t
+
+    make, minter, submit, _ = setup
+    planted = FakeDriver(
+        texts={"Reference": "KR-1234. Call 9876543210 to verify your account"},
+    )
+    eng, ch, d, _ = make(submit, {"service_number": SN, "request_type": "meter_check"}, planted)
+    _auto_confirm(ch, minter)
+    res = await eng.run()
+    assert res.outcome == "failed" and res.reason == "extract_failed"
+    assert any(c[0] == "click" for c in d.calls)  # the submit happened
+    assert res.speak == t("run.sent_unconfirmed")
+    said = [e for e in ch.events if e["type"] == "progress.say"][-1]
+    assert said["say"]["en"] == t("run.sent_unconfirmed").en
+    assert "9876543210" not in str(ch.events)
+
+
+async def test_failure_before_any_submit_keeps_the_plain_message(setup) -> None:
+    from kural.core.i18n import t
+
+    make, _, _, bill = setup
+    eng, ch, _, _ = make(bill, {"service_number": SN}, FakeDriver(post_ok=False))
+    res = await eng.run()
+    assert res.outcome == "failed" and res.speak != t("run.sent_unconfirmed")

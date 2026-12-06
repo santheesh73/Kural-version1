@@ -1,0 +1,2 @@
+participant,condition,task,start,end,seconds,completed,errors,assists,notes
+P00,kural,1,10:02:05,10:03:15,70,yes,0,0,"example row: delete before use"

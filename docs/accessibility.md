@@ -75,3 +75,23 @@ Automated checks do not replace people. Before each release, test with TalkBack
 (Android, Tamil voice) and NVDA (Windows): sign up, consent, a bill read, a request with
 a PIN, and stopping a run. Also check at 200 % zoom and in high-contrast mode. Record the
 results in the release notes.
+
+## Phase 11 audit
+A review of every screen against WCAG 2.2 AA, plus the new admin Evals screen:
+- **Automated:** vitest-axe (PWA and admin, Tamil and English) and Playwright + axe-core
+  with colour contrast run on every screen in CI. No violations.
+- **Keyboard:** read and write flows run with Tab, typing and Enter only (E2E). Dialogs
+  trap focus and restore it; Confirm starts on **No**; Delete starts on **Cancel**.
+- **What is spoken:**
+  - Extracted text is now limited to short, pattern-matched values (`docs/skill-format.md`),
+    so a page can't make Kural read out a long sentence, a link or a phone number.
+  - Personal numbers are always spoken as their last 4 digits. "Spell out" reads digits
+    one by one.
+  - Failure lines (`on_failure`) say what to do next, not what went wrong inside.
+- **Silence:** the latency eval checks that the first thing the user hears arrives within
+  3 s (p95). Slow steps say "still working" every 3 s.
+- **Admin Evals screen:** pass/fail is a word (not colour alone). Each pass bar is
+  written next to its number. Results are a captioned table and description lists.
+- **Not yet done (needs people):** the TalkBack/NVDA checks above, and the user study
+  (`evals/user_study/`), which compares Kural with the tester's own screen reader and
+  measures SUS in Tamil.

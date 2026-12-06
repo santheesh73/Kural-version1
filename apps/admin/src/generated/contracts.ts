@@ -28,6 +28,8 @@ export interface ExampleUtterances {
 export interface ExtractSpec {
   locator: Locator;
   type: "currency" | "date" | "text" | "number";
+  pattern?: string | null;
+  max_len?: number;
 }
 
 export interface Locator {

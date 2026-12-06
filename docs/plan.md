@@ -78,6 +78,9 @@ Each phase ships as its own branch + PR so CI (incl. compose-smoke) gates it.
     leak scan; user-study kit; results → `eval_runs`, admin dashboard, `docs/evals.md`;
     threat-model review; docs completion.
 
+**Status (2026-12-06):** phases 1–10 merged; phase 11 is the last PR. Per-phase
+detail in `docs/progress.md`, results in `docs/evals.md`.
+
 ## 2. Risks
 
 | Risk | Impact | Mitigation |
