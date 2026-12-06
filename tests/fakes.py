@@ -64,6 +64,7 @@ class FakeDriver:
         self.download_bytes = download
         self.slow_s = slow_s
         self.screenshots: list[list[Any]] = []
+        self.aria = ""
 
     async def goto(self, url, timeout_ms):
         self.calls.append(("goto", url, None))
@@ -96,6 +97,9 @@ class FakeDriver:
     async def screenshot(self, mask):
         self.screenshots.append(list(mask))
         return b"\x89PNG\r\n\x1a\nfake"
+
+    async def snapshot(self):
+        return self.aria
 
     async def wait_for(self, loc, timeout_ms):
         self.calls.append(("wait_for", loc, None))

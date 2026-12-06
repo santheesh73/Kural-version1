@@ -148,7 +148,8 @@ async def execute_run(run_id: str) -> str:
 
     slots = await _resolve_slots(ls.skill, run, cipher)
 
-    async def repair(step_id: str, reason: str) -> None:
+    async def repair(step_id: str, reason: str, evidence: dict[str, object]) -> None:
+        loc = ls.skill.step(step_id).locator
         async with sm() as s2, s2.begin():
             await record_drift(
                 s2,
@@ -157,6 +158,8 @@ async def execute_run(run_id: str) -> str:
                 step_id=step_id,
                 run_id=run.id,
                 reason=reason,
+                old_locator=loc.model_dump(exclude_none=True) if loc else None,
+                evidence=evidence,
             )
 
     user_id = str(run.user_id)
@@ -368,3 +371,11 @@ celery_app.conf.beat_schedule = {
     "purge-expired": {"task": "kural.cleanup_receipts", "schedule": 300.0},
     "sweep-deletions": {"task": "kural.sweep_deletions", "schedule": 300.0},
 }
+
+
+@celery_app.task(name="kural.repair_probe")  # type: ignore[untyped-decorator]
+def repair_probe(item_id: str) -> str:
+    from kural.executor.probe import probe_repair
+
+    configure_logging()
+    return asyncio.run(probe_repair(item_id))

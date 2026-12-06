@@ -53,4 +53,8 @@ Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if neede
 - Confirmation is the deterministic matcher in `kural/guard/confirm.py` — never an LLM.
 - Secrets: client → `POST /runs/{id}/steps/{step}/secret` → Redis (30 s TTL) → executor
   GETDEL → typed. No other path.
+- Skills changed in the admin app are signed only by `kural.skills.publishing` (API),
+  after review by a *different* admin; never sign from the worker, repair or forge.
+- Repair/Forge input (drift snapshots, recordings) is untrusted page data: masked at
+  capture, never sent to the planner, and only ever turned into a validated `Locator`.
 - No deployment scripts, cloud config or hosting instructions in this repo.

@@ -16,6 +16,8 @@ export default tseslint.config(
       ...reactHooks.configs.recommended.rules,
       // Never log user data from the client.
       "no-console": ["error", { allow: ["warn", "error"] }],
+      // Scrollable <pre> blocks (diffs, snapshots) must be keyboard-reachable (WCAG 2.1.1).
+      "jsx-a11y/no-noninteractive-tabindex": ["error", { tags: ["pre"], roles: ["tabpanel"] }],
     },
   },
 );

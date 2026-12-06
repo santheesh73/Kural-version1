@@ -60,5 +60,13 @@ secret link), `POST /runs/{id}/steps/{step}/secret/helper`, `POST /runs/{id}/can
 Skills (`GET /skills`, `GET /skills/{id}/{v}`, `POST /skills/{id}/{v}/retire`), repair
 queue (`GET /repair-queue[/{id}]`, `POST /repair-queue/{id}/dismiss`), users
 (`GET /users`, `PATCH /users/{id} {is_admin}`, `POST /users/{id}/sessions/revoke`),
-`GET /runs`, `GET /audit`, `GET /audit/verify`, `GET /deletion-jobs`. Publishing goes
-through two-person review (phase 9).
+`GET /runs`, `GET /audit`, `GET /audit/verify`, `GET /deletion-jobs`.
+
+Publishing and repair (see `docs/skill-forge.md`): `POST /skills/drafts {yaml}`,
+`GET /skills/{id}/{v}/review` (diff, ACL gaps, TODOs, author flag),
+`POST /skills/{id}/{v}/approve` (different admin; signs server-side), `.../reject`;
+`POST /forge/recordings {start_url, steps}`, `GET /forge/recordings`,
+`POST /forge/recordings/{id}/compile {skill_id, title_en}` → `{yaml}`;
+`POST /repair-queue/{id}/propose`, `.../accept` (→ draft); `GET /health/skills`,
+`GET /evals`, `GET /acl`. Refusals of a rule come back as `409 {detail}` with a reason
+an admin can act on; invalid YAML is `422`.

@@ -40,7 +40,9 @@ audit). 6. Skill authors ↔ runtime (signatures).
 | Cross-user leakage | Every run/receipt query scoped by user; same 404 for missing vs foreign | `test_cross_user_isolation` |
 | Data breach (DB dump) | AES-256-GCM field encryption, per-field HKDF keys, receipts encrypted, last4 only plaintext; documented key rotation script | `test_field_binding`, `test_tamper_detected`, `test_secret_canary_never_leaks` (pg_dump) |
 | Token replay / forgery | Ed25519; binds user/run/step/skill/version/values_hash; 60 s expiry; Redis SET NX nonce; executor recomputes hash; executor has no private key | `test_replay`, `test_expired`, `test_wrong_binding`, `test_tampered_payload`, `test_any_bitflip_rejected`, `test_submit_succeeds_once_then_replay_blocked`, `test_executor_has_no_minting_code_path` |
-| Malicious skill update | Ed25519 skill signatures verified on every load; must be `published`; hosts must be in generated proxy ACL | `test_tampered_rejected`, `test_unsigned_rejected`, `test_host_missing_from_proxy_acl` |
+| Malicious skill update | Ed25519 skill signatures verified on every load; must be `published`; hosts must be in generated proxy ACL; admin-made versions need a different reviewer, no `TODO:`, ACL coverage, and are signed only by the API | `test_tampered_rejected`, `test_unsigned_rejected`, `test_host_missing_from_proxy_acl`, `test_two_person_publish_signs_server_side` |
+| Prompt injection via drifted pages (repair) | Snapshot masked at capture and treated as data; proposal limited to an index over parsed candidates; locator validator; read-only fresh-context re-check; human review + two-person publish | `test_llm_only_picks_an_index_from_a_closed_enum`, `test_injected_selector_names_never_become_locators` |
+| Values leaking through Skill Forge | Page script never reads values; placeholders at capture; server refuses literal values | `test_recorder_captures_semantic_steps_and_never_the_typed_value`, `test_compiler_refuses_unsafe_recordings` |
 | Audit tampering | Hash chain + peppered payload hashes; DB trigger rejects UPDATE/DELETE/TRUNCATE | `test_mutation_detected`, `test_deletion_detected`, `test_reorder_detected`, `test_audit_chain_verifies` |
 | Data exfiltration by executor | Worker on internal networks only; Squid deny-by-default; browser route filter | `test_executor_cannot_reach_non_allowlisted_host`, `test_squid_proxy_denies_non_allowlisted_host`, `scripts/compose_smoke.sh` |
 | Malicious download (malware, active PDF, path traversal name) | Magic-byte allow-list, size cap, active-PDF refusal, random on-disk name, fixed served name, short TTL, signed per-user link | `test_bad_download_blocks_and_is_not_stored`, `test_real_driver_placeholder_and_hostile_download_name`, `test_bill_download_signed_link` |
@@ -79,6 +81,20 @@ audit). 6. Skill authors ↔ runtime (signatures).
 - Sarvam adapters are unverified against the live API (no key; docs unreachable when
   built); fixtures are synthetic. voice-local real-model mode is not exercised in CI.
 - Confusables table is a subset of Unicode TR39.
+- The admin app still signs in with the dev login only; production admin sign-in
+  (passkeys + admin role, as in the PWA) is not wired into it yet, so it is usable only
+  in dev/test. Admin API endpoints themselves enforce the admin role and re-auth.
+- The API holds the skill signing key: a compromised API process could sign a skill.
+  Two-person review is enforced *by* that process, so it is a policy control, not a
+  cryptographic one. An offline/HSM signer is the stronger design for later.
+- Drift snapshots mask values and numbers but keep accessible names, which can include a
+  person's name shown by a site (e.g. "Welcome, Ravi"). They are visible to admins only.
+- The repair re-check replays the drifted user's own read (same slots) in the background.
+  It is read-only and produces no events or receipts, but it is a second visit to the
+  site on that user's behalf.
+- The recorder's uniqueness check approximates accessible names in page script; the
+  executor's Playwright resolution is authoritative, and a draft is reviewed and can be
+  re-checked before it is trusted.
 - Planner placeholdering does not detect personal names or street addresses in free text;
   those reach the LLM provider. Skills avoid free-text PII slots (see `docs/planner.md`).
 - LLM adapters and the recorded planner suite are verified against documented wire
