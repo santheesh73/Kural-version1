@@ -41,6 +41,43 @@ MESSAGES: dict[str, Bilingual] = {
         ta="உங்கள் உதவியாளர் மறுத்தார். எதுவும் செய்யவில்லை.",
         en="Your helper said no. I did nothing.",
     ),
+    # CAPTCHA handoff (Kural never solves one; a human answers through the secret field).
+    "captcha.image": Bilingual(
+        ta=(
+            "இந்த இணையதளம் நீங்கள் மனிதர் என்று சரிபார்க்க ஒரு படப் புதிர் கேட்கிறது. அதை நான் "
+            "தீர்க்க மாட்டேன். படத்தில் உள்ள எழுத்துகளைத் தட்டச்சு செய்யுங்கள், அல்லது உங்கள் "
+            "உதவியாளரிடம் கேளுங்கள்."
+        ),
+        en=(
+            "This website asks for a picture puzzle to check you are a person. I won't solve "
+            "it. Type the letters in the picture, or ask your helper to."
+        ),
+    ),
+    "captcha.audio": Bilingual(
+        ta=(
+            "இந்த இணையதளம் நீங்கள் மனிதர் என்று சரிபார்க்க ஒரு புதிர் கேட்கிறது. அதை நான் "
+            "தீர்க்க மாட்டேன். இணையதளத்தின் ஒலிப் புதிரை இயக்கலாம்; கேட்பதைத் தட்டச்சு "
+            "செய்யுங்கள், அல்லது உங்கள் உதவியாளரிடம் கேளுங்கள்."
+        ),
+        en=(
+            "This website asks for a puzzle to check you are a person. I won't solve it. You "
+            "can play the website's audio puzzle and type what you hear, or ask your helper."
+        ),
+    ),
+    "captcha.label": Bilingual(
+        ta="புதிரின் விடை (படத்தில் அல்லது ஒலியில் உள்ளது)",
+        en="Puzzle answer (from the picture or the audio)",
+    ),
+    "captcha.gave_up": Bilingual(
+        ta=(
+            "இணையதளத்தின் மனிதச் சரிபார்ப்பைக் கடக்க முடியவில்லை, அதனால் நிறுத்திவிட்டேன். "
+            "எதுவும் அனுப்பப்படவில்லை. பிறகு மீண்டும் முயற்சிக்கலாம்."
+        ),
+        en=(
+            "I couldn't get past the website's human check, so I stopped. Nothing was sent. "
+            "We can try again later."
+        ),
+    ),
     "guardian.secret_asked": Bilingual(
         ta="உங்கள் உதவியாளரிடம் இதைத் தட்டச்சு செய்யக் கேட்டிருக்கிறேன்.",
         en="I've asked your helper to type it in.",

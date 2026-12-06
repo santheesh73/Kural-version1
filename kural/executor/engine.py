@@ -34,7 +34,13 @@ from kural.executor.channels import Channels
 from kural.executor.driver import Driver
 from kural.executor.evidence import mask_snapshot, url_path
 from kural.executor.extractors import PARSERS, ExtractError
-from kural.executor.files import CONTENT_TYPES, FileRejectedError, scan
+from kural.executor.files import (
+    CHALLENGE_TYPES,
+    CONTENT_TYPES,
+    FileRejectedError,
+    scan,
+    scan_challenge,
+)
 from kural.guard.policy import check_host, check_runtime_url
 from kural.guard.readback import masked_value, spoken_value
 from kural.guard.tokens import Expected, NonceStore, TokenKind, required_kinds, verify_authorisation
@@ -60,6 +66,10 @@ CAPTCHA_HANDOFF = Bilingual(
 )
 
 
+class CaptchaUnansweredError(KuralError):
+    """Nobody answered the site's CAPTCHA in time: end gracefully, nothing was sent."""
+
+
 class RunCancelledError(KuralError):
     """The user cancelled the run; stop before the next action, type nothing more."""
 
@@ -79,6 +89,9 @@ class EngineConfig:
     heartbeat_s: float = 3.0
     # Politeness towards the site: pause between steps.
     step_delay_s: float = 0.0
+    # A CAPTCHA may need the helper (push → open link → type), so it waits longer than a
+    # PIN; sites usually keep the form alive for a few minutes.
+    captcha_timeout_s: float = 180
 
 
 @dataclass
@@ -133,6 +146,8 @@ class StepEngine:
         self._typed_locators: list[Locator] = []  # every field we typed into (for masking)
         self.typed: dict[str, str] = {}  # slot -> value actually typed into the page
         self._secrets: list[str] = []
+        self._index = 0
+        self._captcha_answered = False
         self.result = RunResult("failed", started_at=cfg.clock.now())
 
     async def _emit(self, type_: str, **kw: object) -> None:
@@ -141,13 +156,18 @@ class StepEngine:
     async def _audit(self, event_type: str, payload: dict[str, object]) -> None:
         await self.audit.append("executor", event_type, payload, run_id=self.cfg.run_id)
 
-    async def _block(self, reason: str, step_id: str | None = None) -> RunResult:
+    async def _block(
+        self, reason: str, step_id: str | None = None, speak: Bilingual | None = None
+    ) -> RunResult:
         self.result.outcome = "blocked"
         self.result.reason = reason
         await self._audit("run.blocked", {"reason": reason, "step_id": step_id})
         # The reason is a machine code for the UI/audit; what is spoken is the skill's own
-        # plain on_failure line, so no page text or internals are ever read out.
-        await self._emit("run.blocked", reason=reason, step_id=step_id, speak=self.skill.on_failure)
+        # plain on_failure line (or a fixed Kural line), so no page text is ever read out.
+        say = speak or self.skill.on_failure
+        if speak is not None:
+            self.result.speak = speak
+        await self._emit("run.blocked", reason=reason, step_id=step_id, speak=say)
         return self._finish()
 
     async def _fail(self, reason: str, step_id: str) -> RunResult:
@@ -191,6 +211,7 @@ class StepEngine:
         await self._emit("run.started")
         await self._audit("run.started", {"skill_id": self.skill.id, "version": self.version})
         for i, step in enumerate(self.skill.steps):
+            self._index = i
             if i and self.cfg.step_delay_s:
                 await asyncio.sleep(self.cfg.step_delay_s)
             # Checked before every action: a cancel never lands mid-way through typing.
@@ -200,6 +221,8 @@ class StepEngine:
                 res = await self._step(step)
             except RunCancelledError:
                 return await self._cancelled(step.id)
+            except CaptchaUnansweredError:
+                return await self._block("captcha_unanswered", step.id, t("captcha.gave_up"))
             except PolicyError as e:
                 return await self._block(f"policy: {e}", step.id)
             except KuralError as e:
@@ -244,7 +267,21 @@ class StepEngine:
             return await self._post_failed(step, f"action_error:{type(e).__name__}")
 
         check_runtime_url(self.d.current_url(), self.skill)
-        if step.action in (Action.GOTO, Action.CLICK) and await self.d.has_captcha():
+        if (
+            step.action in (Action.GOTO, Action.CLICK)
+            and not self._captcha_step_ahead()
+            and await self.d.has_captcha()
+            # Some result pages keep the form we just had a human answer on screen: only
+            # then, and only if we reached what this step expects, carry on. Otherwise it
+            # is a new (or unexpected) challenge.
+            and not (
+                self._captcha_answered
+                and step.post
+                and await self.d.check_post(step.post, min(step.timeout_ms, 2000))
+            )
+        ):
+            # A challenge the skill doesn't expect (or a second one after a wrong answer):
+            # stop and hand over. Kural never tries to get past it on its own.
             return await self._handoff("captcha", step.id)
         if step.post and not await self.d.check_post(step.post, step.timeout_ms):
             return await self._post_failed(step, "postcondition_failed")
@@ -255,6 +292,9 @@ class StepEngine:
         await self._emit("step.passed", step_id=step.id)
         await self._audit("step.passed", {"step_id": step.id, "confirmed_by": confirmed_by})
         return None
+
+    def _captcha_step_ahead(self) -> bool:
+        return any(s.action == Action.CAPTCHA for s in self.skill.steps[self._index + 1 :])
 
     @contextlib.asynccontextmanager
     async def _heartbeat(self, step_id: str) -> AsyncIterator[None]:
@@ -396,6 +436,72 @@ class StepEngine:
             data={"ref": ref, "kind": info.kind, "size": str(info.size)},
         )
 
+    async def _challenge_media(self, step: Step) -> dict[str, str]:
+        """Capture the challenge (picture of that element only; the site's own audio) and
+        store it encrypted for minutes. Returns {"image": ref, "audio": ref} (file ids)."""
+        assert step.captcha is not None
+        if self.store is None:
+            raise PolicyError("no file store configured")
+        got: dict[str, bytes] = {}
+        if step.captcha.image is not None:
+            got["image"] = await self.d.element_image(step.captcha.image, step.timeout_ms)
+        if step.captcha.audio is not None:
+            try:
+                got["audio"], _ = await self.d.captcha_audio(step.captcha.audio, step.timeout_ms)
+            except Exception as e:  # no audio version today: the picture/helper still work
+                if "image" not in got:
+                    raise
+                log.info("captcha audio unavailable: %s", type(e).__name__)
+        refs: dict[str, str] = {}
+        for kind, data in got.items():
+            try:
+                ctype = CHALLENGE_TYPES[scan_challenge(data)]
+            except FileRejectedError as e:
+                await self._audit("captcha.media_rejected", {"step_id": step.id, "reason": str(e)})
+                raise PolicyError(f"captcha media rejected: {e}") from e
+            if not ctype.startswith("image/" if kind == "image" else "audio/"):
+                raise PolicyError("captcha media rejected: wrong kind")
+            refs[kind] = await self.store(data, ctype, "captcha")
+        return refs
+
+    async def _captcha(self, step: Step) -> dict[str, str]:
+        """Pause for a human to answer the site's CAPTCHA. Kural never solves it.
+
+        The answer comes only through the one-time secret channel (from the user, or from
+        their helper via a signed secret link), is typed into the answer field, and is
+        handled exactly like a secret: never logged, emitted, stored or screenshotted."""
+        assert step.locator is not None
+        refs = await self._challenge_media(step)
+        ttl = int(self.cfg.captcha_timeout_s) + 5
+        await self.ch.set_pending(
+            self.cfg.run_id, step.id, {"kind": "secret", "captcha": True, "media": refs}, ttl=ttl
+        )
+        await self._audit("captcha.required", {"step_id": step.id, "media": sorted(refs)})
+        await self._emit(
+            "captcha.required",
+            step_id=step.id,
+            input_kind="text",
+            label=t("captcha.label"),
+            speak=t("captcha.audio" if "audio" in refs else "captcha.image"),
+            data=refs,
+        )
+        answer = await self.ch.wait_secret(self.cfg.run_id, step.id, self.cfg.captcha_timeout_s)
+        await self.ch.clear_pending(self.cfg.run_id, step.id)
+        if answer is None:
+            if await self.ch.cancelled(self.cfg.run_id):
+                raise RunCancelledError
+            raise CaptchaUnansweredError
+        sensitive_values.add(answer)
+        self._secrets.append(answer)
+        self._typed_locators.append(step.locator)
+        try:
+            await self.d.fill(step.locator, answer, step.timeout_ms)
+        finally:
+            answer = None
+        await self._audit("captcha.answered", {"step_id": step.id})
+        self._captcha_answered = True
+        return {"captcha": SECRET_MASK}
+
     def _template_values(self, step: Step) -> dict[str, str]:
         from kural.contracts.skill import template_fields
 
@@ -437,6 +543,8 @@ class StepEngine:
                 secret = None  # drop our reference immediately
             await self._audit("secret.entered", {"step_id": step.id})
             masked["secret"] = SECRET_MASK
+        elif step.action == Action.CAPTCHA:
+            masked = await self._captcha(step)
         elif step.action in (Action.FILL, Action.SELECT):
             assert step.locator is not None and step.value is not None
             vals = self._template_values(step)

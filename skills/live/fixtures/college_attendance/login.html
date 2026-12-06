@@ -1,0 +1,17 @@
+<!-- Kural fixture: SYNTHETIC student portal login (no college named yet; see
+     docs/live-skills.md). -->
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Student portal</title></head>
+<body>
+<main>
+  <h1>Student login</h1>
+  <p role="alert">{{ERROR}}</p>
+  <form method="post" action="login">
+    <label for="sid">Student ID</label>
+    <input id="sid" name="sid" autocomplete="username">
+    <label for="pw">Password</label>
+    <input id="pw" name="pw" type="password" autocomplete="current-password">
+    <button type="submit">Sign in</button>
+  </form>
+</main>
+</body></html>

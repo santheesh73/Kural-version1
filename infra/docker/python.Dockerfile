@@ -29,6 +29,8 @@ USER kural
 CMD ["celery", "-A", "kural.executor.tasks", "worker", "--loglevel=INFO", "--concurrency=1"]
 
 FROM base AS practice_site
+# Offline stand-ins for the live skills' sites (no real data; see the README there).
+COPY skills/live/fixtures ./skills/live/fixtures
 USER kural
 EXPOSE 8081
 CMD ["uvicorn", "practice_site.app:app", "--host", "0.0.0.0", "--port", "8081"]

@@ -88,6 +88,8 @@ class Settings(BaseSettings):
 
     confirm_timeout_s: int = 120
     secret_timeout_s: int = 120
+    # CAPTCHA handoff: long enough for the helper to get the push and answer.
+    captcha_timeout_s: float = 180
     token_ttl_s: int = 60
     secret_ttl_s: int = 30
     receipt_retention_days: int = 90

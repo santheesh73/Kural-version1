@@ -46,7 +46,12 @@ audit). 6. Skill authors ↔ runtime (signatures).
 | Audit tampering | Hash chain + peppered payload hashes; DB trigger rejects UPDATE/DELETE/TRUNCATE | `test_mutation_detected`, `test_deletion_detected`, `test_reorder_detected`, `test_audit_chain_verifies` |
 | Data exfiltration by executor | Worker on internal networks only; Squid deny-by-default; browser route filter | `test_executor_cannot_reach_non_allowlisted_host`, `test_squid_proxy_denies_non_allowlisted_host`, `scripts/compose_smoke.sh` |
 | Malicious download (malware, active PDF, path traversal name) | Magic-byte allow-list, size cap, active-PDF refusal, random on-disk name, fixed served name, short TTL, signed per-user link | `test_bad_download_blocks_and_is_not_stored`, `test_real_driver_placeholder_and_hostile_download_name`, `test_bill_download_signed_link` |
-| Automating past a CAPTCHA / bot wall | Detect and hand off to the human; never solve | `test_captcha_hands_off_and_never_continues`, `test_real_driver_captcha_hands_off` |
+| Automating past a CAPTCHA / bot wall | Detect and hand off to the human; never solve. Expected CAPTCHAs (`captcha` step) pause for a human answer via the secret channel; no answer → graceful end; wrong answer / second challenge → handoff, never a retry loop; repair re-check never runs CAPTCHA skills | `test_captcha_hands_off_and_never_continues`, `test_real_driver_captcha_hands_off`, `test_nobody_answers_ends_gracefully_and_submits_nothing`, `test_wrong_answer_hands_off_instead_of_retrying`, `test_probe_never_runs_a_captcha_skill_unattended` |
+| CAPTCHA media as an attack vector (hostile "image"/"audio", leaking page content to a helper) | Element-only capture; magic-byte scan (PNG/JPEG/WAV/MP3/OGG, ≤ 1 MB); encrypted, minutes-long storage; signed 5-min links; served inline with a sandbox CSP; PWA accepts only same-origin `/files/` paths | `test_media_that_is_not_an_image_is_refused`, `test_scan_challenge_by_magic_bytes_only`, `test_tnpdcl_user_answers_the_picture_and_hears_the_bill`, `CAPTCHA media from anywhere but our own signed file path is ignored` |
+| CAPTCHA answer leaking (events, logs, DB, screenshots) | Answer travels only through the secret channel and is handled as a secret (masked in evidence, never emitted/audited) | `test_user_answers_image_captcha_and_run_succeeds`, `test_captcha_answer_is_masked_in_evidence_screenshots`, `test_helper_sees_only_the_puzzle_and_answers_it` |
+| An unreviewed live skill going live from the repo | `skills/live/` is never signed or loaded from disk; seeded as `review` drafts; approval refuses `TODO:` and hosts outside the ACL | `test_live_skills_are_never_signed_or_loaded_from_disk`, `test_sign_script_skips_live_skills`, `test_seeded_live_skill_is_a_draft_that_cannot_be_approved_unreviewed` |
+| Personal data or live session state in committed fixtures | Sanitiser (scripts, handlers, session ids, hidden state, digit runs, e-mails, timestamps) + human review + automated fixture scan | `test_sanitiser_strips_everything_live_or_personal`, `test_fixtures_hold_no_personal_data`, `test_real_site_snapshots_are_script_free` |
+| Template injection when configuring a live target | https-only plain URLs; printable names without braces; values inserted as escaped scalars; output schema-validated and still `TODO:`-gated | `test_template_inputs_are_validated`, `test_quotes_in_names_are_escaped_not_injected` |
 | Overloading small public-service sites | Per-site lock, inter-step delay, short read cache | `test_identical_read_served_from_cache` |
 | Abuse / scraping / brute force | Per-user and per-domain rate limits; per-IP limits with a tight auth bucket; spoof-resistant client IP; body-size cap; JSON-only | `test_rate_limit_per_user`, `test_api_hardening`, `test_per_ip_auth_limit_returns_429`, `test_xff_ignored_from_untrusted_peer` |
 
@@ -78,6 +83,14 @@ audit). 6. Skill authors ↔ runtime (signatures).
 - The helper link view returns the run and step ids (needed to post a secret); they are
   random UUIDv7s and useless without a session or a valid link.
 - OTP delivery channel is undecided; only the fake sender exists.
+- Live skills (Phase 10): the TNPDCL result page is unverified (synthetic fixture,
+  `TODO:` in the draft), and the university/college skills are templates without a real
+  target. myScheme (terms forbid bots) and railway PNR are dropped
+  (`docs/live-skills.md`).
+- A CAPTCHA answered by the helper means the helper sees the site's puzzle picture/audio
+  (no user data). The 5-minute signed media links are bearer URLs, like the helper link.
+- A blind user with no helper can't get past an image-only CAPTCHA (e.g. TNPDCL):
+  Kural ends politely rather than solve it. That is the site's accessibility gap.
 - Sarvam adapters are unverified against the live API (no key; docs unreachable when
   built); fixtures are synthetic. voice-local real-model mode is not exercised in CI.
 - Confusables table is a subset of Unicode TR39.

@@ -42,6 +42,9 @@ def sanitise_event(ev: RunEvent) -> dict[str, Any]:
         # Built only by the engine from a file UUID, a scanned kind and a size: no user
         # data. Redacting it would mangle the UUID (digit runs look like phone numbers).
         out["data"] = {k: str(ev.data[k]) for k in ("ref", "kind", "size") if k in ev.data}
+    if ev.type == "captcha.required" and ev.data is not None:
+        # File ids of the stored challenge media, set by the engine only.
+        out["data"] = {k: str(ev.data[k]) for k in ("image", "audio") if k in ev.data}
     return out
 
 

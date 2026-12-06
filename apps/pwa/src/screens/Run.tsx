@@ -15,6 +15,7 @@ export interface RunState {
   message: string;
   confirm: { stepId: string; readBack: string; expiresAt: string | null } | null;
   secret: { stepId: string; label: string } | null;
+  captcha: { stepId: string; label: string; image: string | null; audio: string | null } | null;
   guardian: { expiresAt: string | null } | null;
   handoff: boolean;
   download: string | null;
@@ -26,6 +27,7 @@ export const initial: RunState = {
   message: "",
   confirm: null,
   secret: null,
+  captcha: null,
   guardian: null,
   handoff: false,
   download: null,
@@ -45,11 +47,16 @@ const GUARDIAN: Record<string, "guardianApproved" | "guardianDenied" | "guardian
   expired: "guardianExpired",
 };
 
+/** Only a same-origin, signed API file path is ever used (never a URL from page content). */
+function apiFile(u: unknown): string | null {
+  return typeof u === "string" && u.startsWith("/files/") ? `/api${u}` : null;
+}
+
 export function reduce(lang: Lang) {
   return (s: RunState, e: RunAction): RunState => {
     switch (e.type) {
       case "local.secretSent":
-        return { ...s, secret: null, message: t("working", lang) };
+        return { ...s, secret: null, captcha: null, message: t("working", lang) };
       case "local.confirmDone":
         return { ...s, confirm: null, message: e.message };
       case "local.stopped":
@@ -58,6 +65,7 @@ export function reduce(lang: Lang) {
           ...s,
           confirm: null,
           secret: null,
+          captcha: null,
           guardian: null,
           done: true,
           message: t("stopped", lang),
@@ -87,12 +95,22 @@ export function reduce(lang: Lang) {
         };
       case "secret.required":
         return { ...s, secret: { stepId: e.step_id ?? "", label: e.label?.[lang] ?? "" } };
+      case "captcha.required":
+        return {
+          ...s,
+          captcha: {
+            stepId: e.step_id ?? "",
+            label: e.label?.[lang] ?? "",
+            image: apiFile(e.data?.image),
+            audio: apiFile(e.data?.audio),
+          },
+          message: e.speak?.[lang] ?? t("handoff", lang),
+        };
       case "handoff.required":
         return { ...s, handoff: true, message: e.speak?.[lang] ?? t("handoff", lang) };
       case "download.ready": {
-        const url = typeof e.data?.url === "string" ? e.data.url : null;
-        // Only a same-origin API path is ever linked (never a URL from page content).
-        return url?.startsWith("/files/") ? { ...s, download: `/api${url}` } : s;
+        const url = apiFile(e.data?.url);
+        return url ? { ...s, download: url } : s;
       }
       case "result.ready":
         return { ...s, result: e.speak?.[lang] ?? "", message: e.speak?.[lang] ?? "" };
@@ -101,6 +119,7 @@ export function reduce(lang: Lang) {
           ...s,
           confirm: null,
           secret: null,
+          captcha: null,
           guardian: null,
           done: true,
           message: e.speak?.[lang] ?? t("blocked", lang),
@@ -183,6 +202,36 @@ export function Run() {
       )}
       {state.guardian && !state.confirm && <p className="text-2xl">{t("guardianWaiting", lang)}</p>}
       {state.handoff && <p className="text-2xl">{t("handoff", lang)}</p>}
+      {state.captcha && (
+        <div className="space-y-4">
+          {state.captcha.image && (
+            <img
+              src={state.captcha.image}
+              alt={t("captchaPicture", lang)}
+              className="w-full max-w-md rounded-xl border-4 border-yellow-300 bg-white [image-rendering:pixelated]"
+            />
+          )}
+          {state.captcha.audio && (
+            <figure className="space-y-2">
+              <figcaption className="text-2xl">{t("captchaAudio", lang)}</figcaption>
+              {/* eslint-disable-next-line jsx-a11y/media-has-caption -- the site's audio puzzle: a transcript would be the answer; the picture and the helper are the alternatives */}
+              <audio controls src={state.captcha.audio} className="w-full" />
+            </figure>
+          )}
+          <SecretEntry
+            title={t("captchaTitle", lang)}
+            label={state.captcha.label}
+            lang={lang}
+            inputKind="text"
+            visible
+            onSubmit={async (v) => {
+              const stepId = state.captcha?.stepId ?? "";
+              dispatch({ type: "local.secretSent" });
+              await submitSecret(runId, stepId, v);
+            }}
+          />
+        </div>
+      )}
       {state.secret && (
         <SecretEntry
           label={state.secret.label}
@@ -194,12 +243,12 @@ export function Run() {
           }}
         />
       )}
-      {state.secret && (
+      {(state.secret ?? state.captcha) && (
         <button
           type="button"
           className="btn btn-secondary w-full"
           onClick={() =>
-            void askHelperForSecret(runId, state.secret?.stepId ?? "")
+            void askHelperForSecret(runId, (state.secret ?? state.captcha)?.stepId ?? "")
               .then((r) => r.say && dispatch({ type: "local.confirmDone", message: r.say[lang] }))
               .catch(() =>
                 dispatch({ type: "local.confirmDone", message: t("connectionError", lang) }),
@@ -229,7 +278,7 @@ export function Run() {
           {t("newRequest", lang)}
         </Link>
       )}
-      {!state.done && !state.secret && !state.confirm && (
+      {!state.done && !state.secret && !state.captcha && !state.confirm && (
         <PushToTalk lang={lang} onUtterance={heard} label={t("holdToTalk", lang)} />
       )}
       {state.confirm && (

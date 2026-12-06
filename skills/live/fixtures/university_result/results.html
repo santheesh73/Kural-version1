@@ -1,0 +1,28 @@
+<!-- Kural fixture: SYNTHETIC results page (no university named yet; see
+     docs/live-skills.md). Shaped like a typical Indian results portal: register number,
+     image CAPTCHA with an audio alternative, and a result line. -->
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Examination Results</title></head>
+<body>
+<h1>Examination Results</h1>
+<main>
+  <form method="post" action="results">
+    <p role="alert">{{ERROR}}</p>
+    <label for="reg">Register Number</label>
+    <input id="reg" name="reg" maxlength="15" autocomplete="off">
+    <img src="captcha.png" alt="Captcha image" width="160" height="50">
+    <button type="button" id="play">Play audio captcha</button>
+    <audio id="cap-audio" preload="auto"></audio>
+    <label for="cap">Enter the characters shown</label>
+    <input id="cap" name="cap" maxlength="6" autocomplete="off">
+    <button type="submit">Get result</button>
+  </form>
+  <script>
+    document.getElementById("play").addEventListener("click", function () {
+      var a = document.getElementById("cap-audio");
+      a.src = "captcha.wav";
+      a.load();
+    });
+  </script>
+</main>
+</body></html>

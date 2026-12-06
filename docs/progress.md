@@ -245,3 +245,33 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
   → accept → approve → run loop against the practice site), 56 PWA + 10 admin frontend
   (axe on every admin section).
 
+
+## Phase 10 — Live skills (branch `claude/phase10-*`)
+- **CAPTCHA handoff** (all live skills):
+  - New `captcha` step: Kural pauses and captures only the challenge element, plus the
+    site's own audio version where one exists. Media is scanned by magic bytes and
+    stored encrypted for minutes.
+  - The PWA shows the picture large and offers the audio, a text answer field and "Ask
+    my helper". The helper's secret link shows the same puzzle and nothing personal.
+  - The answer goes only through the secret channel and is handled as a secret.
+  - No answer: the run ends politely with nothing sent. A wrong or unexpected challenge:
+    handoff. Kural never solves or retries.
+- **Live skills** (`docs/live-skills.md`):
+  1. myScheme: **dropped**. Its terms forbid bots without written permission (quoted).
+  2. University result: **configurable template** (`scripts/live_skill.py`) with a
+     synthetic fixture (image + audio CAPTCHA).
+  3. TNPDCL bill status: **draft**. Domain verified from tnpdcl.org; terms and robots
+     reviewed. Form locators and CAPTCHA detection/capture were checked against the live
+     page. The result page is still `TODO:` (needs one real lookup).
+  4. Railway PNR: **dropped** (plan decision 4).
+  5. College attendance: **configurable template**, `requires_login`, password as a
+     secret step.
+- Live skills are **review-only on disk**: never signed or loaded from `skills/live/`.
+  `make seed` adds them as drafts, so they go live only through two-person review.
+- Fixtures: `scripts/sanitise_fixture.py` (real snapshots), an offline fixture site in
+  the practice site (`/fixtures/…`), and an automated personal-data scan.
+- Docs: `docs/live-skills.md` (new), skill format, API, accessibility, security controls
+  75–79, threat model, CLAUDE.md rules.
+- Network: this session's environment was given a personal allowlist for
+  `www.myscheme.gov.in`, `www.tnpdcl.org`, `www.tnebltd.gov.in` and `www.tnebnet.org`,
+  to verify domains and terms. CI never contacts real sites.

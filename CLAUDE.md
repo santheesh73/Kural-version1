@@ -20,7 +20,8 @@ Guard, bound to the exact values typed (`values_hash`). Irreversible steps need 
 
 ## Layout
 `kural/{core,contracts,db,api,auth,voice,planner,guard,crypto,audit,skills,executor,
-repair,guardian,receipts}`, `skills/` (YAML; `.sig` generated per-developer, gitignored),
+repair,guardian,receipts}`, `skills/` (YAML; `.sig` generated per-developer, gitignored; `skills/live/` = review-only
+live skills, templates, fixtures),
 `practice_site/` (fake bill site with a hidden prompt-injection string), `apps/pwa`,
 `apps/admin`, `e2e/`, `infra/`, `scripts/`, `docs/`.
 
@@ -57,4 +58,10 @@ Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if neede
   after review by a *different* admin; never sign from the worker, repair or forge.
 - Repair/Forge input (drift snapshots, recordings) is untrusted page data: masked at
   capture, never sent to the planner, and only ever turned into a validated `Locator`.
+- Live skills (`skills/live/`) are review drafts: never sign them from disk or add them
+  to `skills/practice/`; verify the official domain and terms first (`docs/live-skills.md`).
+- **Never** solve or bypass a CAPTCHA. Expected ones are `captcha` steps answered by a
+  human through the secret channel; anything else is a handoff.
+- Fixtures from real sites go through `scripts/sanitise_fixture.py` + human review; no
+  real personal data in the repo, ever.
 - No deployment scripts, cloud config or hosting instructions in this repo.

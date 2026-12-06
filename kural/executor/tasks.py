@@ -165,10 +165,11 @@ async def execute_run(run_id: str) -> str:
     user_id = str(run.user_id)
 
     async def store(data: bytes, ctype: str, purpose: str) -> str:
-        # Encrypted at rest; downloads live minutes, evidence lives as long as receipts.
+        # Encrypted at rest; downloads and CAPTCHA challenges live minutes, evidence
+        # lives as long as receipts.
         ttl = (
             timedelta(minutes=st.download_ttl_minutes)
-            if purpose == "download"
+            if purpose in ("download", "captcha")
             else timedelta(days=st.receipt_retention_days)
         )
         async with sm() as s3, s3.begin():
@@ -194,6 +195,7 @@ async def execute_run(run_id: str) -> str:
         clock=SystemClock(),
         confirm_timeout_s=st.confirm_timeout_s,
         secret_timeout_s=st.secret_timeout_s,
+        captcha_timeout_s=st.captcha_timeout_s,
         heartbeat_s=st.progress_heartbeat_s,
         step_delay_s=st.step_delay_ms / 1000,
     )

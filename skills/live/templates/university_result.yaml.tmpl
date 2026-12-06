@@ -1,0 +1,56 @@
+# LIVE SKILL TEMPLATE — exam/university result lookup. Render with
+#   python scripts/live_skill.py university_result --base-url https://<results host>[/path] ...
+# then submit the output as a draft (admin app → Skills, or POST /admin/skills/drafts).
+#
+# TODO: verify {{HOST}} is the university's official results domain FROM THE UNIVERSITY'S
+#   OWN PAGES (not search results), record the evidence in docs/live-skills.md, and fill
+#   tos_reviewed from its terms/robots policy. If automation is prohibited, drop it.
+# TODO: re-record every locator below with Skill Forge against the real results page and
+#   delete these TODO lines. The defaults match the synthetic fixture in
+#   skills/live/fixtures/university_result/ (most portals differ). Remove the captcha step
+#   if the site has no CAPTCHA; keep `audio` only if it offers an audio version.
+id: "{{ID}}"
+version: 1
+title:
+  ta: "தேர்வு முடிவு ({{NAME_TA}})"
+  en: "Exam result ({{NAME_EN}})"
+description:
+  ta: "{{NAME_TA}} தளத்தில் உங்கள் பதிவு எண்ணுக்கான தேர்வு முடிவைப் பார்க்கும்."
+  en: "Looks up the exam result for your register number on the {{NAME_EN}} website."
+example_utterances:
+  ta: ["என் தேர்வு முடிவு என்ன?", "ரிசல்ட் வந்துடுச்சா?", "நான் பாஸ் ஆனேனா?"]
+  en: ["What is my exam result?", "Is my result out?", "Did I pass?"]
+official_domains: ["{{HOST}}"]
+domain_allowlist: ["{{HOST}}"]
+tos_reviewed:
+  url: "{{TOS_URL}}"
+  reviewed_on: "{{REVIEWED_ON}}"
+  notes: "{{TOS_NOTES}}"
+requires_login: false
+slots:
+  register_number:
+    type: text
+    pattern: "^[0-9A-Za-z]{6,15}$"
+    pii: true
+    speak_as: last4
+    profile_field: register_number
+    ask: {ta: "உங்கள் தேர்வுப் பதிவு எண் என்ன?", en: "What is your exam register number?"}
+steps:
+  - {id: open_results, action: goto, url: "{{URL:/results}}", risk: read,
+     progress: {ta: "பல்கலைக்கழகத் தளத்தைத் திறக்கிறேன்", en: "Opening the university website"},
+     post: {element_visible: {role: heading, name: "Examination Results"}}}
+  - {id: enter_register, action: fill, locator: {label: "Register Number"}, value: "{register_number}", risk: read}
+  - {id: captcha, action: captcha, locator: {label: "Enter the characters shown"}, risk: read,
+     captcha: {image: {role: img, name: "Captcha image"}, audio: {role: button, name: "Play audio captcha"}}}
+  - {id: lookup, action: click, locator: {role: button, name: "Get result"}, risk: read,
+     progress: {ta: "முடிவைப் பார்க்கிறேன்", en: "Looking up the result"},
+     post: {element_visible: {role: status, name: "Result"}}}
+  - {id: read_result, action: extract, locator: {role: status, name: "Result"}, extract_as: result}
+extract:
+  result: {locator: {role: status, name: "Result"}, type: text}
+speak:
+  ta: "பதிவு எண் {register_number} க்கான முடிவு: {result}."
+  en: "The result for register number {register_number} is: {result}."
+on_failure:
+  ta: "மன்னிக்கவும், இப்போது தேர்வு முடிவைப் பார்க்க முடியவில்லை. பிறகு மீண்டும் முயற்சிக்கலாம்."
+  en: "Sorry, I couldn't look up the result right now. We can try again later."

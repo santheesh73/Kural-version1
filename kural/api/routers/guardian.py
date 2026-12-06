@@ -26,8 +26,10 @@ from kural.api.deps import (
     recently_authenticated,
 )
 from kural.api.guard_service import guard_helper_view, hashes_match
+from kural.api.routers.files import challenge_urls
 from kural.api.state import AppState
 from kural.contracts.common import Bilingual
+from kural.contracts.skill import Action
 from kural.core.i18n import t
 from kural.core.observability import TOKENS_MINTED
 from kural.db.models import Guardian, GuardianRequest, Run, User
@@ -105,6 +107,9 @@ class LinkView(BaseModel):
     # the link as its only credential (ids are not secrets; the link is).
     run_id: str
     step_id: str
+    # CAPTCHA help only: signed short-lived links to the challenge picture/audio (no user
+    # data: just the site's puzzle, captured as that element alone).
+    challenge: dict[str, str] | None = None
 
 
 # ------------------------------------------------------------------ user side
@@ -280,7 +285,10 @@ async def _secret_label(st: AppState, s: AsyncSession, run: Run, step_id: str) -
         s, run.skill_id, st.skill_ring, read_allowlist(st.settings.proxy_allowlist_path)
     )
     step = ls.skill.step(step_id)
-    label = step.secret_prompt or Bilingual(ta="ரகசிய எண்", en="Secret PIN")
+    if step.action == Action.CAPTCHA:
+        label = t("captcha.label")
+    else:
+        label = step.secret_prompt or Bilingual(ta="ரகசிய எண்", en="Secret PIN")
     return Bilingual(ta=f"{ls.skill.title.ta}. {label.ta}", en=f"{ls.skill.title.en}. {label.en}")
 
 
@@ -293,8 +301,15 @@ async def view_link(
         link = await gs.open_link(st, s, body.token, body.kind)
     except gs.GuardianError as e:
         raise NO from e
+    challenge: dict[str, str] | None = None
     if body.kind == "secret":
         summary = await _secret_label(st, s, link.run, link.req.step_id)
+        raw = await st.redis.get(k_pending(str(link.run.id), link.req.step_id))
+        rec: dict[str, Any] = json.loads(raw) if raw else {}
+        if rec.get("kind") == "secret" and rec.get("captcha"):
+            challenge = challenge_urls(
+                st.settings.jwt_secret, rec.get("media"), str(link.run.user_id)
+            )
     else:
         raw = await st.redis.get(k_pending(str(link.run.id), link.req.step_id))
         if not raw:
@@ -314,6 +329,7 @@ async def view_link(
         for_name=await _for_name(s, link.run),
         run_id=str(link.run.id),
         step_id=link.req.step_id,
+        challenge=challenge,
     )
 
 

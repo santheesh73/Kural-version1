@@ -27,6 +27,7 @@ how each item is tested.
 | Working / Result | Polite live region; Repeat, Slower, Spell out numbers; Stop at any time; "New request" when finished; download link for files |
 | Confirm | `alertdialog`, focus trapped, focus starts on **No**, Escape = No, read-back spoken; visible countdown with Repeat; answer by button, typing or holding to talk |
 | Secret entry | Numeric keypad, `type=password`, one-time-code autocomplete; value never in React state, cleared on submit |
+| Website puzzle (CAPTCHA) | Kural says it won't solve it; the site's picture shown large (alt text) and its audio version with controls when the site has one (no captions: a transcript would be the answer); visible text answer field; "Ask my helper to type it" is the route for users who can't see or hear it |
 | Helper pending | "Waiting for your helper" text + speech after the user's yes |
 | Receipts | "What did you do?" replay, spoken and shown |
 | My details | Last 4 only, spaced for screen readers ("9 0 1 2"); typed value cleared after save |

@@ -65,6 +65,11 @@ class FakeDriver:
         self.slow_s = slow_s
         self.screenshots: list[list[Any]] = []
         self.aria = ""
+        # CAPTCHA challenge media (None = that kind isn't on the page).
+        self.captcha_png: bytes | None = b"\x89PNG\r\n\x1a\nfake-captcha"
+        self.captcha_wav: bytes | None = None
+        # Captcha visibility after each click, in order (e.g. [True] = wrong answer).
+        self.captcha_after_click: list[bool] = []
 
     async def goto(self, url, timeout_ms):
         self.calls.append(("goto", url, None))
@@ -77,6 +82,8 @@ class FakeDriver:
 
     async def click(self, loc, timeout_ms):
         self.calls.append(("click", loc, None))
+        if self.captcha_after_click:
+            self.captcha = self.captcha_after_click.pop(0)
         if self.slow_s:
             await asyncio.sleep(self.slow_s)
 
@@ -100,6 +107,18 @@ class FakeDriver:
 
     async def snapshot(self):
         return self.aria
+
+    async def element_image(self, loc, timeout_ms):
+        self.calls.append(("element_image", loc, None))
+        if self.captcha_png is None:
+            raise TimeoutError("no image")
+        return self.captcha_png
+
+    async def captcha_audio(self, loc, timeout_ms):
+        self.calls.append(("captcha_audio", loc, None))
+        if self.captcha_wav is None:
+            raise TimeoutError("no audio")
+        return self.captcha_wav, "audio/wav"
 
     async def wait_for(self, loc, timeout_ms):
         self.calls.append(("wait_for", loc, None))
