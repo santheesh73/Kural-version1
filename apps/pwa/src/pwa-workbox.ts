@@ -7,4 +7,6 @@ export const workbox = {
   navigateFallbackDenylist: [/^\/api\//],
   runtimeCaching: [] as never[],
   cleanupOutdatedCaches: true,
+  // Push/notification handlers for helpers (no caching logic in it).
+  importScripts: ["push-sw.js"],
 };

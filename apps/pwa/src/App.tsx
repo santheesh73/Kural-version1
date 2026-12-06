@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Navigate, NavLink, Route, Routes } from "react-router-dom";
+import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { ReauthDialog } from "./components/ReauthDialog";
 import { useAuth } from "./lib/auth";
 import { t, type Key } from "./lib/i18n";
@@ -7,6 +7,7 @@ import { useOnline } from "./lib/online";
 import { useSettings } from "./lib/settings";
 import { Consent } from "./screens/Consent";
 import { Guardian } from "./screens/Guardian";
+import { HelperApprove, HelperPair, HelperSecret } from "./screens/Helper";
 import { Home } from "./screens/Home";
 import { Offline } from "./screens/Offline";
 import { Practice } from "./screens/Practice";
@@ -40,8 +41,11 @@ export function App() {
   const { prefs, setPrefs } = useSettings();
   const { status, me } = useAuth();
   const online = useOnline();
+  const location = useLocation();
   const lang = prefs.lang;
   const full = status === "signed_in" && !!me?.consent_granted;
+  // Helper pages work on the helper's own phone without a Kural account or consent.
+  const helperPage = location.pathname.startsWith("/helper");
 
   return (
     <div className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-4">
@@ -52,7 +56,7 @@ export function App() {
         {lang === "ta" ? "முக்கிய உள்ளடக்கத்துக்குச் செல்" : "Skip to main content"}
       </a>
       <header className="flex items-start justify-between gap-2">
-        {full ? (
+        {full && !helperPage ? (
           <nav aria-label={t("mainNav", lang)}>
             <ul className="flex flex-wrap gap-2">
               {NAV.map(([to, key]) => (
@@ -85,6 +89,13 @@ export function App() {
       <main id="main" tabIndex={-1} className="flex-1">
         {!online ? (
           <Offline />
+        ) : helperPage ? (
+          <Routes>
+            <Route path="/helper" element={<HelperPair />} />
+            <Route path="/helper/approve" element={<HelperApprove />} />
+            <Route path="/helper/secret" element={<HelperSecret />} />
+            <Route path="*" element={<HelperPair />} />
+          </Routes>
         ) : status === "loading" ? (
           <p role="status" className="text-2xl">
             {t("loading", lang)}

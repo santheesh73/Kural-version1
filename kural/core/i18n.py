@@ -22,6 +22,51 @@ MESSAGES: dict[str, Bilingual] = {
         ta="உங்கள் உதவியாளரின் ஒப்புதலுக்காகக் காத்திருக்கிறேன்.",
         en="Waiting for your helper to approve.",
     ),
+    "guardian.none": Bilingual(
+        ta=(
+            "இதற்கு உங்கள் உதவியாளரின் ஒப்புதல் தேவை, ஆனால் உதவியாளர் யாரும் "
+            "சேர்க்கப்படவில்லை. அதனால் எதுவும் செய்யவில்லை."
+        ),
+        en="This needs your helper's approval, but you haven't added a helper, so I did nothing.",
+    ),
+    "guardian.not_sent": Bilingual(
+        ta="உங்கள் உதவியாளருக்குச் செய்தி அனுப்ப முடியவில்லை. அதனால் எதுவும் செய்யவில்லை.",
+        en="I couldn't reach your helper, so I did nothing.",
+    ),
+    "guardian.approved": Bilingual(
+        ta="உங்கள் உதவியாளர் ஒப்புதல் அளித்தார். தொடர்கிறேன்.",
+        en="Your helper approved. Continuing.",
+    ),
+    "guardian.denied": Bilingual(
+        ta="உங்கள் உதவியாளர் மறுத்தார். எதுவும் செய்யவில்லை.",
+        en="Your helper said no. I did nothing.",
+    ),
+    "guardian.secret_asked": Bilingual(
+        ta="உங்கள் உதவியாளரிடம் இதைத் தட்டச்சு செய்யக் கேட்டிருக்கிறேன்.",
+        en="I've asked your helper to type it in.",
+    ),
+    "guardian.secret_entered": Bilingual(
+        ta="உங்கள் உதவியாளர் ரகசிய எண்ணைத் தட்டச்சு செய்தார்.",
+        en="Your helper typed in the secret number.",
+    ),
+    "guardian.pair_started": Bilingual(
+        ta="இந்தக் குறியீட்டை உங்கள் உதவியாளரிடம் சொல்லுங்கள்: {code}.",
+        en="Read this code to your helper: {code}.",
+    ),
+    "guardian.confirm_pair": Bilingual(
+        ta="{last4} இல் முடியும் எண்ணை உடையவரை உங்கள் உதவியாளராகச் சேர்க்கட்டுமா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
+        en="Shall I add the person with the number ending {last4} as your helper? Say yes or no.",
+    ),
+    "guardian.paired_user": Bilingual(ta="உதவியாளர் சேர்க்கப்பட்டார்.", en="Your helper has been added."),
+    "guardian.revoked_user": Bilingual(ta="உதவியாளர் நீக்கப்பட்டார்.", en="Your helper has been removed."),
+    "guardian.helper_paired": Bilingual(
+        ta="நீங்கள் இப்போது {name} அவர்களின் குரல் உதவியாளர்.",
+        en="You are now {name}'s Kural helper.",
+    ),
+    "guardian.helper_removed": Bilingual(
+        ta="நீங்கள் இனி {name} அவர்களின் குரல் உதவியாளர் இல்லை.",
+        en="You are no longer {name}'s Kural helper.",
+    ),
     "confirm.ask_yes_no": Bilingual(
         ta="ஆம் அல்லது இல்லை என்று மட்டும் சொல்லுங்கள்.", en="Please say only yes or no."
     ),

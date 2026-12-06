@@ -1,6 +1,8 @@
-"""Guardian (trusted helper) pairing + approval skeleton.
+"""Guardian (trusted helper) pairing codes.
 
-TODO(next session): WhatsApp / web-push delivery; guardian-side app.
+The user reads a 6-digit pairing code to their helper; only an HMAC of it is stored.
+The helper then proves control of their phone with a WhatsApp OTP, and the user gives
+the final yes by voice (see kural/api/guardian_service.py).
 """
 
 from __future__ import annotations
@@ -8,10 +10,6 @@ from __future__ import annotations
 import hashlib
 import hmac
 import secrets
-from dataclasses import dataclass, field
-from typing import Protocol
-
-from kural.contracts.common import Bilingual
 
 
 def new_pairing_code() -> str:
@@ -24,19 +22,3 @@ def hash_code(pepper: bytes, code: str) -> str:
 
 def check_code(pepper: bytes, code: str, stored_hash: str) -> bool:
     return hmac.compare_digest(hash_code(pepper, code), stored_hash)
-
-
-class GuardianNotifier(Protocol):
-    def request_approval(
-        self, guardian_id: str, run_id: str, step_id: str, read_back: Bilingual
-    ) -> None: ...
-
-
-@dataclass
-class FakeNotifier:
-    sent: list[tuple[str, str, str]] = field(default_factory=list)
-
-    def request_approval(
-        self, guardian_id: str, run_id: str, step_id: str, read_back: Bilingual
-    ) -> None:
-        self.sent.append((guardian_id, run_id, step_id))

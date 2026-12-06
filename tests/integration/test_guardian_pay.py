@@ -11,12 +11,14 @@ from typing import Any
 import pytest
 
 from tests.integration.conftest import payments, wait_for
+from tests.integration.guardian_helpers import ensure_helper, link_token
 from tests.integration.test_slice import _redis_get, _redis_set, _start
 
 pytestmark = pytest.mark.integration
 
 
 def _pay_until_confirm(client: Any, auth: dict[str, str]) -> str:
+    ensure_helper(client)
     run_id = _start(client, auth, "pay my electricity bill")
     ev = wait_for(client, auth, run_id, event="guardian.pending")
     confirm = next(e for e in ev["events"] if e["type"] == "confirm.required")
@@ -98,7 +100,12 @@ def test_pay_succeeds_with_both_then_no_second_payment(client, auth) -> None:
     run_id = _pay_until_confirm(client, auth)
     r = client.post(f"/runs/{run_id}/steps/pay/confirm", headers=auth, json={"utterance": "yes"})
     assert r.json()["status"] == "awaiting_guardian"
-    r = client.post(f"/dev/guardian/{run_id}/pay/approve", headers=auth)
+    token = link_token(client)
+    # The helper sees masked values only.
+    v = client.post("/helper/links/view", json={"token": token})
+    assert v.status_code == 200, v.text
+    assert "••••9012" in v.json()["summary"]["en"] and "123456789012" not in v.text
+    r = client.post("/helper/links/decide", json={"token": token, "decision": "approve"})
     assert r.status_code == 200, r.text
     d = wait_for(client, auth, run_id)
     assert d["status"] == "succeeded", d
@@ -107,9 +114,9 @@ def test_pay_succeeds_with_both_then_no_second_payment(client, auth) -> None:
     assert "guardian.result" in types
     result = next(e for e in d["events"] if e["type"] == "result.ready")
     assert "1234.50" in result["speak"]["en"]
-    # Approving again: nothing pending -> refused; still exactly one payment.
-    r2 = client.post(f"/dev/guardian/{run_id}/pay/approve", headers=auth)
-    assert r2.status_code in (404, 409)
+    # The same link again: single use -> refused; still exactly one payment.
+    r2 = client.post("/helper/links/decide", json={"token": token, "decision": "approve"})
+    assert r2.status_code == 400
     r3 = client.post(f"/runs/{run_id}/steps/pay/confirm", headers=auth, json={"utterance": "yes"})
     assert r3.status_code == 409
     assert payments() == before + 1

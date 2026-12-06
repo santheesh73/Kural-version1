@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { accessToken, englishPrefs, signInDev, tabTo } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
@@ -21,7 +21,14 @@ test("my bill: read skill end to end, then receipt replay", async ({ page }) => 
   await expect(page.getByRole("button", { name: "Repeat" })).toBeVisible();
   await expect(page.getByRole("link", { name: "New request" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Receipts" }).click();
+  // The receipt is saved just after the result is spoken: revisit until it's listed.
+  await expect(async () => {
+    await page.getByRole("link", { name: "Home", exact: true }).click();
+    await page.getByRole("link", { name: "Receipts" }).click();
+    await expect(page.getByRole("button", { name: "What did you do?" }).first()).toBeVisible({
+      timeout: 1_000,
+    });
+  }).toPass({ timeout: 15_000 });
   await page.getByRole("button", { name: "What did you do?" }).first().click();
   await expect(page.getByRole("status")).toContainText("I opened the website");
 });
@@ -58,27 +65,97 @@ test("submit request: secret, rejects non-confirmation, succeeds on yes", async 
   });
 });
 
-test("pay bill: irreversible, waits for the helper, then pays once", async ({ page }) => {
+type OutboxMsg = { kind: string; code: string | null; link: string | null };
+
+/** DEV ONLY: what the fake notifier "sent" to the helper (WhatsApp/push stand-in). */
+async function lastSent(page: Page, kind: string): Promise<OutboxMsg> {
+  const token = await accessToken(page);
+  let found: OutboxMsg | undefined;
+  await expect
+    .poll(async () => {
+      const r = await page.request.get("/api/dev/guardian/outbox", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const all = (await r.json()) as OutboxMsg[];
+      found = all.filter((m) => m.kind === kind).at(-1);
+      return !!found;
+    })
+    .toBe(true);
+  return found as OutboxMsg;
+}
+
+test("helper: pair on their own phone, then approve the payment by link, once", async ({
+  page,
+  browser,
+}) => {
+  // The helper uses a separate browser (their phone): no account, no session.
+  const helperCtx = await browser.newContext();
+  await helperCtx.addInitScript(() =>
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en", rate: 1 })),
+  );
+  const helper = await helperCtx.newPage();
+
+  // 1. The user adds a helper and reads them the code.
   await signInDev(page);
+  await page.getByRole("link", { name: "Helper", exact: true }).click();
+  // Re-runs against the same database: remove a helper left from before (voice revoke path).
+  const remove = page.getByRole("button", { name: "Remove helper" });
+  const phone = page.getByLabel("Helper's phone number");
+  await expect(phone.or(remove)).toBeVisible();
+  if (await remove.isVisible()) {
+    await remove.click();
+    await page.getByRole("button", { name: "Yes" }).click();
+    await expect(page.getByRole("status")).toContainText("Your helper has been removed");
+  }
+  await phone.fill("9876500001");
+  await page.getByRole("button", { name: "Add helper" }).click();
+  const code = (await page.getByText(/^\d{6}$/).textContent()) ?? "";
+  expect(code).toMatch(/^\d{6}$/);
+
+  // 2. The helper enters their number + the code, then the WhatsApp OTP.
+  await helper.goto("/helper");
+  await helper.getByLabel("Phone number").fill("9876500001");
+  await helper.getByLabel("Code they read to you").fill(code);
+  await helper.getByRole("button", { name: "Send code" }).click();
+  const otp = (await lastSent(page, "pair_otp")).code ?? "";
+  await helper.getByLabel("Code sent to your WhatsApp").fill(otp);
+  await helper.getByRole("button", { name: "Verify" }).click();
+  await expect(helper.getByRole("status")).toContainText("Verified");
+
+  // 3. Only the user's own yes makes it active (asked with the last 4 digits).
+  const ask = page.getByRole("group", { name: /ending 0 0 0 1/ });
+  await expect(ask).toBeVisible({ timeout: 15_000 });
+  await ask.getByRole("button", { name: "Yes" }).click();
+  await expect(page.getByRole("status")).toContainText("Your helper has been added");
+
+  // 4. Irreversible payment: the user says yes, then waits for the helper.
+  await page.getByRole("link", { name: "Home", exact: true }).click();
   await page.getByLabel("Type instead").fill("pay my electricity bill");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByRole("status")).toContainText("ending 9 0 1 2");
   await page.getByRole("button", { name: "Yes" }).click();
-
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toBeVisible({ timeout: 30_000 });
   await expect(dialog).toContainText("Pay electricity bill");
   await dialog.getByRole("button", { name: "Yes" }).click();
   await expect(page.getByRole("status")).toContainText("Waiting for your helper");
 
-  // Stand-in for the helper's own app approving (dev-only endpoint).
-  const runId = page.url().split("/run/")[1] ?? "";
-  const token = await accessToken(page);
-  const r = await page.request.post(`/api/dev/guardian/${runId}/pay/approve`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  expect(r.ok()).toBe(true);
+  // 5. The helper opens the signed link: masked values only, token kept out of the URL.
+  const link = (await lastSent(page, "approval")).link ?? "";
+  expect(link).toContain("/helper/approve#t=");
+  await helper.goto(link);
+  await expect(helper.getByText("••••9012")).toBeVisible();
+  expect(helper.url()).not.toContain("#t=");
+  expect(await new AxeBuilder({ page: helper }).analyze().then((r) => r.violations)).toEqual([]);
+  await helper.getByRole("button", { name: "Approve" }).click();
+  await expect(helper.getByRole("status")).toContainText("You approved");
   await expect(page.getByRole("status")).toContainText("Paid 1234.50 rupees", { timeout: 30_000 });
+
+  // 6. The link works once (a fresh open, as from WhatsApp or a notification).
+  await helper.goto("about:blank");
+  await helper.goto(link);
+  await expect(helper.getByRole("status")).toContainText("expired or was already used");
+  await helperCtx.close();
 });
 
 test("stop: cancelling a run mid-way says so and offers a new request", async ({ page }) => {

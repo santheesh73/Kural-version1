@@ -151,11 +151,59 @@ export const setProfile = (field: string, value: string) => client.putProfile(fi
 export const deleteProfile = (field: string) => client.deleteProfile(field);
 export const setOtpPhone = (phone: string) => client.setOtpPhone({ phone });
 export const deleteAccount = () => client.deleteAccount({ confirm: true });
+// ------------------------------------------------------------------ helper (guardian)
+
+export interface Said {
+  status: string;
+  say?: Bilingual;
+}
+export const getGuardian = () => client.getGuardian();
+export const guardianActivity = () => client.activity();
 export const pairGuardian = (helperContact: string) =>
-  call<{ guardian_id: string; pairing_code: string }>("/guardians/pair", {
+  call<{ guardian_id: string; pairing_code: string; say: Bilingual }>("/guardians/pair", {
     method: "POST",
     body: JSON.stringify({ helper_contact: helperContact }),
   });
+const answer = (utterance: string, confidence?: number | null) =>
+  JSON.stringify(
+    confidence != null ? { utterance, spoken: true, confidence } : { utterance, spoken: false },
+  );
+export const confirmGuardian = (id: string, utterance: string, confidence?: number | null) =>
+  call<Said>(`/guardians/${id}/confirm`, { method: "POST", body: answer(utterance, confidence) });
+export const revokeGuardian = (id: string, utterance: string, confidence?: number | null) =>
+  call<Said>(`/guardians/${id}/revoke`, { method: "POST", body: answer(utterance, confidence) });
+export const askHelperForSecret = (runId: string, stepId: string) =>
+  call<Said>(`/runs/${runId}/steps/${stepId}/secret/helper`, { method: "POST" });
+
+// Helper-side calls: no account; authorised only by a ticket or a signed link token,
+// which is always sent in a POST body/header (never in a URL).
+export const helperPairStart = (phone: string, code: string) =>
+  client.helperPairStart({ phone, code });
+export const helperPairVerify = (ticket: string, otp: string, push?: PushSubscriptionJSON) =>
+  client.helperPairVerify({
+    ticket,
+    otp,
+    ...(push ? { push: push as Record<string, unknown> } : {}),
+  });
+export const vapidKey = () => client.vapid();
+export const viewLink = (token: string, kind: "approve" | "secret") =>
+  client.viewLink({ token, kind });
+export const decideLink = (token: string, decision: "approve" | "deny") =>
+  client.decide({ token, decision });
+export async function helperSecret(
+  runId: string,
+  stepId: string,
+  token: string,
+  value: string,
+): Promise<void> {
+  const r = await fetch(`${BASE}/runs/${runId}/steps/${stepId}/secret`, {
+    method: "POST",
+    credentials: "omit",
+    headers: { "Content-Type": "application/json", "X-Guardian-Link": token },
+    body: JSON.stringify({ value }),
+  });
+  if (!r.ok) throw new HttpError(r.status);
+}
 
 // ------------------------------------------------------------------ runs
 

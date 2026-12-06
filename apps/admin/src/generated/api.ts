@@ -5,6 +5,21 @@ export interface Accepted {
   say?: Bilingual | null;
 }
 
+export interface ActivityItem {
+  kind: string;
+  status: string;
+  run_id: string;
+  step_id: string;
+  created_at: string;
+  decided_at: string | null;
+}
+
+export interface Answer {
+  utterance: string;
+  confidence?: number | null;
+  spoken?: boolean;
+}
+
 export interface Bilingual {
   ta: string;
   en: string;
@@ -35,6 +50,11 @@ export interface ConsentState {
   notice: Bilingual;
 }
 
+export interface Decide {
+  token: string;
+  decision: "approve" | "deny";
+}
+
 export interface DeleteAccountRequest {
   confirm: true;
 }
@@ -59,8 +79,42 @@ export interface DeviceInfo {
   passkeys: number;
 }
 
+export interface GuardianView {
+  id: string;
+  status: "pending" | "helper_verified" | "active";
+  last4: string;
+  paired_at: string | null;
+  push: boolean;
+  say?: Bilingual | null;
+}
+
 export interface HTTPValidationError {
   detail?: Array<ValidationError>;
+}
+
+export interface HelperStart {
+  phone: string;
+  code: string;
+}
+
+export interface HelperVerify {
+  ticket: string;
+  otp: string;
+  push?: Record<string, unknown> | null;
+}
+
+export interface LinkBody {
+  token: string;
+  kind?: "approve" | "secret";
+}
+
+export interface LinkView {
+  kind: "approve" | "secret";
+  summary: Bilingual;
+  expires_at: string;
+  for_name: string;
+  run_id: string;
+  step_id: string;
 }
 
 export interface LoginResult {
@@ -277,19 +331,45 @@ export function createClient(f: Fetcher) {
       f<ReauthResult>("POST", `/auth/reauth/verify`, body),
     /** POST /auth/refresh */
     refresh: () => f<LoginResult>("POST", `/auth/refresh`),
-    /** POST /dev/guardian/{run_id}/{step_id}/approve */
-    devGuardianApprove: (run_id: string, step_id: string) =>
-      f<Record<string, string>>(
-        "POST",
-        `/dev/guardian/${encodeURIComponent(String(run_id))}/${encodeURIComponent(String(step_id))}/approve`,
-      ),
+    /** GET /dev/guardian/outbox */
+    devOutbox: () => f<Array<Record<string, unknown>>>("GET", `/dev/guardian/outbox`),
     /** GET /files/{file_id} */
     getFile: (file_id: string, query: { u?: string; exp?: number; sig?: string } = {}) =>
       f<unknown>("GET", `/files/${encodeURIComponent(String(file_id))}` + qs(query)),
+    /** GET /guardians */
+    getGuardian: () => f<GuardianView | null>("GET", `/guardians`),
+    /** GET /guardians/activity */
+    activity: () => f<Array<ActivityItem>>("GET", `/guardians/activity`),
     /** POST /guardians/pair */
     pair: (body: PairRequest) => f<Record<string, unknown>>("POST", `/guardians/pair`, body),
+    /** POST /guardians/{gid}/confirm */
+    confirmPairing: (gid: string, body: Answer) =>
+      f<Record<string, unknown>>(
+        "POST",
+        `/guardians/${encodeURIComponent(String(gid))}/confirm`,
+        body,
+      ),
+    /** POST /guardians/{gid}/revoke */
+    revoke: (gid: string, body: Answer) =>
+      f<Record<string, unknown>>(
+        "POST",
+        `/guardians/${encodeURIComponent(String(gid))}/revoke`,
+        body,
+      ),
     /** GET /healthz */
     healthz: () => f<Record<string, string>>("GET", `/healthz`),
+    /** POST /helper/links/decide */
+    decide: (body: Decide) => f<Record<string, string>>("POST", `/helper/links/decide`, body),
+    /** POST /helper/links/view */
+    viewLink: (body: LinkBody) => f<LinkView>("POST", `/helper/links/view`, body),
+    /** POST /helper/pair/start */
+    helperPairStart: (body: HelperStart) =>
+      f<Record<string, string>>("POST", `/helper/pair/start`, body),
+    /** POST /helper/pair/verify */
+    helperPairVerify: (body: HelperVerify) =>
+      f<Record<string, string>>("POST", `/helper/pair/verify`, body),
+    /** GET /helper/vapid */
+    vapid: () => f<Record<string, string>>("GET", `/helper/vapid`),
     /** GET /me */
     me: () => f<MeView>("GET", `/me`),
     /** GET /me/consent */
@@ -343,6 +423,12 @@ export function createClient(f: Fetcher) {
         "POST",
         `/runs/${encodeURIComponent(String(run_id))}/steps/${encodeURIComponent(String(step_id))}/secret`,
         body,
+      ),
+    /** POST /runs/{run_id}/steps/{step_id}/secret/helper */
+    askHelperForSecret: (run_id: string, step_id: string) =>
+      f<Record<string, unknown>>(
+        "POST",
+        `/runs/${encodeURIComponent(String(run_id))}/steps/${encodeURIComponent(String(step_id))}/secret/helper`,
       ),
     /** POST /scam-check */
     scamCheck: (body: ScamCheck) => f<Record<string, unknown>>("POST", `/scam-check`, body),
