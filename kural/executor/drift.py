@@ -22,6 +22,8 @@ async def record_drift(
     step_id: str,
     run_id: uuid.UUID | None,
     reason: str,
+    old_locator: dict[str, str] | None = None,
+    evidence: dict[str, object] | None = None,
 ) -> None:
     s.add(
         RepairQueue(
@@ -30,6 +32,9 @@ async def record_drift(
             step_id=step_id,
             run_id=run_id,
             reason=reason[:200],
+            old_locator=old_locator,
+            # Masked at capture (kural.executor.evidence): untrusted page data, no values.
+            evidence=evidence,
         )
     )
     await s.flush()

@@ -51,7 +51,11 @@ class Settings(BaseSettings):
     # Only the API (Guard) process gets the private key; the executor container does not.
     guard_signing_keys: str = ""
     guard_public_keys: str
-    skill_signing_key: str = ""  # only needed by scripts/sign_skill.py
+    # API only (server-side signing after review) + scripts/sign_skill.py. Never the worker.
+    skill_signing_key: str = ""
+    # Dev/test only: let an admin review their own skill (audited as a warning). Ignored
+    # in prod, where two different admins are always required.
+    allow_solo_review: bool = False
     skill_public_keys: str
     # Guardian approval links (API only). Empty in the worker container.
     guardian_link_keys: str = ""

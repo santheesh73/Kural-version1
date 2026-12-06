@@ -5,6 +5,9 @@ export interface Accepted {
   say?: Bilingual | null;
 }
 
+export type Action =
+  "goto" | "fill" | "click" | "select" | "check" | "wait_for" | "extract" | "download";
+
 export interface ActivityItem {
   kind: string;
   status: string;
@@ -29,6 +32,19 @@ export interface CancelResult {
   status: "cancelled" | "cancelling" | "succeeded" | "blocked" | "failed";
   cancelled: boolean;
   say?: Bilingual | null;
+}
+
+export interface CapturedStep {
+  action: Action;
+  url?: string | null;
+  locator?: Locator | null;
+  value_template?: string | null;
+  secret?: boolean;
+}
+
+export interface CompileIn {
+  skill_id: string;
+  title_en: string;
 }
 
 export interface ConfirmRequest {
@@ -79,6 +95,10 @@ export interface DeviceInfo {
   passkeys: number;
 }
 
+export interface DraftIn {
+  yaml: string;
+}
+
 export interface GuardianView {
   id: string;
   status: "pending" | "helper_verified" | "active";
@@ -115,6 +135,14 @@ export interface LinkView {
   for_name: string;
   run_id: string;
   step_id: string;
+}
+
+export interface Locator {
+  role?: string | null;
+  name?: string | null;
+  label?: string | null;
+  text?: string | null;
+  placeholder?: string | null;
 }
 
 export interface LoginResult {
@@ -172,6 +200,12 @@ export interface ReauthOtpRequest {
 export interface ReauthResult {
   access_token: string;
   expires_in: number;
+}
+
+export interface Recording {
+  start_url: string;
+  steps: Array<CapturedStep>;
+  skipped?: number;
 }
 
 export interface RegisterOptionsRequest {
@@ -245,6 +279,8 @@ const qs = (q: Record<string, unknown>): string => {
 
 export function createClient(f: Fetcher) {
   return {
+    /** GET /admin/acl */
+    aclStatus: () => f<Record<string, Array<string>>>("GET", `/admin/acl`),
     /** GET /admin/audit */
     auditEvents: (query: { before?: number | null; limit?: number } = {}) =>
       f<Array<Record<string, unknown>>>("GET", `/admin/audit` + qs(query)),
@@ -252,6 +288,22 @@ export function createClient(f: Fetcher) {
     auditVerify: () => f<Record<string, unknown>>("GET", `/admin/audit/verify`),
     /** GET /admin/deletion-jobs */
     deletionJobs: () => f<Array<Record<string, unknown>>>("GET", `/admin/deletion-jobs`),
+    /** GET /admin/evals */
+    evals: () => f<Array<Record<string, unknown>>>("GET", `/admin/evals`),
+    /** GET /admin/forge/recordings */
+    recordings: () => f<Array<Record<string, unknown>>>("GET", `/admin/forge/recordings`),
+    /** POST /admin/forge/recordings */
+    uploadRecording: (body: Recording) =>
+      f<Record<string, unknown>>("POST", `/admin/forge/recordings`, body),
+    /** POST /admin/forge/recordings/{rec_id}/compile */
+    compileRecording: (rec_id: string, body: CompileIn) =>
+      f<Record<string, string>>(
+        "POST",
+        `/admin/forge/recordings/${encodeURIComponent(String(rec_id))}/compile`,
+        body,
+      ),
+    /** GET /admin/health/skills */
+    skillHealth: () => f<Array<Record<string, unknown>>>("GET", `/admin/health/skills`),
     /** GET /admin/repair-queue */
     repairQueue: () => f<Array<Record<string, unknown>>>("GET", `/admin/repair-queue`),
     /** GET /admin/repair-queue/{item_id} */
@@ -260,11 +312,23 @@ export function createClient(f: Fetcher) {
         "GET",
         `/admin/repair-queue/${encodeURIComponent(String(item_id))}`,
       ),
+    /** POST /admin/repair-queue/{item_id}/accept */
+    acceptRepair: (item_id: string) =>
+      f<Record<string, unknown>>(
+        "POST",
+        `/admin/repair-queue/${encodeURIComponent(String(item_id))}/accept`,
+      ),
     /** POST /admin/repair-queue/{item_id}/dismiss */
     dismissRepair: (item_id: string) =>
       f<Record<string, string>>(
         "POST",
         `/admin/repair-queue/${encodeURIComponent(String(item_id))}/dismiss`,
+      ),
+    /** POST /admin/repair-queue/{item_id}/propose */
+    proposeRepair: (item_id: string) =>
+      f<Record<string, unknown>>(
+        "POST",
+        `/admin/repair-queue/${encodeURIComponent(String(item_id))}/propose`,
       ),
     /** GET /admin/runs */
     runs: (
@@ -275,17 +339,38 @@ export function createClient(f: Fetcher) {
     ) => f<Array<Record<string, unknown>>>("GET", `/admin/runs` + qs(query)),
     /** GET /admin/skills */
     skills: () => f<Array<Record<string, unknown>>>("GET", `/admin/skills`),
+    /** POST /admin/skills/drafts */
+    createDraft: (body: DraftIn) =>
+      f<Record<string, unknown>>("POST", `/admin/skills/drafts`, body),
     /** GET /admin/skills/{skill_id}/{version} */
     skillDetail: (skill_id: string, version: number) =>
       f<Record<string, unknown>>(
         "GET",
         `/admin/skills/${encodeURIComponent(String(skill_id))}/${encodeURIComponent(String(version))}`,
       ),
+    /** POST /admin/skills/{skill_id}/{version}/approve */
+    approve: (skill_id: string, version: number) =>
+      f<Record<string, string>>(
+        "POST",
+        `/admin/skills/${encodeURIComponent(String(skill_id))}/${encodeURIComponent(String(version))}/approve`,
+      ),
+    /** POST /admin/skills/{skill_id}/{version}/reject */
+    reject: (skill_id: string, version: number) =>
+      f<Record<string, string>>(
+        "POST",
+        `/admin/skills/${encodeURIComponent(String(skill_id))}/${encodeURIComponent(String(version))}/reject`,
+      ),
     /** POST /admin/skills/{skill_id}/{version}/retire */
     retireSkill: (skill_id: string, version: number) =>
       f<Record<string, string>>(
         "POST",
         `/admin/skills/${encodeURIComponent(String(skill_id))}/${encodeURIComponent(String(version))}/retire`,
+      ),
+    /** GET /admin/skills/{skill_id}/{version}/review */
+    reviewView: (skill_id: string, version: number) =>
+      f<Record<string, unknown>>(
+        "GET",
+        `/admin/skills/${encodeURIComponent(String(skill_id))}/${encodeURIComponent(String(version))}/review`,
       ),
     /** GET /admin/users */
     users: (query: { limit?: number; offset?: number } = {}) =>

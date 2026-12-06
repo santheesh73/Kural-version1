@@ -220,3 +220,28 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
 - Tests: 394 unit, 68 integration (+1 skipped), 56 frontend (axe on helper pages in
   Tamil and English), 8 E2E (helper pairs on a second browser, approves by link once).
 
+## Phase 9 — Repair + Skill Forge + admin (branch `claude/phase9-*`)
+- **Two-person publishing** (`kural/skills/publishing.py`): drafts (unsigned, schema-
+  checked, next version only) → review by a different admin → signed **server-side**
+  (API-only `SKILL_SIGNING_KEY`) and re-loaded as the executor would. Refuses `TODO:`
+  markers and hosts outside the egress ACL. Solo-dev override is dev/test only and
+  audited. `make gen-acl-db` adds hosts of published/in-review skills.
+- **Repair**: drift rows now carry the old locator and a **masked ARIA snapshot**.
+  Proposals are a validated `Locator`: a deterministic proposer, or an LLM limited to
+  picking an index. The worker task `kural.repair_probe` re-checks read-only skills in a
+  fresh context. Accept → next-version draft → second admin approves.
+- **Skill Forge**: `make forge-record` (headed recorder via the proxy; never reads values;
+  placeholders at capture; unique semantic locators only) → upload → server re-validation
+  → conservative draft (clicks `write`, `TODO:` markers) → edit → review.
+- **Admin app**: Overview (audit, ACL), Skills & review (diff, approve/reject/retire with
+  refusal reasons), Skill Forge, Repair queue (before/after, untrusted masked evidence,
+  re-check), Skill health (loads + 7-day runs + open drifts), Evals.
+- Migration 0006 (recording start URL; status indexes). Import contracts: 12 (only the
+  API publishes; forge/repair can't sign or publish).
+- Docs: `docs/skill-forge.md` (new), API, architecture, skill format, security controls
+  69–74, threat model (rows + residual risks: admin app dev login, API-held signing key,
+  names in snapshots, background re-check).
+- Tests: 419 unit, 74 integration (+1 skipped; incl. the full drift → propose → re-check
+  → accept → approve → run loop against the practice site), 56 PWA + 10 admin frontend
+  (axe on every admin section).
+

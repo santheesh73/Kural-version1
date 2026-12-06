@@ -96,6 +96,10 @@ speak:
 ```
 
 ## Publishing
-1. Write YAML → `make sign-skills` (validates, then signs) → `make gen-acl`.
-2. `make seed` (dev) publishes into the `skills` table with status `published`.
-3. The executor re-verifies signature + status + ACL on **every** run.
+Repository skills (practice/live): write YAML → `make sign-skills` (validates, then
+signs) → `make gen-acl` → `make seed` (dev) publishes them.
+
+Skills made or fixed in the admin app (Skill Forge, repair, uploaded versions) go
+through two-person review and are signed by the API: see `docs/skill-forge.md`.
+
+Either way the executor re-verifies signature + status + ACL on **every** run.

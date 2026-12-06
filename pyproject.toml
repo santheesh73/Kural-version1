@@ -106,7 +106,19 @@ forbidden_modules = ["kural.planner"]
 name = "Profile, consent and forge are side-effect-free of the browser and the guard"
 type = "forbidden"
 source_modules = ["kural.profile", "kural.consent", "kural.forge", "kural.core.i18n"]
-forbidden_modules = ["kural.executor", "kural.planner", "kural.guard.minting", "playwright"]
+forbidden_modules = [
+  "kural.executor", "kural.planner", "kural.guard.minting", "playwright",
+  "kural.crypto.signing", "kural.skills.publishing", "kural.skills.repository",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the API publishes or signs skills (server-side, after two-person review)"
+type = "forbidden"
+source_modules = [
+  "kural.executor", "kural.planner", "kural.guardian", "kural.voice", "kural.receipts",
+  "kural.dialog", "kural.llm", "kural.auth",
+]
+forbidden_modules = ["kural.skills.publishing"]
 
 [[tool.importlinter.contracts]]
 name = "Planner never reads the profile"
@@ -126,7 +138,7 @@ type = "forbidden"
 source_modules = ["kural.repair"]
 forbidden_modules = [
   "kural.executor", "kural.guard.minting", "kural.crypto.signing", "kural.skills.repository",
-  "kural.api", "playwright",
+  "kural.skills.publishing", "kural.api", "playwright",
 ]
 
 [[tool.importlinter.contracts]]

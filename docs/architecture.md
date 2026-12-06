@@ -37,7 +37,8 @@ flowchart LR
 | Skills | `kural/skills` | loader verifies signature → schema → egress ACL; repository re-verifies on load. |
 | Executor | `kural/executor` | Celery task, browser runner, semantic-only driver, step engine, typed extractors. |
 | Receipts | `kural/receipts` | receipt model + "what did you do?" replay built from recorded actions. |
-| Guardian / Repair | `kural/guardian`, `kural/repair` | skeleton: pairing codes, fake notifier, repair queue. |
+| Guardian | `kural/guardian` | pairing, signed helper links, Web Push + WhatsApp delivery (see `docs/guardian.md`). |
+| Repair / Forge / publishing | `kural/repair`, `kural/forge`, `kural/skills/publishing.py`, `kural/executor/probe.py` | locator proposals from masked snapshots, fresh-context re-check, recordings → drafts, two-person review with server-side signing (see `docs/skill-forge.md`). |
 | Voice | `kural/voice` | STT/TTS interfaces, fakes, Sarvam + voice-local adapters, fallback chain, transcript normaliser, number speech, local commands (see `docs/voice.md`). API-only: the worker never handles audio. |
 
 ## Data flows
@@ -92,6 +93,7 @@ Executor requires `["user","guardian"]` tokens. After the user's yes, the API ca
 in for the guardian app and mints the `guardian` token. Missing either → blocked.
 
 ### Step failure
-Post-condition or action failure → repair queue row (for human/LLM review; never
-auto-publish). Write step → `run.blocked`. Read step → `step.failed` + a clear spoken
+Post-condition or action failure → repair queue row with a masked accessibility snapshot
+(proposal, fresh-context re-check for read skills, human review; never auto-publish —
+see `docs/skill-forge.md`). Write step → `run.blocked`. Read step → `step.failed` + a clear spoken
 message ("the website has changed…").

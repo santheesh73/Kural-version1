@@ -180,7 +180,7 @@ async def test_postcondition_failure_on_read_fails_with_message(setup) -> None:
     eng, ch, d, _ = make(bill, {"service_number": SN}, FakeDriver(post_ok=False))
     repairs: list = []
 
-    async def hook(step_id, reason):
+    async def hook(step_id, reason, evidence):
         repairs.append(step_id)
 
     eng.repair = hook

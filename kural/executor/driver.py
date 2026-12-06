@@ -44,6 +44,7 @@ class Driver(Protocol):
     async def check_post(self, post: PostCondition, timeout_ms: int) -> bool: ...
     async def has_captcha(self) -> bool: ...
     async def screenshot(self, mask: list[Locator]) -> bytes: ...
+    async def snapshot(self) -> str: ...
     def current_url(self) -> str: ...
 
 
@@ -108,6 +109,10 @@ class PlaywrightDriver:
         # the image bytes never contain what was entered. Semantic locators only.
         masks = [self._resolve(m) for m in mask]
         return await self.page.screenshot(mask=masks, mask_color="#000000", full_page=False)
+
+    async def snapshot(self) -> str:
+        # Roles + accessible names only (no DOM, no CSS); masked by the engine.
+        return await self.page.locator("body").aria_snapshot(timeout=5_000)
 
     async def check_post(self, post: PostCondition, timeout_ms: int) -> bool:
         if post.download_present and self.last_download is None:

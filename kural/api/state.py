@@ -35,6 +35,7 @@ from kural.voice.interfaces import STT, TTS
 class Dispatcher(Protocol):
     def dispatch(self, run_id: str) -> None: ...
     def dispatch_deletion(self, job_id: str) -> None: ...
+    def dispatch_probe(self, item_id: str) -> None: ...
 
 
 class CeleryDispatcher:
@@ -49,6 +50,10 @@ class CeleryDispatcher:
     def dispatch_deletion(self, job_id: str) -> None:
         self._c.send_task("kural.delete_user", args=[job_id])
 
+    def dispatch_probe(self, item_id: str) -> None:
+        # Re-check a repair proposal in a fresh browser context (read skills only).
+        self._c.send_task("kural.repair_probe", args=[item_id])
+
 
 @dataclass
 class AppState:
@@ -59,6 +64,9 @@ class AppState:
     cipher: FieldCipher
     minter: TokenMinter | None
     skill_ring: KeyRing
+    # Only the API holds this (server-side signing after two-person review); worker and
+    # beat get an empty SKILL_SIGNING_KEY, so they can never sign anything.
+    skill_signing_ring: KeyRing | None
     planner: Planner
     dispatcher: Dispatcher
     notifier: Notifier
@@ -123,6 +131,11 @@ def build_state(settings: Settings, sm: async_sessionmaker[AsyncSession]) -> App
         cipher=FieldCipher(KeyRing.parse(settings.field_encryption_keys, expected_len=32)),
         minter=minter,
         skill_ring=KeyRing.parse(settings.skill_public_keys, expected_len=32),
+        skill_signing_ring=(
+            KeyRing.parse(settings.skill_signing_key, expected_len=32)
+            if settings.skill_signing_key
+            else None
+        ),
         planner=build_planner(settings),
         dispatcher=CeleryDispatcher(settings.redis_url),
         notifier=build_notifier(settings),

@@ -268,6 +268,7 @@ class ForgeRecording(Base):
     id: Mapped[uuid.UUID] = _pk()
     author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
     target_host: Mapped[str] = mapped_column(String(253))
+    start_url: Mapped[str | None] = mapped_column(String(500))
     # Captured steps with typed values already replaced by {placeholders}.
     steps: Mapped[list[dict[str, object]]] = mapped_column(JSONB, default=list)
     status: Mapped[str] = mapped_column(String(16), default="recording")

@@ -32,6 +32,7 @@ from kural.core.redaction import sensitive_values
 from kural.crypto.keyring import KeyRing
 from kural.executor.channels import Channels
 from kural.executor.driver import Driver
+from kural.executor.evidence import mask_snapshot, url_path
 from kural.executor.extractors import PARSERS, ExtractError
 from kural.executor.files import CONTENT_TYPES, FileRejectedError, scan
 from kural.guard.policy import check_host, check_runtime_url
@@ -43,7 +44,8 @@ log = logging.getLogger("kural.executor")
 
 Outcome = Literal["succeeded", "blocked", "failed", "cancelled"]
 SECRET_MASK = "••••"  # noqa: S105 — a display mask, not a credential
-RepairHook = Callable[[str, str], Awaitable[None]]
+# (step_id, reason, masked evidence) -> None. Evidence: masked ARIA snapshot + URL path.
+RepairHook = Callable[[str, str, dict[str, object]], Awaitable[None]]
 # (bytes, content_type, purpose) -> opaque ref. The engine never stores files itself.
 StoreHook = Callable[[bytes, str, str], Awaitable[str]]
 
@@ -288,10 +290,23 @@ class StepEngine:
         self.result.speak = CAPTCHA_HANDOFF
         return self._finish()
 
+    async def _drift_evidence(self) -> dict[str, object]:
+        """Masked accessibility snapshot for the repair queue. Never fatal."""
+        try:
+            snap = await self.d.snapshot()
+        except Exception as e:  # best effort, like the screenshot
+            log.warning("snapshot failed: %s", type(e).__name__)
+            snap = ""
+        typed = list(self.typed.values()) + list(self.slots.values()) + self._secrets
+        return {
+            "snapshot": mask_snapshot(snap, typed),
+            "url_path": url_path(self.d.current_url()),
+        }
+
     async def _post_failed(self, step: Step, reason: str) -> RunResult:
         await self._evidence("drift")
         if self.repair:
-            await self.repair(step.id, reason)
+            await self.repair(step.id, reason, await self._drift_evidence())
         if step.risk != Risk.READ:
             return await self._block(reason, step.id)
         return await self._fail(reason, step.id)
