@@ -24,6 +24,9 @@ EventType = Literal[
     "guardian.result",
     # The site needs a human (CAPTCHA / unsupported challenge): Kural stops, never solves it.
     "handoff.required",
+    # The skill reached an expected CAPTCHA: Kural pauses and asks a human (the user, or
+    # their helper) to answer it. data carries short-lived links to the challenge media.
+    "captcha.required",
     # A downloaded file passed the type/size scan; data carries a short-lived link.
     "download.ready",
 ]

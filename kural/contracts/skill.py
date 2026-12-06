@@ -33,6 +33,11 @@ class Action(StrEnum):
     WAIT_FOR = "wait_for"
     EXTRACT = "extract"
     DOWNLOAD = "download"
+    # A human-verification challenge the SKILL expects (e.g. an image CAPTCHA on a bill
+    # status form). Kural never solves it: it pauses, shows the user the challenge (or
+    # plays the site's own audio version), and types back only what a human answers
+    # through the one-time secret channel. See docs/live-skills.md.
+    CAPTCHA = "captcha"
 
 
 class SlotSpec(Strict):
@@ -112,7 +117,21 @@ class PostCondition(Strict):
     download_present: bool | None = None
 
 
+class CaptchaSpec(Strict):
+    """Where the challenge is. ``locator`` on the step is the answer field."""
+
+    image: Locator | None = None  # the challenge picture (captured as that element only)
+    audio: Locator | None = None  # control that plays the site's own audio challenge
+
+    @model_validator(mode="after")
+    def _some(self) -> CaptchaSpec:
+        if self.image is None and self.audio is None:
+            raise ValueError("captcha needs an image and/or an audio locator")
+        return self
+
+
 _NEEDS_LOCATOR = (
+    Action.CAPTCHA,
     Action.FILL,
     Action.CLICK,
     Action.SELECT,
@@ -139,6 +158,7 @@ class Step(Strict):
     # Secret steps only: what Kural asks for, and which keypad the PWA shows.
     secret_prompt: Bilingual | None = None
     input_kind: Literal["numeric", "text"] = "numeric"
+    captcha: CaptchaSpec | None = None
 
     @model_validator(mode="after")
     def _shape(self) -> Step:
@@ -155,6 +175,14 @@ class Step(Strict):
         if self.secret and self.value is not None:
             # The value of a secret step only ever comes from the one-time secret channel.
             raise ValueError(f"step {self.id}: secret steps must not template a value")
+        if (self.action == Action.CAPTCHA) != (self.captcha is not None):
+            raise ValueError(f"step {self.id}: captcha steps (only) need a captcha spec")
+        if self.action == Action.CAPTCHA and (
+            self.risk != Risk.READ or self.value is not None or self.secret
+        ):
+            # The answer only ever comes from a human via the secret channel, and getting
+            # past a challenge is never itself a write.
+            raise ValueError(f"step {self.id}: captcha steps are read, with no value")
         if self.risk == Risk.IRREVERSIBLE and not self.guardian_required:
             # Irreversible actions always need a second human (Guarantee 2).
             raise ValueError(f"step {self.id}: irreversible steps must set guardian_required")

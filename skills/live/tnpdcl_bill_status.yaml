@@ -1,0 +1,73 @@
+# LIVE SKILL — status: review (never signed from disk; seeded as a draft for two-person
+# review in the admin app). Evidence for every field below: docs/live-skills.md.
+#
+# Verified 2026-12-06 against the live site (form only; see docs/live-skills.md):
+#   - www.tnpdcl.org (TNPDCL's own site) links "Bill Status" to
+#     https://www.tnebltd.gov.in/BillStatus/billstatus.xhtml
+#   - every form locator below resolved exactly once on the real page
+#   - the page shows an IMAGE CAPTCHA (no audio version): captcha handoff applies.
+# TODO: confirm the RESULT-page locators (read_amount / read_due) with Skill Forge
+#   against one real lookup (your own service number), then delete this line. They were
+#   modelled on a synthetic fixture because a lookup needs a real connection + CAPTCHA.
+id: tnpdcl_bill_status
+version: 1
+title:
+  ta: "மின் கட்டண நிலை (தமிழ்நாடு)"
+  en: "Electricity bill status (Tamil Nadu)"
+description:
+  ta: "தமிழ்நாடு மின் பகிர்மானக் கழகத்தின் (TNPDCL) தளத்தில் உங்கள் தற்போதைய மின் கட்டணத் தொகையும் கடைசி தேதியும் பார்க்கும்."
+  en: "Looks up your current electricity bill amount and due date on the Tamil Nadu Power Distribution Corporation (TNPDCL) website."
+example_utterances:
+  ta: ["என் கரண்ட் பில் எவ்வளவு?", "மின் கட்டணம் எவ்வளவு, எப்போ கட்டணும்?", "EB பில் சொல்லு"]
+  en: ["How much is my electricity bill?", "What's my TNEB bill?", "When is my EB bill due?"]
+# Scam shield: these are the organisation's own domains (bill-status form + main site).
+official_domains: [www.tnebltd.gov.in, www.tnpdcl.org]
+domain_allowlist: [www.tnebltd.gov.in]
+tos_reviewed:
+  url: "https://www.tnpdcl.org/en/tnpdcl/terms-use/"
+  reviewed_on: "2026-12-06"
+  notes: >-
+    TNPDCL Terms of Use and Disclaimer contain no restriction on automated access; no
+    robots.txt on www.tnebltd.gov.in or www.tnpdcl.org (both 404/redirect). The form has
+    an image CAPTCHA, which Kural never solves: the user or their helper answers it.
+    One user-initiated lookup at a time, per-site lock, 60 s per-user cache.
+requires_login: false
+slots:
+  service_number:
+    type: digits
+    pattern: "^[0-9]{9,13}$"
+    pii: true
+    speak_as: last4
+    profile_field: service_number
+    ask: {ta: "உங்கள் மின் இணைப்பு (சேவை) எண் என்ன?", en: "What is your electricity service connection number?"}
+  phone:
+    type: digits
+    length: 10
+    pii: true
+    speak_as: last4
+    profile_field: phone
+    ask: {ta: "மின் வாரியத்தில் பதிவு செய்த 10 இலக்க கைபேசி எண் என்ன?", en: "What is the 10-digit mobile number registered with the electricity board?"}
+steps:
+  - {id: open_form, action: goto, url: "https://www.tnebltd.gov.in/BillStatus/billstatus.xhtml", risk: read,
+     progress: {ta: "மின் வாரியத் தளத்தைத் திறக்கிறேன்", en: "Opening the electricity board website"},
+     post: {element_visible: {role: heading, name: "TNPDCL - Bill Status"}}}
+  - {id: enter_service, action: fill, locator: {placeholder: "S/C Number"}, value: "{service_number}", risk: read}
+  - {id: enter_phone, action: fill, locator: {placeholder: "Registered Mobile Number"}, value: "{phone}", risk: read}
+  - {id: captcha, action: captcha, locator: {placeholder: "Enter Captcha"}, risk: read,
+     timeout_ms: 15000,
+     captcha: {image: {role: img, name: "Image not found"}}}
+  - {id: lookup, action: click, locator: {role: button, name: "Submit"}, risk: read,
+     progress: {ta: "கட்டணத்தைப் பார்க்கிறேன்", en: "Looking up the bill"},
+     timeout_ms: 20000,
+     post: {element_visible: {role: status, name: "Bill Amount"}}}
+  - {id: read_amount, action: extract, locator: {role: status, name: "Bill Amount"}, extract_as: amount}
+  - {id: read_due, action: extract, locator: {role: status, name: "Due Date"}, extract_as: due_date}
+extract:
+  amount: {locator: {role: status, name: "Bill Amount"}, type: currency}
+  due_date: {locator: {role: status, name: "Due Date"}, type: date}
+speak:
+  ta: "சேவை எண் {service_number} க்கான மின் கட்டணம் {amount} ரூபாய். கடைசி தேதி {due_date}."
+  en: "The electricity bill for service number {service_number} is {amount} rupees, due on {due_date}."
+on_failure:
+  ta: "மன்னிக்கவும், மின் வாரியத் தளத்தில் இப்போது கட்டணத்தைப் பார்க்க முடியவில்லை. பிறகு மீண்டும் முயற்சிக்கலாம்."
+  en: "Sorry, I couldn't look up the bill on the electricity board website right now. We can try again later."

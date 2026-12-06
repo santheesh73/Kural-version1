@@ -24,7 +24,7 @@ from kural.api.deps import (
     user_from_token,
 )
 from kural.api.guard_service import guard_binding, guard_helper_view, hashes_match
-from kural.api.routers.files import signed_path
+from kural.api.routers.files import challenge_urls, signed_path
 from kural.api.state import AppState
 from kural.consent.service import has_current
 from kural.contracts.account import CancelResult
@@ -97,8 +97,12 @@ async def _with_guard_readback(
 ) -> dict[str, Any]:
     """confirm.required events carry the GUARD's read-back, never the executor's.
 
-    download.ready events get a fresh signed link (5 min) to the user's own file.
+    download.ready events get a fresh signed link (5 min) to the user's own file;
+    captcha.required events get signed links to the challenge picture/audio.
     """
+    if ev.get("type") == "captcha.required":
+        urls = challenge_urls(st.settings.jwt_secret, ev.get("data"), str(run.user_id))
+        return {**ev, "data": urls}
     if ev.get("type") == "download.ready" and isinstance(ev.get("data"), dict):
         ref = str(ev["data"].get("ref", ""))
         url = signed_path(st.settings.jwt_secret, ref, str(run.user_id))
@@ -236,7 +240,7 @@ async def run_events(ws: WebSocket, run_id: str) -> None:
 
     async def relay(raw: str) -> None:
         ev = json.loads(raw)
-        if ev.get("type") in ("confirm.required", "download.ready"):
+        if ev.get("type") in ("confirm.required", "download.ready", "captcha.required"):
             async with st.sm() as s1:
                 ev = await _with_guard_readback(st, s1, run, ev)
         await ws.send_text(json.dumps(ev, ensure_ascii=False))
@@ -425,9 +429,11 @@ async def ask_helper_for_secret(
     """ "Ask my helper to type it": e.g. the OTP went to the helper's phone, or the user
     can't see the keypad. Sends a secret-entry link to each active helper."""
     run = await _own_run(s, run_id, user)
-    await _pending(st, run_id, step_id, "secret")
+    rec = await _pending(st, run_id, step_id, "secret")
     title = await _skill_title(st, s, run)
-    expires = st.clock.now() + timedelta(seconds=st.settings.secret_timeout_s)
+    # A CAPTCHA waits longer than a PIN (the helper has to look at it first).
+    wait = st.settings.captcha_timeout_s if rec.get("captcha") else st.settings.secret_timeout_s
+    expires = st.clock.now() + timedelta(seconds=wait)
     asked = await gs.request_links(st, s, run, step_id, "secret", "", title, expires)
     if asked == 0:
         return {"status": "no_helper", "say": t("guardian.none")}

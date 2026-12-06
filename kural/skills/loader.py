@@ -50,9 +50,27 @@ def load_file(path: Path, public_ring: KeyRing, acl: set[str] | None) -> LoadedS
     return load_verified(path.read_text(), sig, public_ring, acl)
 
 
+# Live skills (real third-party sites) are review drafts: they reach users only through the
+# two-person publishing flow, which signs server-side. They are never signed or loaded
+# from disk, so a file in the repo can't become a published live skill by itself.
+REVIEW_ONLY_DIR = "live"
+
+
+def is_review_only(path: Path, root: Path) -> bool:
+    """True for files under <root>/live/ (judged relative to the skills root, so where
+    the checkout lives can't matter)."""
+    try:
+        rel = path.resolve().relative_to(root.resolve())
+    except ValueError:
+        return False
+    return REVIEW_ONLY_DIR in rel.parts
+
+
 def load_dir(root: Path, public_ring: KeyRing, acl: set[str] | None) -> dict[str, LoadedSkill]:
     out: dict[str, LoadedSkill] = {}
     for p in sorted(root.rglob("*.yaml")):
+        if is_review_only(p, root):
+            continue
         ls = load_file(p, public_ring, acl)
         out[ls.skill.id] = ls
     return out

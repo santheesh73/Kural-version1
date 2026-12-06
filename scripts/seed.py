@@ -1,10 +1,16 @@
-"""Seed dev data: dev user + consent + encrypted profile + admin + published signed skills."""
+"""Seed dev data: dev user + consent + encrypted profile + admin + published signed skills.
+
+Live skills (skills/live/*.yaml) are NOT published: each is added once as a `review`
+draft authored by a non-admin "live-skills" seed user, so it goes live only after the
+two-person flow in the admin app (and only once its TODO lines are resolved).
+"""
 
 from __future__ import annotations
 
 import asyncio
 import sys
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -22,7 +28,8 @@ from kural.crypto.keyring import KeyRing  # noqa: E402
 from kural.db.models import Consent, Profile, User  # noqa: E402
 from kural.db.session import sessionmaker  # noqa: E402
 from kural.guard.allowlist import read_allowlist  # noqa: E402
-from kural.skills.loader import load_dir  # noqa: E402
+from kural.skills.loader import REVIEW_ONLY_DIR, load_dir, parse_skill  # noqa: E402
+from kural.skills.publishing import create_draft, latest_version  # noqa: E402
 from kural.skills.repository import publish  # noqa: E402
 
 PRACTICE_SERVICE_NUMBER = "123456789012"  # fake number known to the practice site only
@@ -69,7 +76,33 @@ async def seed() -> None:
     for ls in skills.values():
         async with sm() as s, s.begin():
             await publish(s, ls, audit)
-    print(f"seeded users, profile, {len(skills)} skills; audit events: {await audit.verify()}")
+    drafts = await seed_live_drafts(sm, audit, Path(st.skills_dir) / REVIEW_ONLY_DIR)
+    print(
+        f"seeded users, profile, {len(skills)} skills, {drafts} live drafts for review; "
+        f"audit events: {await audit.verify()}"
+    )
+
+
+async def seed_live_drafts(sm: Any, audit: DbAudit, live_dir: Path) -> int:
+    if not live_dir.is_dir():
+        return 0
+    added = 0
+    async with sm() as s, s.begin():
+        author = (
+            await s.execute(select(User).where(User.display_name == "live-skills"))
+        ).scalar_one_or_none()
+        if author is None:
+            author = User(display_name="live-skills", is_admin=False)
+            s.add(author)
+            await s.flush()
+        for p in sorted(live_dir.glob("*.yaml")):
+            text = p.read_text(encoding="utf-8")
+            skill_id = parse_skill(text).id
+            if await latest_version(s, skill_id):
+                continue  # already a draft (or reviewed): never overwrite review history
+            await create_draft(s, text, author.id, audit, origin="seed:live")
+            added += 1
+    return added
 
 
 if __name__ == "__main__":

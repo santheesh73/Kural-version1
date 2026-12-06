@@ -452,6 +452,64 @@ describe("run screen extras", () => {
     expect(s.download).toBeNull();
   });
 
+  it("CAPTCHA: shows the site's picture and audio, text answer, helper option, axe clean", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    const user = userEvent.setup();
+    const api = await import("./lib/api");
+    const { container } = wrap(
+      <Routes>
+        <Route path="/run/:runId" element={<Run />} />
+      </Routes>,
+      "/run/r1",
+    );
+    act(() =>
+      emit({
+        type: "captcha.required",
+        run_id: "r1",
+        seq: 1,
+        step_id: "captcha",
+        input_kind: "text",
+        label: { ta: "புதிரின் விடை", en: "Puzzle answer" },
+        speak: { ta: "புதிர்", en: "This website asks for a puzzle. I won't solve it." },
+        data: { image: "/files/i?u=1&exp=1&sig=x", audio: "/files/a?u=1&exp=1&sig=y" },
+      }),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("I won't solve it.");
+    expect(screen.getByRole("heading", { name: "Website puzzle" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "Puzzle picture from the website (letters to read)" }),
+    ).toHaveAttribute("src", "/api/files/i?u=1&exp=1&sig=x");
+    expect(container.querySelector("audio")).toHaveAttribute("src", "/api/files/a?u=1&exp=1&sig=y");
+    // No push-to-talk while the answer field is open (typing only, like a secret).
+    expect(screen.queryByRole("button", { name: /hold to talk/i })).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+
+    const box = screen.getByLabelText("Puzzle answer") as HTMLInputElement;
+    expect(box).toHaveAttribute("type", "text");
+    expect(box).toHaveAttribute("inputmode", "text");
+    expect(box).toHaveAttribute("autocomplete", "off");
+    await user.click(screen.getByRole("button", { name: "Ask my helper to type it" }));
+    expect(api.askHelperForSecret).toHaveBeenCalledWith("r1", "captcha");
+    await user.type(box, "K7R2Q");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    expect(api.submitSecret).toHaveBeenCalledWith("r1", "captcha", "K7R2Q");
+    expect(box.value).toBe("");
+    expect(screen.queryByRole("img", { name: /Puzzle picture/ })).toBeNull();
+  });
+
+  it("CAPTCHA media from anywhere but our own signed file path is ignored", () => {
+    const s = reduce("en")(initial, {
+      type: "captcha.required",
+      run_id: "r",
+      seq: 1,
+      step_id: "captcha",
+      data: { image: "https://evil.example/x.png", audio: "javascript:alert(1)" },
+    });
+    expect(s.captcha).toEqual({ stepId: "captcha", label: "", image: null, audio: null });
+    const blocked = reduce("en")(s, { type: "run.blocked", run_id: "r", seq: 2 });
+    expect(blocked.captcha).toBeNull();
+  });
+
   it("confirm dialog shows a countdown", () => {
     const at = new Date(Date.now() + 60_000).toISOString();
     wrap(<ConfirmDialog readBack="Submit?" lang="en" onAnswer={() => {}} expiresAt={at} />);
@@ -524,6 +582,34 @@ describe("helper (guardian)", () => {
     expect(screen.getByRole("status")).toHaveTextContent("You approved");
     // One decision per link: the buttons are gone.
     expect(screen.queryByRole("button", { name: "Deny" })).toBeNull();
+  });
+
+  it("CAPTCHA help link: shows only the puzzle and sends the typed answer", async () => {
+    const api = await import("./lib/api");
+    vi.mocked(api.viewLink).mockResolvedValueOnce({
+      kind: "secret",
+      for_name: "Amma",
+      summary: { ta: "மின் கட்டணம். புதிரின் விடை", en: "Electricity bill. Puzzle answer" },
+      expires_at: "2026-12-05T10:05:00Z",
+      run_id: "r1",
+      step_id: "captcha",
+      challenge: { image: "/files/i?u=1&exp=1&sig=x", audio: "https://evil.example/a.mp3" },
+    });
+    window.history.replaceState(null, "", "/helper/secret#t=CAP");
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    const { container } = wrap(<App />, "/helper/secret");
+    const box = await screen.findByLabelText("Electricity bill. Puzzle answer");
+    expect(screen.getByRole("img", { name: /Puzzle picture/ })).toHaveAttribute(
+      "src",
+      "/api/files/i?u=1&exp=1&sig=x",
+    );
+    expect(container.querySelector("audio")).toBeNull(); // off-origin audio dropped
+    expect(box).toHaveAttribute("type", "text");
+    expect(screen.getByText(/the website is asking for a puzzle/)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+    await userEvent.type(box, "K7R2Q");
+    await userEvent.click(screen.getByRole("button", { name: /submit/i }));
+    expect(vi.mocked(api.helperSecret)).toHaveBeenCalledWith("r1", "captcha", "CAP", "K7R2Q");
   });
 
   it("secret link: value goes straight to the secret endpoint and is cleared", async () => {

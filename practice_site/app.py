@@ -14,7 +14,11 @@ import secrets
 from fastapi import FastAPI, Form
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
+from practice_site.fixtures import router as fixtures_router
+
 app = FastAPI(title="Kural practice site", docs_url=None, redoc_url=None)
+# Offline stand-ins for the live skills' sites (skills/live/fixtures/).
+app.include_router(fixtures_router)
 
 PHONES = {"9876543210": ("Active", "980.00", "02/11/2026")}
 FAKE_OTP = "246810"  # fixed on purpose: the practice site has no SMS

@@ -6,7 +6,7 @@ export interface Accepted {
 }
 
 export type Action =
-  "goto" | "fill" | "click" | "select" | "check" | "wait_for" | "extract" | "download";
+  "goto" | "fill" | "click" | "select" | "check" | "wait_for" | "extract" | "download" | "captcha";
 
 export interface ActivityItem {
   kind: string;
@@ -135,6 +135,7 @@ export interface LinkView {
   for_name: string;
   run_id: string;
   step_id: string;
+  challenge?: Record<string, string> | null;
 }
 
 export interface Locator {

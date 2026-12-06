@@ -43,6 +43,15 @@ The typed TS client is generated from the OpenAPI schema (`make gen-types` →
 `POST /runs/{id}/steps/{step}/secret` (bearer, or `X-Guardian-Link` from a helper's
 secret link), `POST /runs/{id}/steps/{step}/secret/helper`, `POST /runs/{id}/cancel`.
 
+CAPTCHA handoff (`docs/live-skills.md`):
+- `captcha.required` events carry `data: {image?, audio?}`. Over the WebSocket these are
+  5-minute signed links: `GET /files/{id}?u&exp&sig`, purpose `captcha`, served
+  `inline` with `Content-Security-Policy: default-src 'none'; sandbox`.
+- The answer goes to `POST /runs/{id}/steps/{step}/secret`, like any secret.
+- `POST …/secret/helper` works for a CAPTCHA step too. The helper's
+  `POST /helper/links/view` then returns `challenge: {image?, audio?}` as the same kind of
+  signed links (picture and audio only, nothing personal).
+
 ## Helper (guardian) — see `docs/guardian.md`
 
 | Side | Endpoint | Notes |

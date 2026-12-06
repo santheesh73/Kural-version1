@@ -45,6 +45,8 @@ class Driver(Protocol):
     async def has_captcha(self) -> bool: ...
     async def screenshot(self, mask: list[Locator]) -> bytes: ...
     async def snapshot(self) -> str: ...
+    async def element_image(self, loc: Locator, timeout_ms: int) -> bytes: ...
+    async def captcha_audio(self, loc: Locator, timeout_ms: int) -> tuple[bytes, str]: ...
     def current_url(self) -> str: ...
 
 
@@ -102,7 +104,30 @@ class PlaywrightDriver:
         for role in ("checkbox", "img", "heading", "region", "group"):
             if await self.page.get_by_role(role, name=CAPTCHA_NAME).count():
                 return True
-        return bool(await self.page.get_by_label(CAPTCHA_NAME).count())
+        if await self.page.get_by_label(CAPTCHA_NAME).count():
+            return True
+        return bool(await self.page.get_by_placeholder(CAPTCHA_NAME).count())
+
+    async def element_image(self, loc: Locator, timeout_ms: int) -> bytes:
+        # Only the challenge element is captured, never the page around it, so nothing the
+        # user typed (or any other page content) is in the picture shown to a helper.
+        return await self._resolve(loc).screenshot(timeout=timeout_ms, animations="disabled")
+
+    async def captcha_audio(self, loc: Locator, timeout_ms: int) -> tuple[bytes, str]:
+        """Press the site's own "play audio" control and keep the audio it fetches.
+
+        Only a response with an audio/* content type from an allow-listed host (the
+        browser's proxy only reaches those) is accepted; it is scanned before storage."""
+
+        def is_audio(r: object) -> bool:
+            ctype = getattr(r, "headers", {}).get("content-type", "")
+            return str(ctype).lower().startswith("audio/")
+
+        async with self.page.expect_response(is_audio, timeout=timeout_ms) as info:
+            await self._resolve(loc).click(timeout=timeout_ms)
+        resp = await info.value
+        ctype = resp.headers.get("content-type", "").split(";")[0].strip().lower()
+        return await resp.body(), ctype
 
     async def screenshot(self, mask: list[Locator]) -> bytes:
         # Every field Kural typed into (secret or not) is painted over BEFORE capture, so

@@ -37,14 +37,15 @@ values; the dialog offers a saved value by its last 4 and asks with the slot's `
 otherwise (`docs/planner.md`). A `pii` slot may not be `speak_as: full`.
 
 ## Step
-`id`, `action: goto|fill|click|select|check|wait_for|extract|download`, `url?` (goto
-only), `locator?` (required for fill/click/select/check/extract/download),
+`id`, `action: goto|fill|click|select|check|wait_for|extract|download|captcha`, `url?`
+(goto only), `locator?` (required for fill/click/select/check/extract/download/captcha),
 `value?` (template: `{slot_name}` only — no attribute access, format specs or conversions),
 `risk: read|write|irreversible`, `secret: bool`, `guardian_required: bool`,
 `progress?: {ta, en}` (spoken while the step runs), `post?` `{url_matches?,
 text_visible?, element_visible?, download_present?}`, `timeout_ms` (100–120000),
 `extract_as?` (extract steps), `secret_prompt?: {ta, en}` + `input_kind: numeric|text`
-(secret steps only: what Kural asks for and which keypad the PWA shows).
+(secret steps only: what Kural asks for and which keypad the PWA shows),
+`captcha?: {image?: Locator, audio?: Locator}` (captcha steps only; at least one).
 
 Action semantics:
 - `check` ticks a checkbox/radio found by a semantic locator.
@@ -55,9 +56,24 @@ Action semantics:
   link. A rejected file blocks the run. Use `post: {download_present: true}`.
 - `progress` is spoken when the step starts; any step that runs longer than 3 s also
   produces "still working" every 3 s.
+- `captcha` marks a CAPTCHA the skill *expects* (live skills, `docs/live-skills.md`).
+  `locator` is the answer field. `captcha.image` is the challenge picture: it is captured
+  as that element only. `captcha.audio` is the site's own "play audio" control; the
+  audio it fetches is kept.
+  - Kural pauses and emits `captcha.required` with signed links to the media. A human
+    (the user, or their helper via a secret link) answers through the secret channel,
+    and Kural types the answer.
+  - The answer is handled exactly like a secret.
+  - Captcha steps must be `read`, with no `value` and no `secret` flag.
+  - No answer within `CAPTCHA_TIMEOUT_S` (180 s) ends the run with `captcha_unanswered`;
+    nothing is submitted.
 - After every `goto`/`click` the page is checked for a CAPTCHA (known challenge frames,
-  accessible names like "I'm not a robot"). If found, the run stops with
-  `handoff.required`: Kural never solves or bypasses one.
+  accessible names or placeholders such as "I'm not a robot" or "Enter Captcha"). If one
+  is found and no `captcha` step follows, the run stops with `handoff.required`.
+  - This covers a second challenge after a wrong answer.
+  - Kural never solves, retries or bypasses one.
+  - Exception: right after a human has answered, a result page that still shows the
+    answered form passes if the step's `post` holds.
 
 Rules (enforced + tested in `tests/unit/test_skill_schema.py`):
 - `goto` URL must be http(s) and its host in `domain_allowlist`.

@@ -27,7 +27,7 @@ from redis.asyncio import Redis
 from kural.audit.chain import MemoryAudit
 from kural.audit.store import DbAudit
 from kural.contracts.events import RunEvent
-from kural.contracts.skill import Locator, Risk, Skill, host_of
+from kural.contracts.skill import Action, Locator, Risk, Skill, host_of
 from kural.core.clock import SystemClock
 from kural.core.config import get_settings
 from kural.core.errors import KuralError
@@ -73,7 +73,11 @@ class NullChannels:
 
 
 def read_only(skill: Skill) -> bool:
-    return all(s.risk == Risk.READ and not s.secret for s in skill.steps)
+    # A CAPTCHA needs a person to answer it, so such a skill can't be re-checked
+    # unattended: the probe never tries to get past one (it goes to manual check).
+    return all(
+        s.risk == Risk.READ and not s.secret and s.action != Action.CAPTCHA for s in skill.steps
+    )
 
 
 def with_locator(skill_yaml: str, step_id: str, new: Locator, version: int) -> Skill:

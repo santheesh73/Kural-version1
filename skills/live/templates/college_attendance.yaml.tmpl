@@ -1,0 +1,59 @@
+# LIVE SKILL TEMPLATE — college portal attendance (requires login; assisted takeover).
+# Render with
+#   python scripts/live_skill.py college_attendance --base-url https://<portal host>[/path] ...
+# then submit the output as a draft. Needs a test account YOU own on that portal.
+#
+# The password is a `secret: true` step: it comes only through the one-time secret
+# channel (or the helper's secret link) and is never logged, stored, emitted or sent to
+# the planner. Kural never saves it.
+# TODO: verify {{HOST}} is the college's official portal FROM THE COLLEGE'S OWN PAGES,
+#   record the evidence in docs/live-skills.md, and fill tos_reviewed from its terms.
+# TODO: re-record every locator with Skill Forge against the real portal (your own test
+#   account) and delete these TODO lines. Defaults match the synthetic fixture in
+#   skills/live/fixtures/college_attendance/. Add an OTP secret step if the portal sends one.
+id: "{{ID}}"
+version: 1
+title:
+  ta: "வருகைப் பதிவு ({{NAME_TA}})"
+  en: "Attendance ({{NAME_EN}})"
+description:
+  ta: "{{NAME_TA}} மாணவர் தளத்தில் உள்நுழைந்து உங்கள் வருகைச் சதவீதத்தைச் சொல்லும்."
+  en: "Signs in to the {{NAME_EN}} student portal and tells you your attendance percentage."
+example_utterances:
+  ta: ["என் அட்டெண்டன்ஸ் எவ்வளவு?", "வருகை சதவீதம் சொல்லு"]
+  en: ["What is my attendance?", "How much attendance do I have?"]
+official_domains: ["{{HOST}}"]
+domain_allowlist: ["{{HOST}}"]
+tos_reviewed:
+  url: "{{TOS_URL}}"
+  reviewed_on: "{{REVIEWED_ON}}"
+  notes: "{{TOS_NOTES}}"
+requires_login: true
+slots:
+  student_id:
+    type: text
+    pattern: "^[0-9A-Za-z]{4,20}$"
+    pii: true
+    speak_as: last4
+    profile_field: student_id
+    ask: {ta: "உங்கள் மாணவர் எண் (ID) என்ன?", en: "What is your student ID?"}
+steps:
+  - {id: open_login, action: goto, url: "{{URL:/login}}", risk: read,
+     progress: {ta: "கல்லூரித் தளத்தைத் திறக்கிறேன்", en: "Opening the college portal"},
+     post: {element_visible: {role: heading, name: "Student login"}}}
+  - {id: enter_id, action: fill, locator: {label: "Student ID"}, value: "{student_id}", risk: read}
+  - {id: enter_password, action: fill, locator: {label: "Password"}, secret: true, input_kind: text, risk: read,
+     secret_prompt: {ta: "உங்கள் கல்லூரித் தளக் கடவுச்சொல்லைத் தட்டச்சு செய்யுங்கள்",
+                     en: "Type your college portal password"}}
+  - {id: sign_in, action: click, locator: {role: button, name: "Sign in"}, risk: read,
+     progress: {ta: "உள்நுழைகிறேன்", en: "Signing in"},
+     post: {element_visible: {role: status, name: "Attendance percentage"}}}
+  - {id: read_attendance, action: extract, locator: {role: status, name: "Attendance percentage"}, extract_as: attendance}
+extract:
+  attendance: {locator: {role: status, name: "Attendance percentage"}, type: number}
+speak:
+  ta: "உங்கள் வருகை {attendance} சதவீதம்."
+  en: "Your attendance is {attendance} percent."
+on_failure:
+  ta: "மன்னிக்கவும், கல்லூரித் தளத்தில் உள்நுழைய முடியவில்லை. பிறகு மீண்டும் முயற்சிக்கலாம்."
+  en: "Sorry, I couldn't sign in to the college portal right now. We can try again later."

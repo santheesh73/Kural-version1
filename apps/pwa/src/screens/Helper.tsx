@@ -23,6 +23,10 @@ function useLinkToken(): string {
   return token;
 }
 
+function helperFile(u: string | undefined): string | null {
+  return typeof u === "string" && u.startsWith("/files/") ? `/api${u}` : null;
+}
+
 const input = "min-h-12 w-full rounded-xl bg-white px-3 text-xl text-black";
 
 async function pushSubscription(): Promise<PushSubscriptionJSON | undefined> {
@@ -234,6 +238,14 @@ export function HelperSecret() {
     setDone(true);
   };
 
+  // A CAPTCHA the user asked for help with: only signed same-origin API file links.
+  const challenge = view?.challenge
+    ? {
+        image: helperFile(view.challenge.image),
+        audio: helperFile(view.challenge.audio),
+      }
+    : null;
+
   return (
     <section aria-labelledby="hsecret-title" className="space-y-6">
       <h1 id="hsecret-title" className="text-3xl font-black">
@@ -242,17 +254,33 @@ export function HelperSecret() {
       {view && !done && (
         <form className="space-y-4" onSubmit={(e) => void send(e)}>
           <p className="text-2xl">
-            <strong>{view.for_name}</strong> {t("secretIntro", lang)}
+            <strong>{view.for_name}</strong>{" "}
+            {t(challenge ? "captchaHelperIntro" : "secretIntro", lang)}
           </p>
+          {challenge?.image && (
+            <img
+              src={challenge.image}
+              alt={t("captchaPicture", lang)}
+              className="w-full max-w-md rounded-xl border-4 border-yellow-300 bg-white"
+            />
+          )}
+          {challenge?.audio && (
+            <figure className="space-y-2">
+              <figcaption className="text-2xl">{t("captchaAudio", lang)}</figcaption>
+              {/* eslint-disable-next-line jsx-a11y/media-has-caption -- the site's audio puzzle: a transcript would be the answer; the picture and the helper are the alternatives */}
+              <audio controls src={challenge.audio} className="w-full" />
+            </figure>
+          )}
           <label htmlFor="h-secret" className="block text-2xl">
             {view.summary[lang]}
           </label>
           <input
             ref={ref}
             id="h-secret"
-            type="password"
-            inputMode="numeric"
-            autoComplete="one-time-code"
+            type={challenge ? "text" : "password"}
+            inputMode={challenge ? "text" : "numeric"}
+            autoComplete={challenge ? "off" : "one-time-code"}
+            autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
             className="min-h-16 w-full rounded-xl bg-white px-4 text-4xl tracking-widest text-black"

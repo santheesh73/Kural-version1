@@ -46,6 +46,16 @@ const dict = {
   newRequest: { ta: "புதிய கோரிக்கை", en: "New request" },
   blocked: { ta: "நிறுத்தப்பட்டது", en: "Stopped" },
   openFile: { ta: "கோப்பைத் திற", en: "Open the file" },
+  captchaTitle: { ta: "இணையதளப் புதிர்", en: "Website puzzle" },
+  captchaPicture: {
+    ta: "இணையதளம் காட்டும் புதிர்ப் படம் (எழுத்துகளைப் படிக்க வேண்டும்)",
+    en: "Puzzle picture from the website (letters to read)",
+  },
+  captchaAudio: { ta: "இணையதளத்தின் ஒலிப் புதிர்", en: "The website's audio puzzle" },
+  captchaHelperIntro: {
+    ta: "இணையதளம் ஒரு புதிர் கேட்கிறது. படத்தில் உள்ள எழுத்துகளை (அல்லது ஒலியில் கேட்பதை) தட்டச்சு செய்யுங்கள்:",
+    en: "the website is asking for a puzzle. Type the letters in the picture (or what you hear):",
+  },
   handoff: {
     ta: "இந்த இணையதளம் ஒரு மனிதரின் சரிபார்ப்பைக் கேட்கிறது. குரல் அதைச் செய்யாது; உதவி கேளுங்கள்.",
     en: "This website wants a human check. Kural won't do that; please ask someone to help.",
