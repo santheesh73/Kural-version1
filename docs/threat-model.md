@@ -36,7 +36,7 @@ audit). 6. Skill authors ↔ runtime (signatures).
 | Voice data leakage (audio/transcripts in logs or third parties) | API-only provider calls, no logging/storage, local provider option, type-name-only errors | `test_nothing_heard_or_spoken_reaches_logs` |
 | Speech provider outage leaves a blind user in silence | Fallback chain with timeouts; spoken "can't hear, you can type" | `test_fallback_on_error_and_timeout` |
 | User needs to stop a run mid-way | Cancel honoured before every action and during waits; no token after cancel | `test_cancel_while_awaiting_confirmation`, `tests/unit/test_engine_cancel.py` |
-| Guardian abuse | Guardian token separate kind; user token can't stand in; pairing codes stored hashed; scopes; approval links signed with a separate key, 5-min expiry, stored only as a hash | `test_user_token_cannot_stand_in_for_guardian`, `test_irreversible_requires_guardian`, `test_guardian_link_tamper_and_wrong_key_rejected` |
+| Guardian abuse | Guardian token separate kind; user token can't stand in; pairing needs code + helper's WhatsApp OTP + user's yes, codes hashed and attempt-limited; approval/secret links signed with a separate key, kind-bound, 5-min expiry, single use, stored only as a hash, token in the URL fragment; push endpoints restricted to known push services; user told of every helper action | `test_user_token_cannot_stand_in_for_guardian`, `test_irreversible_requires_guardian`, `test_guardian_link_tamper_and_wrong_key_rejected`, `tests/integration/test_guardian.py`, `test_push_endpoint_ssrf_guard` |
 | Cross-user leakage | Every run/receipt query scoped by user; same 404 for missing vs foreign | `test_cross_user_isolation` |
 | Data breach (DB dump) | AES-256-GCM field encryption, per-field HKDF keys, receipts encrypted, last4 only plaintext; documented key rotation script | `test_field_binding`, `test_tamper_detected`, `test_secret_canary_never_leaks` (pg_dump) |
 | Token replay / forgery | Ed25519; binds user/run/step/skill/version/values_hash; 60 s expiry; Redis SET NX nonce; executor recomputes hash; executor has no private key | `test_replay`, `test_expired`, `test_wrong_binding`, `test_tampered_payload`, `test_any_bitflip_rejected`, `test_submit_succeeds_once_then_replay_blocked`, `test_executor_has_no_minting_code_path` |
@@ -65,9 +65,16 @@ audit). 6. Skill authors ↔ runtime (signatures).
   per tab + a Web Lock across tabs). Browsers without Web Locks can still race; the
   slower tab then presents a rotated token and the family is revoked (fail closed; the
   user signs in again).
-- Guardian approval is a dev-only stand-in (`/dev/guardian/...`); the helper's own app
-  and Web Push delivery are not built yet, so in production irreversible skills time
-  out (fail closed) until they are.
+- Helper delivery is built (Web Push + WhatsApp templates) but unverified against live
+  services: no Meta credentials yet and no real push subscription in CI (encryption is
+  checked against an independent RFC 8291 implementation). Without WhatsApp
+  credentials, **pairing cannot complete in production** (the OTP goes by WhatsApp
+  only); approvals then fail closed.
+- A helper link is a bearer capability for 5 minutes: anyone who sees the WhatsApp
+  message or the unlocked phone can approve once. Mitigated by single use, masked
+  values only, the user's own prior yes, and the user being told of every helper action.
+- The helper link view returns the run and step ids (needed to post a secret); they are
+  random UUIDv7s and useless without a session or a valid link.
 - OTP delivery channel is undecided; only the fake sender exists.
 - Sarvam adapters are unverified against the live API (no key; docs unreachable when
   built); fixtures are synthetic. voice-local real-model mode is not exercised in CI.

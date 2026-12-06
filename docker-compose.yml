@@ -64,6 +64,7 @@ services:
       # Provider keys stay with the API (planner + voice); the worker never needs them.
       LLM_API_KEY: ""
       SARVAM_API_KEY: ""
+      WHATSAPP_TOKEN: ""
     depends_on: [postgres, redis, proxy]
     volumes: [./infra/squid/allowlist.txt:/app/infra/squid/allowlist.txt:ro]
     read_only: true
@@ -93,6 +94,7 @@ services:
       # Provider keys stay with the API (planner + voice); the worker never needs them.
       LLM_API_KEY: ""
       SARVAM_API_KEY: ""
+      WHATSAPP_TOKEN: ""
     command: ["celery", "-A", "kural.executor.tasks", "beat", "--loglevel=INFO",
               "--schedule=/tmp/celerybeat-schedule"]
     depends_on: [redis]

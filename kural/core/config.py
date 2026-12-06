@@ -60,6 +60,16 @@ class Settings(BaseSettings):
     vapid_private_key: str = ""
     vapid_public_key: str = ""
     vapid_subject: str = "https://kural.invalid/contact"
+    # Guardian delivery: "fake" (dev/test, in-memory outbox) or "live" (Web Push, plus
+    # WhatsApp Cloud API when its credentials are set). API process only.
+    guardian_notifier: Literal["fake", "live"] = "fake"
+    whatsapp_phone_number_id: str = ""
+    whatsapp_token: str = ""
+    whatsapp_api_base: str = "https://graph.facebook.com/v21.0"
+    # Where helper links point (the PWA origin). Tokens go in the URL fragment.
+    public_app_url: str = "http://localhost:5173"
+    guardian_pair_ttl_s: int = 900
+    guardian_pair_max_attempts: int = 5
     field_encryption_keys: str
     audit_pepper: str = Field(min_length=16)
 

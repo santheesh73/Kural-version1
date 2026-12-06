@@ -5,7 +5,7 @@ import { Announcer } from "../components/Announcer";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PushToTalk, type Utterance } from "../components/PushToTalk";
 import { SecretEntry } from "../components/SecretEntry";
-import { cancelRun, confirmStep, openEvents, submitSecret } from "../lib/api";
+import { askHelperForSecret, cancelRun, confirmStep, openEvents, submitSecret } from "../lib/api";
 import { earcon } from "../lib/earcons";
 import { t, type Lang } from "../lib/i18n";
 import { useSettings } from "../lib/settings";
@@ -83,7 +83,7 @@ export function reduce(lang: Lang) {
         return {
           ...s,
           guardian: null,
-          message: t(GUARDIAN[e.decision ?? "expired"] ?? "guardianExpired", lang),
+          message: e.say?.[lang] ?? t(GUARDIAN[e.decision ?? "expired"] ?? "guardianExpired", lang),
         };
       case "secret.required":
         return { ...s, secret: { stepId: e.step_id ?? "", label: e.label?.[lang] ?? "" } };
@@ -156,10 +156,8 @@ export function Run() {
       if (r.say) speak(r.say[lang], lang, prefs.rate, voice);
       return; // keep the dialog open; only a clear yes/no closes it
     }
-    dispatch({
-      type: "local.confirmDone",
-      message: t(r.status === "awaiting_guardian" ? "guardianWaiting" : "working", lang),
-    });
+    // e.g. "waiting for your helper", or "you have no helper, so I did nothing".
+    dispatch({ type: "local.confirmDone", message: r.say?.[lang] ?? t("working", lang) });
   };
 
   const heard = (u: Utterance) => {
@@ -195,6 +193,21 @@ export function Run() {
             await submitSecret(runId, stepId, v);
           }}
         />
+      )}
+      {state.secret && (
+        <button
+          type="button"
+          className="btn btn-secondary w-full"
+          onClick={() =>
+            void askHelperForSecret(runId, state.secret?.stepId ?? "")
+              .then((r) => r.say && dispatch({ type: "local.confirmDone", message: r.say[lang] }))
+              .catch(() =>
+                dispatch({ type: "local.confirmDone", message: t("connectionError", lang) }),
+              )
+          }
+        >
+          {t("askHelper", lang)}
+        </button>
       )}
       <div className="grid grid-cols-3 gap-3">
         <button type="button" className="btn btn-secondary" onClick={() => again(false, false)}>

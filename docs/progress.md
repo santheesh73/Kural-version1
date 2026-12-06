@@ -193,3 +193,30 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
 - Tests: 376 unit, 59 integration (+1 skipped), 45 frontend (axe on every screen in
   Tamil and English), 8 E2E (read, write + secret, guardian, Stop, keyboard-only read
   and write, passkey via virtual authenticator, axe incl. contrast on every screen).
+
+## Phase 8 — Guardian (branch `claude/phase8-*`)
+- **Pairing**: user starts (re-auth) and reads a 6-digit code; helper enters number +
+  code on `/helper`, then the WhatsApp OTP (single-use ticket); user's spoken/typed yes
+  (deterministic matcher) activates. One helper per user; voice revoke kills open links
+  and tells the helper.
+- **Approval links**: signed (guardian-link key ring), kind-bound, ≤ 5-min, single-use,
+  hash-only, token in the URL fragment. Helper sees masked values only; the Guard
+  re-derives values and mints the guardian token only if the hash matches. No helper →
+  declined at once. The dev approve endpoint is gone; E2E plays the helper through the
+  real pages via the dev-only outbox.
+- **Secret link**: "Ask my helper to type it" → `/helper/secret`; value goes through the
+  one secret endpoint with `X-Guardian-Link`.
+- **Delivery**: Web Push (RFC 8291/8292 on `cryptography`, SSRF-guarded endpoints) first,
+  WhatsApp Cloud API templates as fallback, fake outbox in dev. Service worker
+  `push-sw.js` shows notifications and opens same-origin links only.
+- **User is told** of every helper action (spoken `guardian.result`, activity list).
+- Migration 0005 (guardian contact last4, pairing expiry/attempts, push subscription
+  ciphertext, language; request kind; status index). `WHATSAPP_TOKEN` blanked in
+  worker/beat.
+- Docs: `docs/guardian.md` (new, incl. template names), API, security controls 63–68,
+  threat model (delivery unverified live; pairing needs WhatsApp creds in production).
+- Known pre-existing gap found: `result.ready` is emitted just before the receipt is
+  saved, so a receipts page opened at that instant can miss it; E2E now revisits.
+- Tests: 394 unit, 68 integration (+1 skipped), 56 frontend (axe on helper pages in
+  Tamil and English), 8 E2E (helper pairs on a second browser, approves by link once).
+

@@ -13,6 +13,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 from cryptography.exceptions import InvalidSignature
 
@@ -24,23 +25,37 @@ from kural.guard.tokens import b64u, b64u_dec
 LINK_TTL = timedelta(minutes=5)
 
 
+LinkKind = Literal["approve", "secret"]
+
+
 @dataclass(frozen=True)
 class LinkClaims:
     request_id: str
     guardian_id: str
     exp: int
     kid: int
+    # What the link may do: approve/deny one step, or type one secret. Signed, so an
+    # approval link can never be used to submit a secret or vice versa.
+    kind: LinkKind
 
 
-def sign_link(ring: KeyRing, request_id: str, guardian_id: str, now: datetime) -> str:
+def sign_link(
+    ring: KeyRing,
+    request_id: str,
+    guardian_id: str,
+    now: datetime,
+    kind: LinkKind = "approve",
+    ttl: timedelta = LINK_TTL,
+) -> str:
     kid = ring.current_version
     body = canonical_json(
         {
             "rid": request_id,
             "gid": guardian_id,
-            "exp": int((now + LINK_TTL).timestamp()),
+            "exp": int((now + min(ttl, LINK_TTL)).timestamp()),
             "kid": kid,
             "typ": "guardian-link",
+            "act": kind,
         }
     )
     sig = ed25519_private(ring, kid).sign(body)
@@ -59,7 +74,10 @@ def verify_link(public: KeyRing, token: str, now: datetime) -> LinkClaims:
         raise PolicyError("invalid guardian link")
     if int(d["exp"]) < int(now.astimezone(UTC).timestamp()):
         raise PolicyError("guardian link expired")
-    return LinkClaims(str(d["rid"]), str(d["gid"]), int(d["exp"]), int(d["kid"]))
+    kind = d.get("act")
+    if kind not in ("approve", "secret"):
+        raise PolicyError("invalid guardian link")
+    return LinkClaims(str(d["rid"]), str(d["gid"]), int(d["exp"]), int(d["kid"]), kind)
 
 
 def link_hash(token: str) -> str:

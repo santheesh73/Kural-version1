@@ -40,7 +40,20 @@ The typed TS client is generated from the OpenAPI schema (`make gen-types` →
 
 `POST /runs` (returns `consent_required` without current consent), `GET /runs/{id}`,
 `WS /runs/{id}/events`, `POST /runs/{id}/steps/{step}/confirm`,
-`POST /runs/{id}/steps/{step}/secret`, `POST /runs/{id}/cancel`.
+`POST /runs/{id}/steps/{step}/secret` (bearer, or `X-Guardian-Link` from a helper's
+secret link), `POST /runs/{id}/steps/{step}/secret/helper`, `POST /runs/{id}/cancel`.
+
+## Helper (guardian) — see `docs/guardian.md`
+
+| Side | Endpoint | Notes |
+|---|---|---|
+| user | `GET /guardians`, `GET /guardians/activity` | status, last 4 of the helper's number, the yes/no question once verified |
+| user | `POST /guardians/pair {helper_contact}` | re-auth; returns the 6-digit code to read out |
+| user | `POST /guardians/{id}/confirm`, `POST /guardians/{id}/revoke` | `{utterance, spoken, confidence?}`, deterministic yes/no |
+| helper | `GET /helper/vapid` | Web Push public key |
+| helper | `POST /helper/pair/start {phone, code}` → `202 {ticket}`; `POST /helper/pair/verify {ticket, otp, push?}` | no account |
+| helper | `POST /helper/links/view {token, kind}`, `POST /helper/links/decide {token, decision}` | signed single-use link token in the body; every failure is `400 not possible` |
+| dev | `GET /dev/guardian/outbox` | dev/test + fake notifier only |
 
 ## Admin (`/admin`, admin role; changes also need re-auth)
 

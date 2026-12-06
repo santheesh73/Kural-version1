@@ -6,14 +6,24 @@ import asyncio
 import contextlib
 import json
 import uuid
+from datetime import timedelta
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, Header, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kural.api import dialogs
-from kural.api.deps import CurrentUser, current_user, get_session, get_state, user_from_token
-from kural.api.guard_service import guard_binding, hashes_match
+from kural.api import guardian_service as gs
+from kural.api.deps import (
+    CurrentUser,
+    bearer,
+    current_user,
+    get_session,
+    get_state,
+    user_from_token,
+)
+from kural.api.guard_service import guard_binding, guard_helper_view, hashes_match
 from kural.api.routers.files import signed_path
 from kural.api.state import AppState
 from kural.consent.service import has_current
@@ -48,7 +58,7 @@ from kural.guard.policy import check_rate
 from kural.planner.llm import LLMError
 from kural.profile.service import list_masked
 from kural.skills.catalog import to_catalog
-from kural.skills.repository import all_published
+from kural.skills.repository import all_published, latest_published
 
 router = APIRouter(prefix="/runs")
 
@@ -346,8 +356,16 @@ async def confirm_step(
         run_id=run_id,
     )
     if "guardian" in rec.get("requires", []):
-        st.notifier.request_approval("paired-guardian", run_id, step_id, read_back)
-        return {"confirmed": True, "status": "awaiting_guardian"}
+        # A second human must approve. Each active helper gets a signed single-use
+        # link showing masked values; no helper (or no delivery) = fail closed.
+        _, summary = await guard_helper_view(st, s, run, step_id, rec)
+        expires = st.clock.now() + timedelta(seconds=st.settings.confirm_timeout_s)
+        asked = await gs.request_links(st, s, run, step_id, "approve", guard_hash, summary, expires)
+        if asked == 0:
+            await st.redis.set(k_decline(run_id, step_id), "1", ex=60)
+            await st.audit.append("guard", "guardian.none", {"step_id": step_id}, run_id=run_id)
+            return {"confirmed": False, "status": "declined", "say": t("guardian.none")}
+        return {"confirmed": True, "status": "awaiting_guardian", "say": t("guardian.waiting")}
     return {"confirmed": True, "status": "token_issued"}
 
 
@@ -356,16 +374,72 @@ async def submit_secret(
     run_id: str,
     step_id: str,
     body: SecretRequest,
-    user: CurrentUser = Depends(current_user),
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer),
+    x_guardian_link: str | None = Header(default=None, max_length=1024),
     st: AppState = Depends(get_state),
     s: AsyncSession = Depends(get_session),
 ) -> None:
-    await _own_run(s, run_id, user)
-    await _pending(st, run_id, step_id, "secret")
+    """The ONE way a secret reaches the executor. The user authenticates with their
+    session; a helper with a signed single-use secret link bound to this exact run and
+    step (and nothing else: it can't approve, read or reuse)."""
+    if x_guardian_link is not None:
+        try:
+            link = await gs.open_link(st, s, x_guardian_link, "secret", lock=True)
+        except gs.GuardianError as e:
+            raise HTTPException(400, "not possible") from e
+        if str(link.run.id) != run_id or link.req.step_id != step_id:
+            raise HTTPException(400, "not possible")
+        await _pending(st, run_id, step_id, "secret")
+        await gs.consume(st, s, link, "used")
+        actor = "guardian"
+    else:
+        if creds is None:
+            raise HTTPException(401, "not authenticated")
+        user = await user_from_token(st, creds.credentials)
+        await _own_run(s, run_id, user)
+        await _pending(st, run_id, step_id, "secret")
+        actor = "user"
     # Secret lives only in Redis, 30 s TTL, read-once by the executor. Never logged,
     # never in events, never in the DB, never sent to the planner.
     await st.redis.set(k_secret(run_id, step_id), body.value, ex=st.settings.secret_ttl_s)
-    await st.audit.append("user", "secret.submitted", {"step_id": step_id}, run_id=run_id)
+    await st.audit.append(actor, "secret.submitted", {"step_id": step_id}, run_id=run_id)  # type: ignore[arg-type]
+    if actor == "guardian":
+        await RedisChannels(st.redis).emit(
+            RunEvent(
+                type="progress.say",
+                run_id=run_id,
+                step_id=step_id,
+                say=t("guardian.secret_entered"),
+            )
+        )
+
+
+@router.post("/{run_id}/steps/{step_id}/secret/helper")
+async def ask_helper_for_secret(
+    run_id: str,
+    step_id: str,
+    user: CurrentUser = Depends(current_user),
+    st: AppState = Depends(get_state),
+    s: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    """ "Ask my helper to type it": e.g. the OTP went to the helper's phone, or the user
+    can't see the keypad. Sends a secret-entry link to each active helper."""
+    run = await _own_run(s, run_id, user)
+    await _pending(st, run_id, step_id, "secret")
+    title = await _skill_title(st, s, run)
+    expires = st.clock.now() + timedelta(seconds=st.settings.secret_timeout_s)
+    asked = await gs.request_links(st, s, run, step_id, "secret", "", title, expires)
+    if asked == 0:
+        return {"status": "no_helper", "say": t("guardian.none")}
+    return {"status": "asked", "say": t("guardian.secret_asked")}
+
+
+async def _skill_title(st: AppState, s: AsyncSession, run: Run) -> Bilingual:
+    assert run.skill_id is not None
+    ls = await latest_published(
+        s, run.skill_id, st.skill_ring, read_allowlist(st.settings.proxy_allowlist_path)
+    )
+    return ls.skill.title
 
 
 TERMINAL = ("succeeded", "blocked", "failed", "cancelled")

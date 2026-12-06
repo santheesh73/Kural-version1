@@ -48,3 +48,15 @@ def build_readback(skill: Skill, step_id: str, values: Mapping[str, str]) -> Bil
         ta=f"{skill.title.ta}. {ta_details}. சமர்ப்பிக்கலாமா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
         en=f"{skill.title.en}. {en_details}. Shall I submit? Say yes or no.",
     )
+
+
+def helper_summary(skill: Skill, values: Mapping[str, str]) -> Bilingual:
+    """What the helper sees before approving: title + values masked (last 4 only)."""
+    details = "; ".join(
+        f"{name.replace('_', ' ')}: {masked_value(skill.slots[name], v)}"
+        for name, v in sorted(values.items())
+    )
+    return Bilingual(
+        ta=f"{skill.title.ta}" + (f". {details}" if details else ""),
+        en=f"{skill.title.en}" + (f". {details}" if details else ""),
+    )

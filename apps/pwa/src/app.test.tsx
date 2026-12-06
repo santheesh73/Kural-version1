@@ -66,7 +66,31 @@ vi.mock("./lib/api", () => ({
   ]),
   setProfile: vi.fn(async () => ({})),
   deleteProfile: vi.fn(async () => undefined),
-  pairGuardian: vi.fn(async () => ({ guardian_id: "g1", pairing_code: "482913" })),
+  pairGuardian: vi.fn(async () => ({
+    guardian_id: "g1",
+    pairing_code: "482913",
+    say: { ta: "குறியீடு 4 8 2 9 1 3", en: "The code is 4 8 2 9 1 3" },
+  })),
+  getGuardian: vi.fn(async () => null),
+  guardianActivity: vi.fn(async () => [
+    { run_id: "r1", step_id: "pay", status: "approved", created_at: "2026-12-05T10:00:00Z" },
+  ]),
+  confirmGuardian: vi.fn(async () => ({ status: "active", say: { ta: "சேர்ந்தார்", en: "Paired" } })),
+  revokeGuardian: vi.fn(async () => ({ status: "revoked", say: { ta: "நீக்கினேன்", en: "Removed" } })),
+  askHelperForSecret: vi.fn(async () => ({ status: "asked" })),
+  helperPairStart: vi.fn(async () => ({ ticket: "tk" })),
+  helperPairVerify: vi.fn(async () => ({ status: "verified" })),
+  vapidKey: vi.fn(async () => ({ public_key: "" })),
+  viewLink: vi.fn(async () => ({
+    kind: "approve",
+    for_name: "Amma",
+    summary: { ta: "கட்டணம் ••••9012", en: "Pay electricity bill. ••••9012" },
+    expires_at: "2026-12-05T10:05:00Z",
+    run_id: "r1",
+    step_id: "pay",
+  })),
+  decideLink: vi.fn(async () => ({ status: "approved" })),
+  helperSecret: vi.fn(async () => undefined),
   listDevices: vi.fn(async () => [
     {
       id: "d1",
@@ -138,7 +162,10 @@ describe("accessibility: axe on every screen", () => {
     ["/settings", null],
     ["/run/r1", null],
     ["/profile", /9 0 1 2/],
-    ["/guardian", null],
+    ["/guardian", /Helper's phone number|உதவியாளரின் கைபேசி எண்/],
+    ["/helper", null],
+    ["/helper/approve", /••••9012/],
+    ["/helper/secret", /••••9012/],
     ["/privacy", /computer/],
   ];
   for (const [path, ready] of screens) {
@@ -439,5 +466,76 @@ describe("i18n", () => {
       expect(t(k, "ta").trim()).not.toBe("");
       expect(t(k, "en").trim()).not.toBe("");
     }
+  });
+});
+
+describe("helper (guardian)", () => {
+  const active = {
+    id: "g1",
+    status: "active",
+    last4: "0001",
+    paired_at: "2026-12-05T10:00:00Z",
+    push: false,
+    say: null,
+  };
+
+  it("user removes their helper with a yes; the helper's number shows last 4 only", async () => {
+    const api = await import("./lib/api");
+    vi.mocked(api.getGuardian).mockResolvedValue(active as never);
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    wrap(<App />, "/guardian");
+    expect(await screen.findByText(/0 0 0 1/)).toBeInTheDocument();
+    expect(screen.getByText(/Approved/i)).toBeInTheDocument(); // activity list
+    await userEvent.click(screen.getByRole("button", { name: "Remove helper" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes" }));
+    await waitFor(() =>
+      expect(vi.mocked(api.revokeGuardian)).toHaveBeenCalledWith("g1", "yes", undefined),
+    );
+    vi.mocked(api.getGuardian).mockResolvedValue(null);
+  });
+
+  it("after the helper verifies, the user is asked and a yes confirms", async () => {
+    const api = await import("./lib/api");
+    vi.mocked(api.getGuardian).mockResolvedValue({
+      ...active,
+      status: "helper_verified",
+      say: { ta: "முடிவு 0 0 0 1 சரியா?", en: "Add the helper ending 0 0 0 1?" },
+    } as never);
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    wrap(<App />, "/guardian");
+    expect(await screen.findByRole("group", { name: /ending 0 0 0 1/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Yes" }));
+    await waitFor(() =>
+      expect(vi.mocked(api.confirmGuardian)).toHaveBeenCalledWith("g1", "yes", undefined),
+    );
+    vi.mocked(api.getGuardian).mockResolvedValue(null);
+  });
+
+  it("approval link: token read from the fragment, then removed from the address bar", async () => {
+    const api = await import("./lib/api");
+    window.history.replaceState(null, "", "/helper/approve#t=TOK123");
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    wrap(<App />, "/helper/approve");
+    expect(await screen.findByText(/••••9012/)).toBeInTheDocument();
+    expect(window.location.hash).toBe("");
+    expect(vi.mocked(api.viewLink)).toHaveBeenCalledWith("TOK123", "approve");
+    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect(vi.mocked(api.decideLink)).toHaveBeenCalledWith("TOK123", "approve");
+    expect(screen.getByRole("status")).toHaveTextContent("You approved");
+    // One decision per link: the buttons are gone.
+    expect(screen.queryByRole("button", { name: "Deny" })).toBeNull();
+  });
+
+  it("secret link: value goes straight to the secret endpoint and is cleared", async () => {
+    const api = await import("./lib/api");
+    window.history.replaceState(null, "", "/helper/secret#t=SEC");
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    wrap(<App />, "/helper/secret");
+    const box = await screen.findByLabelText(/••••9012/);
+    await userEvent.type(box, "4821");
+    await userEvent.click(screen.getByRole("button", { name: /submit/i }));
+    expect(vi.mocked(api.helperSecret)).toHaveBeenCalledWith("r1", "pay", "SEC", "4821");
+    expect(logSpy).not.toHaveBeenCalledWith(expect.stringContaining("4821"));
+    expect(document.body.innerHTML).not.toContain("4821");
   });
 });

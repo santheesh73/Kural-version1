@@ -160,6 +160,60 @@ const dict = {
     ta: "இந்தக் குறியீட்டை உங்கள் உதவியாளரிடம் சொல்லுங்கள்:",
     en: "Read this code to your helper:",
   },
+  // guardian (user side)
+  helperStatusPending: {
+    ta: "உங்கள் உதவியாளர் குறியீட்டை உள்ளிடக் காத்திருக்கிறேன்.",
+    en: "Waiting for your helper to enter the code.",
+  },
+  helperActive: { ta: "உதவியாளர் சேர்க்கப்பட்டுள்ளார்", en: "Your helper" },
+  helperEnding: { ta: "எண் முடிவு", en: "number ending" },
+  removeHelper: { ta: "உதவியாளரை நீக்கு", en: "Remove helper" },
+  removeHelperAsk: {
+    ta: "உதவியாளரை நீக்கட்டுமா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
+    en: "Remove your helper? Say yes or no.",
+  },
+  helperActivity: { ta: "உதவியாளர் செய்தவை", en: "What your helper did" },
+  activityApproved: { ta: "ஒப்புதல் அளித்தார்", en: "approved" },
+  activityDenied: { ta: "மறுத்தார்", en: "said no" },
+  activityUsed: { ta: "ரகசிய எண்ணைத் தட்டச்சு செய்தார்", en: "typed a secret" },
+  activityPending: { ta: "பதிலுக்குக் காத்திருக்கிறது", en: "waiting" },
+  activityOther: { ta: "பதில் இல்லை", en: "no answer" },
+  askHelper: { ta: "என் உதவியாளரைத் தட்டச்சு செய்யச் சொல்", en: "Ask my helper to type it" },
+  helperPageLink: {
+    ta: "உங்கள் உதவியாளர் இந்தப் பக்கத்தைத் திறக்க வேண்டும்:",
+    en: "Your helper should open this page:",
+  },
+  // helper pages (the helper's own phone; no account)
+  helperTitle: { ta: "குரல் உதவியாளர்", en: "Kural helper" },
+  helperPairIntro: {
+    ta: "உங்களுக்குத் தெரிந்தவர் தன் குரல் உதவியாளராக உங்களைச் சேர்க்க விரும்புகிறார். அவர் சொன்ன 6 இலக்கக் குறியீட்டையும் உங்கள் கைபேசி எண்ணையும் உள்ளிடுங்கள்.",
+    en: "Someone you know wants you as their Kural helper. Enter your phone number and the 6-digit code they read to you.",
+  },
+  pairingCodeLabel: { ta: "அவர் சொன்ன குறியீடு", en: "Code they read to you" },
+  otpLabel: { ta: "WhatsApp-இல் வந்த குறியீடு", en: "Code sent to your WhatsApp" },
+  notifyMe: {
+    ta: "இந்தக் கைபேசியில் அறிவிப்புகளைப் பெறு",
+    en: "Get approval requests on this phone",
+  },
+  helperVerified: {
+    ta: "சரிபார்க்கப்பட்டது. இப்போது அவர் 'ஆம்' என்று சொன்னதும் நீங்கள் உதவியாளர் ஆவீர்கள்.",
+    en: "Verified. You become their helper once they say yes.",
+  },
+  helperFailed: {
+    ta: "இது முடியவில்லை. குறியீட்டையும் எண்ணையும் சரிபார்க்கவும்.",
+    en: "That didn't work. Check the code and the number.",
+  },
+  approveIntro: { ta: "இதை அனுமதிக்கக் கேட்கிறார்:", en: "asks you to approve:" },
+  approve: { ta: "அனுமதி", en: "Approve" },
+  deny: { ta: "மறு", en: "Deny" },
+  approvedDone: { ta: "அனுமதித்தீர்கள். நன்றி.", en: "You approved. Thank you." },
+  deniedDone: { ta: "மறுத்தீர்கள். எதுவும் செய்யப்படாது.", en: "You said no. Nothing will be done." },
+  linkInvalid: {
+    ta: "இந்த இணைப்பு காலாவதியானது அல்லது ஏற்கனவே பயன்படுத்தப்பட்டது.",
+    en: "This link has expired or was already used.",
+  },
+  secretIntro: { ta: "இதைத் தட்டச்சு செய்யக் கேட்கிறார்:", en: "asks you to type in:" },
+  secretSent: { ta: "அனுப்பப்பட்டது. நன்றி.", en: "Sent. Thank you." },
   // privacy
   privacyIntro: {
     ta: "உங்கள் தகவல்கள் உங்களுடையவை. இங்கே அனுமதியைத் திரும்பப் பெறலாம், சாதனங்களை நீக்கலாம், எல்லாவற்றையும் அழிக்கலாம்.",

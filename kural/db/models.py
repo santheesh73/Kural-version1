@@ -108,6 +108,14 @@ class Guardian(Base):
     # decrypting. paired_at is set only after the voice-confirmed pairing completes.
     contact_ciphertext: Mapped[str | None] = mapped_column(Text)
     paired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Pairing: pending -> helper_verified (code + WhatsApp OTP) -> active (user's voice
+    # yes) -> revoked. Attempts are capped; the code expires.
+    contact_last4: Mapped[str | None] = mapped_column(String(4))
+    pairing_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    pairing_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    # Encrypted Web Push subscription (helper's browser); never returned by the API.
+    push_ciphertext: Mapped[str | None] = mapped_column(Text)
+    lang: Mapped[str] = mapped_column(String(2), default="ta")
 
 
 class SkillRow(Base):
@@ -247,6 +255,8 @@ class GuardianRequest(Base):
     values_hash: Mapped[str] = mapped_column(String(64))
     # Hash of the single-use approval link token; the token itself is never stored.
     link_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # approve (approve/deny one step) | secret (type one secret for the user)
+    kind: Mapped[str] = mapped_column(String(16), default="approve")
     status: Mapped[str] = mapped_column(String(16), default="pending")
     created_at: Mapped[datetime] = _ts()
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

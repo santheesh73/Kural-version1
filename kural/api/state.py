@@ -19,7 +19,13 @@ from kural.crypto.fields import FieldCipher
 from kural.crypto.keyring import KeyRing
 from kural.guard.minting import TokenMinter
 from kural.guard.policy import RedisRateLimiter
-from kural.guardian.pairing import FakeNotifier, GuardianNotifier
+from kural.guardian.notify import (
+    FakeNotifier,
+    Notifier,
+    RoutingNotifier,
+    WebPushNotifier,
+    WhatsAppNotifier,
+)
 from kural.llm.factory import build_planner
 from kural.planner.planner import Planner
 from kural.voice.factory import build_stt, build_tts
@@ -55,7 +61,7 @@ class AppState:
     skill_ring: KeyRing
     planner: Planner
     dispatcher: Dispatcher
-    notifier: GuardianNotifier
+    notifier: Notifier
     limiter: RedisRateLimiter
     passkeys: Passkeys
     otp_sender: OtpSender
@@ -73,6 +79,28 @@ def otp_limits(settings: Settings) -> OtpLimits:
         window=timedelta(seconds=settings.otp_window_s),
         lockout=timedelta(seconds=settings.otp_lockout_s),
     )
+
+
+def build_notifier(settings: Settings) -> Notifier:
+    """Fake outbox only in dev/test; anywhere else always the real channels (a missing
+    credential just disables that channel, and approvals then expire: fail closed)."""
+    if settings.guardian_notifier == "fake" and settings.is_dev:
+        return FakeNotifier()
+    push = (
+        WebPushNotifier(
+            settings.vapid_private_key, settings.vapid_public_key, settings.vapid_subject
+        )
+        if settings.vapid_private_key and settings.vapid_public_key
+        else None
+    )
+    wa = (
+        WhatsAppNotifier(
+            settings.whatsapp_phone_number_id, settings.whatsapp_token, settings.whatsapp_api_base
+        )
+        if settings.whatsapp_phone_number_id and settings.whatsapp_token
+        else None
+    )
+    return RoutingNotifier(push=push, whatsapp=wa)
 
 
 def build_state(settings: Settings, sm: async_sessionmaker[AsyncSession]) -> AppState:
@@ -97,7 +125,7 @@ def build_state(settings: Settings, sm: async_sessionmaker[AsyncSession]) -> App
         skill_ring=KeyRing.parse(settings.skill_public_keys, expected_len=32),
         planner=build_planner(settings),
         dispatcher=CeleryDispatcher(settings.redis_url),
-        notifier=FakeNotifier(),  # TODO: WhatsApp/web-push notifier
+        notifier=build_notifier(settings),
         limiter=RedisRateLimiter(redis),
         passkeys=Passkeys(
             redis, settings.webauthn_rp_id, settings.webauthn_rp_name, settings.webauthn_origins
