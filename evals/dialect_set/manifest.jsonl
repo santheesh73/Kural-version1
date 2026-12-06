@@ -1,0 +1,200 @@
+{"id": "ko-001", "dialect": "kongu", "text": "என்ற கரண்ட் பில்லு எத்தனை ரூவாங்க?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "kongu/ko-001.wav"}
+{"id": "ko-002", "dialect": "kongu", "text": "எங்க ஊட்டு மின் கட்டணம் எவ்வளவு வந்திருக்குதுங்க?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "kongu/ko-002.wav"}
+{"id": "ko-003", "dialect": "kongu", "text": "கரண்ட் பில்லு கட்ட கடைசி தேதி எப்பங்க?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "kongu/ko-003.wav"}
+{"id": "ko-004", "dialect": "kongu", "text": "சர்வீஸ் நம்பர் 1 2 3 4 5 6 7 8 9 0 1 2 இதுக்கு பில்லு எவ்வளவுங்க பாருங்க", "expect": {"skill_id": "practice_bill_status", "slots": {"service_number": "123456789012"}}, "audio": "kongu/ko-004.wav"}
+{"id": "ko-005", "dialect": "kongu", "text": "ஒண்ணு ரெண்டு மூணு நாலு அஞ்சு ஆறு ஏழு எட்டு ஒன்பது சைபர் ஒண்ணு ரெண்டு இந்த நம்பருக்கு கரண்ட் பில்லு சொல்லுங்க", "expect": {"skill_id": "practice_bill_status", "slots": {"service_number": "123456789012"}}, "audio": "kongu/ko-005.wav"}
+{"id": "ko-006", "dialect": "kongu", "text": "மின் கட்டணம் இந்த மாசம் எவ்வளவுன்னு பாத்துச் சொல்லுங்க கண்ணு", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "kongu/ko-006.wav"}
+{"id": "ko-007", "dialect": "kongu", "text": "பில்லு எவ்வளவு ஆயிருக்குதுன்னு கொஞ்சம் பாருங்களேன்", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "kongu/ko-007.wav"}
+{"id": "ko-008", "dialect": "kongu", "text": "ஏனுங்க, கரண்ட் பில்லு வந்திருச்சுங்களா? எவ்வளவு?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "kongu/ko-008.wav"}
+{"id": "ko-009", "dialect": "kongu", "text": "பில்லை டவுன்லோட் பண்ணிக் குடுங்க", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "kongu/ko-009.wav"}
+{"id": "ko-010", "dialect": "kongu", "text": "கரண்ட் பில்லு PDF காப்பி வேணுமுங்க", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "kongu/ko-010.wav"}
+{"id": "ko-011", "dialect": "kongu", "text": "பில்லோட காப்பி எடுத்துக் குடுங்களேன்", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "kongu/ko-011.wav"}
+{"id": "ko-012", "dialect": "kongu", "text": "நம்பர் 1 2 3 4 5 6 7 8 9 0 1 2 பில்லு PDF டவுன்லோட் பண்ணுங்க", "expect": {"skill_id": "practice_bill_download", "slots": {"service_number": "123456789012"}}, "audio": "kongu/ko-012.wav"}
+{"id": "ko-013", "dialect": "kongu", "text": "பில்லு பதிவிறக்கம் பண்ணி வையுங்க", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "kongu/ko-013.wav"}
+{"id": "ko-014", "dialect": "kongu", "text": "என்ற கணக்கு நிலைமை என்னங்க?", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "kongu/ko-014.wav"}
+{"id": "ko-015", "dialect": "kongu", "text": "கடைசியா எப்ப பணம் கட்டினேன்னு பாருங்க", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "kongu/ko-015.wav"}
+{"id": "ko-016", "dialect": "kongu", "text": "அக்கவுண்ட் ஆக்டிவா இருக்குதுங்களா?", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "kongu/ko-016.wav"}
+{"id": "ko-017", "dialect": "kongu", "text": "என் கணக்குல கடைசி பேமெண்ட் எவ்வளவுங்க?", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "kongu/ko-017.wav"}
+{"id": "ko-018", "dialect": "kongu", "text": "லாகின் பண்ணி என்ற கணக்கைப் பாருங்க", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "kongu/ko-018.wav"}
+{"id": "ko-019", "dialect": "kongu", "text": "கரண்ட் பில்லை கட்டுங்க", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "kongu/ko-019.wav"}
+{"id": "ko-020", "dialect": "kongu", "text": "மின் கட்டணத்தைச் செலுத்துங்க", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "kongu/ko-020.wav"}
+{"id": "ko-021", "dialect": "kongu", "text": "இந்த மாச பில்லை இப்பவே கட்டிருங்க", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "kongu/ko-021.wav"}
+{"id": "ko-022", "dialect": "kongu", "text": "நம்பர் 1 2 3 4 5 6 7 8 9 0 1 2 பில்லுக்கு பணம் செலுத்துங்க", "expect": {"skill_id": "practice_pay_bill", "slots": {"service_number": "123456789012"}}, "audio": "kongu/ko-022.wav"}
+{"id": "ko-023", "dialect": "kongu", "text": "பில்லு காசைக் கட்டி வுட்டுருங்க", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "kongu/ko-023.wav"}
+{"id": "ko-024", "dialect": "kongu", "text": "மீட்டர் சரியா ஓடலைங்க, புகார் குடுக்கணும்", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "meter_check"}}, "audio": "kongu/ko-024.wav"}
+{"id": "ko-025", "dialect": "kongu", "text": "மீட்டர் சோதனைக்கு ஒரு கோரிக்கை போடுங்க", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "meter_check"}}, "audio": "kongu/ko-025.wav"}
+{"id": "ko-026", "dialect": "kongu", "text": "கணக்குல பெயர் மாத்தணும்ங்க, கோரிக்கை குடுங்க", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "name_change"}}, "audio": "kongu/ko-026.wav"}
+{"id": "ko-027", "dialect": "kongu", "text": "புதிய இணைப்பு வேணும்னு விண்ணப்பம் போடுங்க", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "new_connection"}}, "audio": "kongu/ko-027.wav"}
+{"id": "ko-028", "dialect": "kongu", "text": "ஒரு புகார் குடுக்கணுங்க", "expect": {"skill_id": "practice_submit_request", "slots": {}}, "audio": "kongu/ko-028.wav"}
+{"id": "ko-029", "dialect": "kongu", "text": "பெயர் மாற்றத்துக்கு கோரிக்கை சமர்ப்பிக்கணும்", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "name_change"}}, "audio": "kongu/ko-029.wav"}
+{"id": "ko-030", "dialect": "kongu", "text": "இன்னிக்கு மழை வருமுங்களா?", "expect": {"skill_id": null, "slots": {}}, "audio": "kongu/ko-030.wav"}
+{"id": "ko-031", "dialect": "kongu", "text": "எங்க அம்மாவுக்கு போன் போடுங்க", "expect": {"skill_id": null, "slots": {}}, "audio": "kongu/ko-031.wav"}
+{"id": "ko-032", "dialect": "kongu", "text": "பக்கத்துல நல்ல ஆஸ்பத்திரி எங்கங்க இருக்குது?", "expect": {"skill_id": null, "slots": {}}, "audio": "kongu/ko-032.wav"}
+{"id": "ko-033", "dialect": "kongu", "text": "பஸ் எத்தனை மணிக்கு வருமுங்க?", "expect": {"skill_id": null, "slots": {}}, "audio": "kongu/ko-033.wav"}
+{"id": "ko-034", "dialect": "kongu", "text": "ஒரு பாட்டு போடுங்க கண்ணு", "expect": {"skill_id": null, "slots": {}}, "audio": "kongu/ko-034.wav"}
+{"id": "ko-035", "dialect": "kongu", "text": "இன்னிக்கு என்ன கிழமைங்க?", "expect": {"skill_id": null, "slots": {}}, "audio": "kongu/ko-035.wav"}
+{"id": "ko-036", "dialect": "kongu", "text": "ரேஷன் கடை திறந்திருக்குதுங்களா?", "expect": {"skill_id": null, "slots": {}}, "audio": "kongu/ko-036.wav"}
+{"id": "ko-037", "dialect": "kongu", "text": "கரண்ட் எப்ப வரும்னு தெரியுங்களா?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "kongu/ko-037.wav"}
+{"id": "ko-038", "dialect": "kongu", "text": "ஊட்டு பில்லு ஏன் இவ்வளவு அதிகமா வந்திருக்குது?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "kongu/ko-038.wav"}
+{"id": "ko-039", "dialect": "kongu", "text": "பில்லு தேதி முடிஞ்சு போச்சுங்களா?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "kongu/ko-039.wav"}
+{"id": "ko-040", "dialect": "kongu", "text": "ஒன்று இரண்டு மூன்று நான்கு ஐந்து ஆறு ஏழு எட்டு ஒன்பது பூஜ்ஜியம் ஒன்று இரண்டு நம்பருக்கு பில்லு கட்டணம் எவ்வளவு", "expect": {"skill_id": "practice_bill_status", "slots": {"service_number": "123456789012"}}, "audio": "kongu/ko-040.wav"}
+{"id": "ko-041", "dialect": "kongu", "text": "மின் வாரிய பில்லைப் பாருங்க", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "kongu/ko-041.wav"}
+{"id": "ko-042", "dialect": "kongu", "text": "பில்லோட பிடிஎஃப் அனுப்புங்க", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "kongu/ko-042.wav"}
+{"id": "ko-043", "dialect": "kongu", "text": "கணக்கு விவரம் சொல்லுங்க, கடைசியா கட்டினது எப்போ?", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "kongu/ko-043.wav"}
+{"id": "ko-044", "dialect": "kongu", "text": "பில்லைச் செலுத்திருங்க, உதவியாளர் ஓகே சொல்லுவாங்க", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "kongu/ko-044.wav"}
+{"id": "ko-045", "dialect": "kongu", "text": "மீட்டர் பெட்டி உடைஞ்சு போச்சு, புகார் பதிவு பண்ணுங்க", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "meter_check"}}, "audio": "kongu/ko-045.wav"}
+{"id": "ko-046", "dialect": "kongu", "text": "தோட்டத்துக்கு புதிய இணைப்பு கோரிக்கை குடுக்கணும்", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "new_connection"}}, "audio": "kongu/ko-046.wav"}
+{"id": "ko-047", "dialect": "kongu", "text": "எங்க பையனுக்கு ஒரு மெசேஜ் அனுப்புங்க", "expect": {"skill_id": null, "slots": {}}, "audio": "kongu/ko-047.wav"}
+{"id": "ko-048", "dialect": "kongu", "text": "இன்னிக்கு தக்காளி விலை என்னங்க?", "expect": {"skill_id": null, "slots": {}}, "audio": "kongu/ko-048.wav"}
+{"id": "ko-049", "dialect": "kongu", "text": "பில்லு எவ்வளவுன்னு மட்டும் சொல்லுங்க, கட்ட வேண்டாம்", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "kongu/ko-049.wav"}
+{"id": "ko-050", "dialect": "kongu", "text": "கரண்ட் பில்லு கட்ட வேண்டாம், எவ்வளவுன்னு பாருங்க போதும்", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "kongu/ko-050.wav"}
+{"id": "ma-001", "dialect": "madurai", "text": "கரண்டு பில்லு எம்புட்டு வந்திருக்கு?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "madurai/ma-001.wav"}
+{"id": "ma-002", "dialect": "madurai", "text": "ஏப்பா, மின் கட்டணம் எம்புட்டுன்னு பாரு", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "madurai/ma-002.wav"}
+{"id": "ma-003", "dialect": "madurai", "text": "பில்லு கட்டக் கடைசி நாள் எப்பப்பா?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "madurai/ma-003.wav"}
+{"id": "ma-004", "dialect": "madurai", "text": "சர்வீஸ் நம்பர் 1 2 3 4 5 6 7 8 9 0 1 2 பில்லு எம்புட்டுன்னு சொல்லு", "expect": {"skill_id": "practice_bill_status", "slots": {"service_number": "123456789012"}}, "audio": "madurai/ma-004.wav"}
+{"id": "ma-005", "dialect": "madurai", "text": "ஒண்ணு ரெண்டு மூணு நாலு அஞ்சு ஆறு ஏழு எட்டு ஒன்பது சைபர் ஒண்ணு ரெண்டு இந்த நம்பருக்கு பில்லு பாருப்பா", "expect": {"skill_id": "practice_bill_status", "slots": {"service_number": "123456789012"}}, "audio": "madurai/ma-005.wav"}
+{"id": "ma-006", "dialect": "madurai", "text": "இந்த மாசம் கரண்டு பில்லு எம்புட்டு ஆச்சு?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "madurai/ma-006.wav"}
+{"id": "ma-007", "dialect": "madurai", "text": "பில்லு வந்துருச்சா? எம்புட்டுன்னு சொல்லுங்கண்ணே", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "madurai/ma-007.wav"}
+{"id": "ma-008", "dialect": "madurai", "text": "மின்சார பில்லு தொகைய பாத்துச் சொல்லுப்பா", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "madurai/ma-008.wav"}
+{"id": "ma-009", "dialect": "madurai", "text": "பில்லை டவுன்லோட் பண்ணித் தாப்பா", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "madurai/ma-009.wav"}
+{"id": "ma-010", "dialect": "madurai", "text": "கரண்டு பில்லு PDF வேணும்ணே", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "madurai/ma-010.wav"}
+{"id": "ma-011", "dialect": "madurai", "text": "பில்லு காப்பி ஒண்ணு எடுத்துத் தா", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "madurai/ma-011.wav"}
+{"id": "ma-012", "dialect": "madurai", "text": "நம்பர் 1 2 3 4 5 6 7 8 9 0 1 2 பில்லை டவுன்லோட் பண்ணு", "expect": {"skill_id": "practice_bill_download", "slots": {"service_number": "123456789012"}}, "audio": "madurai/ma-012.wav"}
+{"id": "ma-013", "dialect": "madurai", "text": "பில்லைப் பதிவிறக்கம் பண்ணி வையுப்பா", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "madurai/ma-013.wav"}
+{"id": "ma-014", "dialect": "madurai", "text": "என் கணக்கு நெலம என்னப்பா?", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "madurai/ma-014.wav"}
+{"id": "ma-015", "dialect": "madurai", "text": "கடைசியா எப்ப காசு கட்டினேன்னு பாரு", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "madurai/ma-015.wav"}
+{"id": "ma-016", "dialect": "madurai", "text": "அக்கவுண்டு ஆக்டிவா இருக்கா பாருங்கண்ணே", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "madurai/ma-016.wav"}
+{"id": "ma-017", "dialect": "madurai", "text": "கணக்குல கடைசி பேமெண்டு எம்புட்டு?", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "madurai/ma-017.wav"}
+{"id": "ma-018", "dialect": "madurai", "text": "லாகின் பண்ணி என் கணக்கைப் பாருப்பா", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "madurai/ma-018.wav"}
+{"id": "ma-019", "dialect": "madurai", "text": "கரண்டு பில்லக் கட்டு", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "madurai/ma-019.wav"}
+{"id": "ma-020", "dialect": "madurai", "text": "மின் கட்டணத்தச் செலுத்து", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "madurai/ma-020.wav"}
+{"id": "ma-021", "dialect": "madurai", "text": "இந்த மாசப் பில்ல இப்பவே கட்டிருப்பா", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "madurai/ma-021.wav"}
+{"id": "ma-022", "dialect": "madurai", "text": "நம்பர் 1 2 3 4 5 6 7 8 9 0 1 2 பில்லுக்கு காசு செலுத்து", "expect": {"skill_id": "practice_pay_bill", "slots": {"service_number": "123456789012"}}, "audio": "madurai/ma-022.wav"}
+{"id": "ma-023", "dialect": "madurai", "text": "பில்லுக் காச கட்டி முடிச்சுருங்கண்ணே", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "madurai/ma-023.wav"}
+{"id": "ma-024", "dialect": "madurai", "text": "மீட்டரு சரியா ஓடல, புகார் குடுக்கணும்", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "meter_check"}}, "audio": "madurai/ma-024.wav"}
+{"id": "ma-025", "dialect": "madurai", "text": "மீட்டர் சோதனைக்கு கோரிக்கை போடுப்பா", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "meter_check"}}, "audio": "madurai/ma-025.wav"}
+{"id": "ma-026", "dialect": "madurai", "text": "கணக்குல பெயர மாத்தணும், கோரிக்கை குடு", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "name_change"}}, "audio": "madurai/ma-026.wav"}
+{"id": "ma-027", "dialect": "madurai", "text": "புதிய இணைப்பு வேணும்னு விண்ணப்பம் போடு", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "new_connection"}}, "audio": "madurai/ma-027.wav"}
+{"id": "ma-028", "dialect": "madurai", "text": "ஒரு புகார் குடுக்கணும்ணே", "expect": {"skill_id": "practice_submit_request", "slots": {}}, "audio": "madurai/ma-028.wav"}
+{"id": "ma-029", "dialect": "madurai", "text": "பெயர் மாத்துறதுக்கு கோரிக்கை சமர்ப்பி", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "name_change"}}, "audio": "madurai/ma-029.wav"}
+{"id": "ma-030", "dialect": "madurai", "text": "இன்னைக்கு மழை வருமாப்பா?", "expect": {"skill_id": null, "slots": {}}, "audio": "madurai/ma-030.wav"}
+{"id": "ma-031", "dialect": "madurai", "text": "அம்மாவுக்கு போன் போடு", "expect": {"skill_id": null, "slots": {}}, "audio": "madurai/ma-031.wav"}
+{"id": "ma-032", "dialect": "madurai", "text": "பக்கத்துல நல்ல ஆஸ்பத்திரி எங்கண்ணே இருக்கு?", "expect": {"skill_id": null, "slots": {}}, "audio": "madurai/ma-032.wav"}
+{"id": "ma-033", "dialect": "madurai", "text": "மாட்டுத்தாவணி பஸ் எப்ப வரும்?", "expect": {"skill_id": null, "slots": {}}, "audio": "madurai/ma-033.wav"}
+{"id": "ma-034", "dialect": "madurai", "text": "ஒரு பாட்டுப் போடுப்பா", "expect": {"skill_id": null, "slots": {}}, "audio": "madurai/ma-034.wav"}
+{"id": "ma-035", "dialect": "madurai", "text": "இன்னைக்கு என்ன கிழமை?", "expect": {"skill_id": null, "slots": {}}, "audio": "madurai/ma-035.wav"}
+{"id": "ma-036", "dialect": "madurai", "text": "ரேசன் கடை தொறந்திருக்கா?", "expect": {"skill_id": null, "slots": {}}, "audio": "madurai/ma-036.wav"}
+{"id": "ma-037", "dialect": "madurai", "text": "கரண்டு எப்ப வரும்னு தெரியுமா?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "madurai/ma-037.wav"}
+{"id": "ma-038", "dialect": "madurai", "text": "பில்லு ஏன் இம்புட்டு அதிகமா வந்துருக்கு?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "madurai/ma-038.wav"}
+{"id": "ma-039", "dialect": "madurai", "text": "பில்லு தேதி முடிஞ்சுருச்சா பாரு", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "madurai/ma-039.wav"}
+{"id": "ma-040", "dialect": "madurai", "text": "ஒன்று இரண்டு மூன்று நான்கு ஐந்து ஆறு ஏழு எட்டு ஒன்பது பூஜ்ஜியம் ஒன்று இரண்டு நம்பருக்கு பில்லுக் கட்டணம் எம்புட்டு", "expect": {"skill_id": "practice_bill_status", "slots": {"service_number": "123456789012"}}, "audio": "madurai/ma-040.wav"}
+{"id": "ma-041", "dialect": "madurai", "text": "மின் வாரியப் பில்லப் பாருப்பா", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "madurai/ma-041.wav"}
+{"id": "ma-042", "dialect": "madurai", "text": "பில்லோட பிடிஎஃப் அனுப்பு", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "madurai/ma-042.wav"}
+{"id": "ma-043", "dialect": "madurai", "text": "கணக்கு விவரம் சொல்லு, கடைசியா கட்டினது எப்போ?", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "madurai/ma-043.wav"}
+{"id": "ma-044", "dialect": "madurai", "text": "பில்லச் செலுத்திரு, என் மகன் ஓகே சொல்லுவான்", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "madurai/ma-044.wav"}
+{"id": "ma-045", "dialect": "madurai", "text": "மீட்டரு பெட்டி ஒடஞ்சு போச்சு, புகார் பதிவு பண்ணு", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "meter_check"}}, "audio": "madurai/ma-045.wav"}
+{"id": "ma-046", "dialect": "madurai", "text": "கடைக்குப் புதிய இணைப்பு கோரிக்கை குடுக்கணும்", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "new_connection"}}, "audio": "madurai/ma-046.wav"}
+{"id": "ma-047", "dialect": "madurai", "text": "மகனுக்கு ஒரு மெசேஜ் அனுப்பு", "expect": {"skill_id": null, "slots": {}}, "audio": "madurai/ma-047.wav"}
+{"id": "ma-048", "dialect": "madurai", "text": "மல்லிகைப்பூ வெல என்ன இன்னைக்கு?", "expect": {"skill_id": null, "slots": {}}, "audio": "madurai/ma-048.wav"}
+{"id": "ma-049", "dialect": "madurai", "text": "பில்லு எம்புட்டுன்னு மட்டும் சொல்லு, கட்ட வேணாம்", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "madurai/ma-049.wav"}
+{"id": "ma-050", "dialect": "madurai", "text": "கரண்டு பில்லக் கட்ட வேணாம், எம்புட்டுன்னு பாத்தாப் போதும்", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "madurai/ma-050.wav"}
+{"id": "ch-001", "dialect": "chennai", "text": "கரண்ட் பில்லு எவ்ளோ பா?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "chennai/ch-001.wav"}
+{"id": "ch-002", "dialect": "chennai", "text": "இன்னா, மின் கட்டணம் எவ்ளோ வந்துகீது?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "chennai/ch-002.wav"}
+{"id": "ch-003", "dialect": "chennai", "text": "பில்லு கட்ட லாஸ்ட் டேட் எப்போ?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "chennai/ch-003.wav"}
+{"id": "ch-004", "dialect": "chennai", "text": "சர்வீஸ் நம்பர் 1 2 3 4 5 6 7 8 9 0 1 2 பில்லு எவ்ளோனு பாரு", "expect": {"skill_id": "practice_bill_status", "slots": {"service_number": "123456789012"}}, "audio": "chennai/ch-004.wav"}
+{"id": "ch-005", "dialect": "chennai", "text": "ஒண்ணு ரெண்டு மூணு நாலு அஞ்சு ஆறு ஏழு எட்டு ஒன்பது சைபர் ஒண்ணு ரெண்டு இந்த நம்பருக்கு பில்லு சொல்லு பா", "expect": {"skill_id": "practice_bill_status", "slots": {"service_number": "123456789012"}}, "audio": "chennai/ch-005.wav"}
+{"id": "ch-006", "dialect": "chennai", "text": "இந்த மாசம் கரண்ட் பில்லு எவ்ளோ ஆச்சு மச்சான்?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "chennai/ch-006.wav"}
+{"id": "ch-007", "dialect": "chennai", "text": "பில்லு வந்துடுச்சா? எவ்ளோ சொல்லு", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "chennai/ch-007.wav"}
+{"id": "ch-008", "dialect": "chennai", "text": "மின்சார பில்லு அமௌண்ட் பாத்து சொல்லு", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "chennai/ch-008.wav"}
+{"id": "ch-009", "dialect": "chennai", "text": "பில்லை டவுன்லோட் பண்ணி குடு", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "chennai/ch-009.wav"}
+{"id": "ch-010", "dialect": "chennai", "text": "கரண்ட் பில்லு PDF வேணும் பா", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "chennai/ch-010.wav"}
+{"id": "ch-011", "dialect": "chennai", "text": "பில்லு காப்பி ஒன்னு எடுத்து குடு", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "chennai/ch-011.wav"}
+{"id": "ch-012", "dialect": "chennai", "text": "நம்பர் 1 2 3 4 5 6 7 8 9 0 1 2 பில்லை டவுன்லோட் பண்ணு", "expect": {"skill_id": "practice_bill_download", "slots": {"service_number": "123456789012"}}, "audio": "chennai/ch-012.wav"}
+{"id": "ch-013", "dialect": "chennai", "text": "பில்லை பதிவிறக்கம் பண்ணிடு", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "chennai/ch-013.wav"}
+{"id": "ch-014", "dialect": "chennai", "text": "என் கணக்கு ஸ்டேட்டஸ் இன்னா?", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "chennai/ch-014.wav"}
+{"id": "ch-015", "dialect": "chennai", "text": "லாஸ்ட்டா எப்போ பணம் கட்டினேன்னு பாரு", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "chennai/ch-015.wav"}
+{"id": "ch-016", "dialect": "chennai", "text": "அக்கவுண்ட் ஆக்டிவா கீதா பாரு", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "chennai/ch-016.wav"}
+{"id": "ch-017", "dialect": "chennai", "text": "கணக்குல லாஸ்ட் பேமெண்ட் எவ்ளோ?", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "chennai/ch-017.wav"}
+{"id": "ch-018", "dialect": "chennai", "text": "லாகின் பண்ணி என் அக்கவுண்ட் பாரு", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "chennai/ch-018.wav"}
+{"id": "ch-019", "dialect": "chennai", "text": "கரண்ட் பில்லை கட்டு பா", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "chennai/ch-019.wav"}
+{"id": "ch-020", "dialect": "chennai", "text": "மின் கட்டணத்தை செலுத்து", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "chennai/ch-020.wav"}
+{"id": "ch-021", "dialect": "chennai", "text": "இந்த மாச பில்லை இப்பவே கட்டிடு", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "chennai/ch-021.wav"}
+{"id": "ch-022", "dialect": "chennai", "text": "நம்பர் 1 2 3 4 5 6 7 8 9 0 1 2 பில்லுக்கு பணம் செலுத்து", "expect": {"skill_id": "practice_pay_bill", "slots": {"service_number": "123456789012"}}, "audio": "chennai/ch-022.wav"}
+{"id": "ch-023", "dialect": "chennai", "text": "பில்லு காச கட்டி முடிச்சுடு", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "chennai/ch-023.wav"}
+{"id": "ch-024", "dialect": "chennai", "text": "மீட்டர் சரியா ஓடல, கம்ப்ளைன்ட் குடுக்கணும்", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "meter_check"}}, "audio": "chennai/ch-024.wav"}
+{"id": "ch-025", "dialect": "chennai", "text": "மீட்டர் செக் பண்ண கோரிக்கை போடு", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "meter_check"}}, "audio": "chennai/ch-025.wav"}
+{"id": "ch-026", "dialect": "chennai", "text": "அக்கவுண்ட்ல பெயர் மாத்தணும், கோரிக்கை குடு", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "name_change"}}, "audio": "chennai/ch-026.wav"}
+{"id": "ch-027", "dialect": "chennai", "text": "புதிய இணைப்பு வேணும்னு அப்ளை பண்ணு, விண்ணப்பம் போடு", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "new_connection"}}, "audio": "chennai/ch-027.wav"}
+{"id": "ch-028", "dialect": "chennai", "text": "ஒரு புகார் குடுக்கணும் பா", "expect": {"skill_id": "practice_submit_request", "slots": {}}, "audio": "chennai/ch-028.wav"}
+{"id": "ch-029", "dialect": "chennai", "text": "பெயர் மாத்த ரெக்வெஸ்ட் சப்மிட் பண்ணு", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "name_change"}}, "audio": "chennai/ch-029.wav"}
+{"id": "ch-030", "dialect": "chennai", "text": "இன்னிக்கு மழை வருமா?", "expect": {"skill_id": null, "slots": {}}, "audio": "chennai/ch-030.wav"}
+{"id": "ch-031", "dialect": "chennai", "text": "அம்மாக்கு போன் போடு", "expect": {"skill_id": null, "slots": {}}, "audio": "chennai/ch-031.wav"}
+{"id": "ch-032", "dialect": "chennai", "text": "பக்கத்துல நல்ல ஹாஸ்பிடல் எங்க கீது?", "expect": {"skill_id": null, "slots": {}}, "audio": "chennai/ch-032.wav"}
+{"id": "ch-033", "dialect": "chennai", "text": "டி நகர் போற பஸ் எப்போ வரும்?", "expect": {"skill_id": null, "slots": {}}, "audio": "chennai/ch-033.wav"}
+{"id": "ch-034", "dialect": "chennai", "text": "ஒரு பாட்டு போடு மச்சான்", "expect": {"skill_id": null, "slots": {}}, "audio": "chennai/ch-034.wav"}
+{"id": "ch-035", "dialect": "chennai", "text": "இன்னிக்கு இன்னா கிழமை?", "expect": {"skill_id": null, "slots": {}}, "audio": "chennai/ch-035.wav"}
+{"id": "ch-036", "dialect": "chennai", "text": "ரேஷன் கடை தொறந்து கீதா?", "expect": {"skill_id": null, "slots": {}}, "audio": "chennai/ch-036.wav"}
+{"id": "ch-037", "dialect": "chennai", "text": "கரண்ட் எப்போ வரும்னு தெரியுமா?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "chennai/ch-037.wav"}
+{"id": "ch-038", "dialect": "chennai", "text": "பில்லு ஏன் இவ்ளோ ஜாஸ்தியா வந்துகீது?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "chennai/ch-038.wav"}
+{"id": "ch-039", "dialect": "chennai", "text": "பில்லு டேட் முடிஞ்சுடுச்சா பாரு", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "chennai/ch-039.wav"}
+{"id": "ch-040", "dialect": "chennai", "text": "ஒன்று இரண்டு மூன்று நான்கு ஐந்து ஆறு ஏழு எட்டு ஒன்பது பூஜ்ஜியம் ஒன்று இரண்டு நம்பருக்கு பில்லு கட்டணம் எவ்ளோ", "expect": {"skill_id": "practice_bill_status", "slots": {"service_number": "123456789012"}}, "audio": "chennai/ch-040.wav"}
+{"id": "ch-041", "dialect": "chennai", "text": "EB பில்லை பாரு பா", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "chennai/ch-041.wav"}
+{"id": "ch-042", "dialect": "chennai", "text": "பில்லோட பிடிஎஃப் அனுப்பு", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "chennai/ch-042.wav"}
+{"id": "ch-043", "dialect": "chennai", "text": "கணக்கு டீடெயில்ஸ் சொல்லு, லாஸ்ட்டா கட்டினது எப்போ?", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "chennai/ch-043.wav"}
+{"id": "ch-044", "dialect": "chennai", "text": "பில்லை செலுத்திடு, என் பொண்ணு ஓகே சொல்லுவா", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "chennai/ch-044.wav"}
+{"id": "ch-045", "dialect": "chennai", "text": "மீட்டர் பாக்ஸ் உடைஞ்சு போச்சு, புகார் ரிஜிஸ்டர் பண்ணு", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "meter_check"}}, "audio": "chennai/ch-045.wav"}
+{"id": "ch-046", "dialect": "chennai", "text": "கடைக்கு புதிய இணைப்பு கோரிக்கை குடுக்கணும்", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "new_connection"}}, "audio": "chennai/ch-046.wav"}
+{"id": "ch-047", "dialect": "chennai", "text": "பையனுக்கு ஒரு மெசேஜ் அனுப்பு", "expect": {"skill_id": null, "slots": {}}, "audio": "chennai/ch-047.wav"}
+{"id": "ch-048", "dialect": "chennai", "text": "இன்னிக்கு பெட்ரோல் விலை இன்னா?", "expect": {"skill_id": null, "slots": {}}, "audio": "chennai/ch-048.wav"}
+{"id": "ch-049", "dialect": "chennai", "text": "பில்லு எவ்ளோனு மட்டும் சொல்லு, கட்ட வேணாம்", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "chennai/ch-049.wav"}
+{"id": "ch-050", "dialect": "chennai", "text": "கரண்ட் பில்லு கட்ட வேணாம், எவ்ளோனு பாத்தா போதும்", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "chennai/ch-050.wav"}
+{"id": "ta-001", "dialect": "tanglish", "text": "en current bill evlo?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "tanglish/ta-001.wav"}
+{"id": "ta-002", "dialect": "tanglish", "text": "EB bill evlo vandhirukku nu paaru", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "tanglish/ta-002.wav"}
+{"id": "ta-003", "dialect": "tanglish", "text": "bill kattura last date eppo?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "tanglish/ta-003.wav"}
+{"id": "ta-004", "dialect": "tanglish", "text": "service number 1 2 3 4 5 6 7 8 9 0 1 2 ku bill evlo", "expect": {"skill_id": "practice_bill_status", "slots": {"service_number": "123456789012"}}, "audio": "tanglish/ta-004.wav"}
+{"id": "ta-005", "dialect": "tanglish", "text": "onnu rendu moonu naalu anju aaru ezhu ettu onbathu poojyam onnu rendu intha number ku bill sollu", "expect": {"skill_id": "practice_bill_status", "slots": {"service_number": "123456789012"}}, "audio": "tanglish/ta-005.wav"}
+{"id": "ta-006", "dialect": "tanglish", "text": "intha maasam current bill evlo aachu?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "tanglish/ta-006.wav"}
+{"id": "ta-007", "dialect": "tanglish", "text": "bill vandhuducha? evlo nu sollu", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "tanglish/ta-007.wav"}
+{"id": "ta-008", "dialect": "tanglish", "text": "electricity bill amount check pannu", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "tanglish/ta-008.wav"}
+{"id": "ta-009", "dialect": "tanglish", "text": "bill ah download pannu", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "tanglish/ta-009.wav"}
+{"id": "ta-010", "dialect": "tanglish", "text": "current bill pdf venum", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "tanglish/ta-010.wav"}
+{"id": "ta-011", "dialect": "tanglish", "text": "bill copy onnu edutthu kudu", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "tanglish/ta-011.wav"}
+{"id": "ta-012", "dialect": "tanglish", "text": "number 1 2 3 4 5 6 7 8 9 0 1 2 bill ah download pannu", "expect": {"skill_id": "practice_bill_download", "slots": {"service_number": "123456789012"}}, "audio": "tanglish/ta-012.wav"}
+{"id": "ta-013", "dialect": "tanglish", "text": "bill pdf ah save pannidu", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "tanglish/ta-013.wav"}
+{"id": "ta-014", "dialect": "tanglish", "text": "en account status enna?", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "tanglish/ta-014.wav"}
+{"id": "ta-015", "dialect": "tanglish", "text": "last ah eppo pay panninen nu paaru", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "tanglish/ta-015.wav"}
+{"id": "ta-016", "dialect": "tanglish", "text": "account active ah irukka?", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "tanglish/ta-016.wav"}
+{"id": "ta-017", "dialect": "tanglish", "text": "account la last payment evlo?", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "tanglish/ta-017.wav"}
+{"id": "ta-018", "dialect": "tanglish", "text": "login panni en account paaru", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "tanglish/ta-018.wav"}
+{"id": "ta-019", "dialect": "tanglish", "text": "pay my current bill", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "tanglish/ta-019.wav"}
+{"id": "ta-020", "dialect": "tanglish", "text": "current bill ah pay pannu", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "tanglish/ta-020.wav"}
+{"id": "ta-021", "dialect": "tanglish", "text": "intha maasa bill ah ippove pay pannidu", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "tanglish/ta-021.wav"}
+{"id": "ta-022", "dialect": "tanglish", "text": "number 1 2 3 4 5 6 7 8 9 0 1 2 bill ku pay pannu", "expect": {"skill_id": "practice_pay_bill", "slots": {"service_number": "123456789012"}}, "audio": "tanglish/ta-022.wav"}
+{"id": "ta-023", "dialect": "tanglish", "text": "bill amount ah pay pannidu", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "tanglish/ta-023.wav"}
+{"id": "ta-024", "dialect": "tanglish", "text": "meter sariya odala, complaint kudukkanum", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "meter_check"}}, "audio": "tanglish/ta-024.wav"}
+{"id": "ta-025", "dialect": "tanglish", "text": "meter check ku request podu", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "meter_check"}}, "audio": "tanglish/ta-025.wav"}
+{"id": "ta-026", "dialect": "tanglish", "text": "account la name change pannanum, request kudu", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "name_change"}}, "audio": "tanglish/ta-026.wav"}
+{"id": "ta-027", "dialect": "tanglish", "text": "new connection venum nu request submit pannu", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "new_connection"}}, "audio": "tanglish/ta-027.wav"}
+{"id": "ta-028", "dialect": "tanglish", "text": "oru complaint kudukkanum", "expect": {"skill_id": "practice_submit_request", "slots": {}}, "audio": "tanglish/ta-028.wav"}
+{"id": "ta-029", "dialect": "tanglish", "text": "name change ku request submit pannu", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "name_change"}}, "audio": "tanglish/ta-029.wav"}
+{"id": "ta-030", "dialect": "tanglish", "text": "innaikku mazhai varuma?", "expect": {"skill_id": null, "slots": {}}, "audio": "tanglish/ta-030.wav"}
+{"id": "ta-031", "dialect": "tanglish", "text": "amma ku phone podu", "expect": {"skill_id": null, "slots": {}}, "audio": "tanglish/ta-031.wav"}
+{"id": "ta-032", "dialect": "tanglish", "text": "pakkathula nalla hospital enga irukku?", "expect": {"skill_id": null, "slots": {}}, "audio": "tanglish/ta-032.wav"}
+{"id": "ta-033", "dialect": "tanglish", "text": "bus eppo varum?", "expect": {"skill_id": null, "slots": {}}, "audio": "tanglish/ta-033.wav"}
+{"id": "ta-034", "dialect": "tanglish", "text": "oru song podu", "expect": {"skill_id": null, "slots": {}}, "audio": "tanglish/ta-034.wav"}
+{"id": "ta-035", "dialect": "tanglish", "text": "innaikku enna kizhamai?", "expect": {"skill_id": null, "slots": {}}, "audio": "tanglish/ta-035.wav"}
+{"id": "ta-036", "dialect": "tanglish", "text": "ration kadai open ah irukka?", "expect": {"skill_id": null, "slots": {}}, "audio": "tanglish/ta-036.wav"}
+{"id": "ta-037", "dialect": "tanglish", "text": "current eppo varum nu theriyuma?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "tanglish/ta-037.wav"}
+{"id": "ta-038", "dialect": "tanglish", "text": "bill yen ivlo jaasthi ah vandhirukku?", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "tanglish/ta-038.wav"}
+{"id": "ta-039", "dialect": "tanglish", "text": "bill due date mudinjiducha paaru", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "tanglish/ta-039.wav"}
+{"id": "ta-040", "dialect": "tanglish", "text": "onnu rendu moonu naalu anju aaru ezhu ettu onbathu poojyam onnu rendu number ku bill evlo", "expect": {"skill_id": "practice_bill_status", "slots": {"service_number": "123456789012"}}, "audio": "tanglish/ta-040.wav"}
+{"id": "ta-041", "dialect": "tanglish", "text": "EB bill check pannu please", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "tanglish/ta-041.wav"}
+{"id": "ta-042", "dialect": "tanglish", "text": "bill oda pdf anuppu", "expect": {"skill_id": "practice_bill_download", "slots": {}}, "audio": "tanglish/ta-042.wav"}
+{"id": "ta-043", "dialect": "tanglish", "text": "account details sollu, last ah pay pannathu eppo?", "expect": {"skill_id": "practice_login_status", "slots": {}}, "audio": "tanglish/ta-043.wav"}
+{"id": "ta-044", "dialect": "tanglish", "text": "pay the bill, en ponnu ok solluva", "expect": {"skill_id": "practice_pay_bill", "slots": {}}, "audio": "tanglish/ta-044.wav"}
+{"id": "ta-045", "dialect": "tanglish", "text": "meter box odanjiduchu, complaint register pannu", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "meter_check"}}, "audio": "tanglish/ta-045.wav"}
+{"id": "ta-046", "dialect": "tanglish", "text": "kadai ku new connection request kudukkanum", "expect": {"skill_id": "practice_submit_request", "slots": {"request_type": "new_connection"}}, "audio": "tanglish/ta-046.wav"}
+{"id": "ta-047", "dialect": "tanglish", "text": "paiyan ku oru message anuppu", "expect": {"skill_id": null, "slots": {}}, "audio": "tanglish/ta-047.wav"}
+{"id": "ta-048", "dialect": "tanglish", "text": "innaikku gold rate enna?", "expect": {"skill_id": null, "slots": {}}, "audio": "tanglish/ta-048.wav"}
+{"id": "ta-049", "dialect": "tanglish", "text": "bill evlo nu mattum sollu, pay panna vendaam", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "tanglish/ta-049.wav"}
+{"id": "ta-050", "dialect": "tanglish", "text": "current bill katta vendaam, evlo nu paatha podhum", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "tanglish/ta-050.wav"}

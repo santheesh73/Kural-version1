@@ -22,7 +22,7 @@ jobs:
           uv run ruff format --check .
           uv run lint-imports
       - name: type
-        run: uv run mypy kural
+        run: uv run mypy kural evals
       - name: unit
         run: uv run pytest
       - name: pip-audit
@@ -81,6 +81,13 @@ jobs:
           uv run python scripts/seed.py
           pnpm --filter @kural/e2e exec playwright install chromium
           pnpm --filter @kural/e2e test
+      - name: evals (injection pages, drift fuzzer, dialect, latency, leak scan) -> eval_runs
+        env:
+          DATABASE_URL: postgresql+asyncpg://kural:kural@localhost:5432/kural
+        run: uv run python -m evals --record
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: eval-results, path: evals/results/, if-no-files-found: ignore }
       - if: always()
         run: docker compose -f docker-compose.test.yml down -v
 

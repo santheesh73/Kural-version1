@@ -191,9 +191,32 @@ class Step(Strict):
         return self
 
 
+# Free text read off a page is spoken to the user, so it is the one place where a
+# hostile page could put words in Kural's mouth ("call this number and tell them your
+# OTP"). A text extract is therefore short by default and may be pinned to a pattern
+# authored in the (signed, reviewed) skill; see kural/executor/extractors.py.
+MAX_PATTERN_LEN = 100
+
+
 class ExtractSpec(Strict):
     locator: Locator
     type: Literal["currency", "date", "text", "number"]
+    # Only for type text: the whole value must match (re.fullmatch). Recommended for
+    # every text extract (references, statuses), so anything else fails the run.
+    pattern: str | None = Field(default=None, min_length=1, max_length=MAX_PATTERN_LEN)
+    # Only for type text: longer values fail (never silently truncated).
+    max_len: int = Field(default=60, ge=1, le=200)
+
+    @model_validator(mode="after")
+    def _text_rules(self) -> ExtractSpec:
+        if self.type != "text" and (self.pattern is not None or self.max_len != 60):
+            raise ValueError("pattern/max_len apply only to text extracts")
+        if self.pattern is not None:
+            try:
+                re.compile(self.pattern)
+            except re.error as e:
+                raise ValueError(f"invalid extract pattern: {e}") from e
+        return self
 
 
 class TosReview(Strict):

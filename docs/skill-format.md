@@ -18,7 +18,7 @@ A skill is one task on one website, compiled into fixed steps. Schema:
 | `domain_allowlist` | list[hostname] | every `goto` host must be here; must be in the proxy ACL |
 | `slots` | name → SlotSpec | |
 | `steps` | list[Step] (≥1) | ordered, unique `id`s |
-| `extract` | name → `{locator, type: currency\|date\|text\|number}` | |
+| `extract` | name → `{locator, type: currency\|date\|text\|number, pattern?, max_len?}` | `pattern` (full-match regex, ≤ 100 chars) and `max_len` (1–200, default 60) only for `text`. Text is refused when empty, too long, or holding a URL, an e-mail or (without a pattern) a 6+ digit run; give every text extract a `pattern` naming exactly what may be read out |
 | `speak` | `{ta, en}` templates | may only reference `extract` names and slot names |
 | `on_failure` | `{ta, en}` plain text | spoken when the run fails/blocks (no templates: internal reasons are never read out) |
 Unknown fields are rejected everywhere (`extra="forbid"`).

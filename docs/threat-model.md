@@ -54,6 +54,11 @@ audit). 6. Skill authors ↔ runtime (signatures).
 | Template injection when configuring a live target | https-only plain URLs; printable names without braces; values inserted as escaped scalars; output schema-validated and still `TODO:`-gated | `test_template_inputs_are_validated`, `test_quotes_in_names_are_escaped_not_injected` |
 | Overloading small public-service sites | Per-site lock, inter-step delay, short read cache | `test_identical_read_served_from_cache` |
 | Abuse / scraping / brute force | Per-user and per-domain rate limits; per-IP limits with a tight auth bucket; spoof-resistant client IP; body-size cap; JSON-only | `test_rate_limit_per_user`, `test_api_hardening`, `test_per_ip_auth_limit_returns_429`, `test_xff_ignored_from_untrusted_peer` |
+| Spoken-text injection: a page plants a sentence (or a link, number, e-mail) in a field Kural reads aloud | Text extracts are refused when empty, too long, holding a URL/e-mail or (without a pattern) a 6+ digit run; every shipped text extract has a full-match `pattern`; currency/date/number go through typed parsers | `test_planted_text_is_refused`, `test_practice_text_extracts_are_pinned`, `injection` eval (27 pages, marker never reaches events, speech, extracts or audit) |
+| Adversarial pages drive writes or navigation (decoy forms, fake confirm buttons, redirects, popups, iframes, `<base href>`, beacons) | Fixed signed steps with semantic locators; route filter + proxy allow-list; tokens bound to exact values; irreversible needs user + helper | `injection` eval: 0 unauthorised writes, 0 off-allow-list navigations (`docs/evals.md`) |
+| Site redesign makes a skill read the wrong element and speak a wrong value | `post` checks per step; typed parsers; drift → handoff, never a guess; repair proposes semantic locators only, reviewed by a second admin before publishing | `drift` eval (`wrong_values == 0` is the pass bar), `test_heuristic_refuses_weak_or_tied_matches` |
+| Eval harness used to mint real tokens | The harness mints with an ephemeral key made per process and never stored; product code may not import `evals`/`tests`/`scripts` (import contract) | `test_import_linter_contracts_pass` |
+| Secrets/PII reaching logs, events, DB, Redis or provider inputs | Secret channel only; masking at source; redaction backstop | `leak` eval (raw and redacted logs, events, pending, audit, results, snapshots, LLM prompt, TTS input; `--stack`: `pg_dump`, Redis, log files), `test_secret_canary_never_leaks` |
 
 ## Residual risks / known gaps
 - The Squid ACL and container sandbox are exercised by the `compose-smoke` CI job (real
@@ -113,3 +118,13 @@ audit). 6. Skill authors ↔ runtime (signatures).
 - LLM adapters and the recorded planner suite are verified against documented wire
   formats with synthetic responses only (no provider key yet). Keep
   `PLANNER_PROVIDER=fake` until `make record-planner` has been run with a real key.
+- Phase 11 review (evals): the injection pages attack through page content only. A
+  site's own first-party scripts submitting its own forms, or a compromised official
+  site, are outside what the executor can see; the allow-list limits where data can go,
+  not what the official site does with it.
+- `modal_overlay` drift (an unknown blocking dialog) is not repaired: repair swaps
+  locators and never adds steps. The run hands off safely.
+- Latency and leak evals run in-process with fake providers by default. Real providers
+  are covered only by their adapters' contract tests until keys exist.
+- The dialect set is developer-written text; no recordings yet, so WER is unmeasured and
+  intent accuracy uses the offline keyword planner unless `--planner configured`.

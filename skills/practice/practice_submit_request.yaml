@@ -41,7 +41,7 @@ steps:
      post: {text_visible: "Request submitted"}}
   - {id: read_ref, action: extract, locator: {role: status, name: "Reference"}, extract_as: reference}
 extract:
-  reference: {locator: {role: status, name: "Reference"}, type: text}
+  reference: {locator: {role: status, name: "Reference"}, type: text, pattern: "KR-[0-9]{4}"}
 speak:
   ta: "உங்கள் கோரிக்கை சமர்ப்பிக்கப்பட்டது. குறிப்பு எண் {reference}."
   en: "Your request was submitted. Reference {reference}."

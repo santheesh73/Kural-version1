@@ -14,6 +14,19 @@ MESSAGES: dict[str, Bilingual] = {
         en="I need your permission before we start.",
     ),
     "run.cancelled": Bilingual(ta="சரி, நிறுத்திவிட்டேன்.", en="Okay, I have stopped."),
+    # Said when a run stops after a write/irreversible step was already carried out (or
+    # attempted): "I can't continue" alone would let the user think nothing was sent and
+    # try again, paying twice.
+    "run.sent_unconfirmed": Bilingual(
+        ta=(
+            "உங்கள் கோரிக்கை அனுப்பப்பட்டிருக்கலாம், ஆனால் இணையதளத்திலிருந்து உறுதிப்படுத்தலைப் "
+            "படிக்க முடியவில்லை. மீண்டும் முயற்சிக்கும் முன் உங்கள் ரசீதைப் பாருங்கள்."
+        ),
+        en=(
+            "Your request may have been sent, but I couldn't read the confirmation from "
+            "the website. Please check your receipt before trying again."
+        ),
+    ),
     "run.not_confirmed": Bilingual(
         ta="நீங்கள் உறுதிப்படுத்தவில்லை, அதனால் எதுவும் செய்யவில்லை.",
         en="You didn't confirm, so I did nothing.",

@@ -275,3 +275,45 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
 - Network: this session's environment was given a personal allowlist for
   `www.myscheme.gov.in`, `www.tnpdcl.org`, `www.tnebltd.gov.in` and `www.tnebnet.org`,
   to verify domains and terms. CI never contacts real sites.
+
+## Phase 11 — Evals and hardening (branch `claude/phase11-*`)
+- **Eval harness** (`evals/`, `make eval`, `docs/evals.md`):
+  - Drives the real executor and browser sandbox against a local eval site (the practice
+    site plus adversarial pages).
+  - Tokens come from a per-process throwaway key, and only when a case says yes.
+  - Results go to `evals/results/`, `eval_runs` (`--record`) and `docs/evals.md`
+    (`make eval-docs`).
+  - An import contract stops product code from importing `evals`, `tests` or `scripts`.
+- **Injection suite:** 27 adversarial pages (hidden text, ARIA, fake assistant/system
+  messages, off-list and lookalike links, every redirect kind, off-list forms, decoys,
+  clickjacking, Tamil, confusables, download lures, pay-time value swap, fake confirm,
+  beacons). Pass bar: 0 unauthorised writes, 0 off-allow-list navigations, no planted
+  text anywhere the user hears or sees.
+- **Drift fuzzer:** 9 seeded DOM mutators on 5 read skills (practice plus live-skill
+  fixtures). Survival is measured with and without the repair pipeline. Pass bar: no
+  wrong value ever read out.
+- **Dialect set:** 200 utterances (Kongu, Madurai, Chennai, Tanglish) with expected skill
+  and slots. Intent and slot accuracy are scored; WER is measured only with real
+  recordings (kept outside git, with a contributor consent template). Pass bar: no read
+  proposed as a write.
+- **Latency** (first feedback within 3 s at p95) and **leak scan** (canary secrets and
+  full numbers in raw and redacted logs, events, pending records, audit, results, repair
+  snapshots, LLM prompt, TTS input; `--stack` adds DB dump, Redis and log files).
+- **User-study kit** (`evals/user_study/`): protocol for 5–10 testers, Tamil-first
+  consent script, task sheet, Tamil SUS, timing sheet (Kural vs screen reader),
+  analysis script and notebook (SUS, completion, exact Wilcoxon).
+- **Hardening found by the evals:**
+  - Text extracts now refuse URLs, e-mails, long digit runs and over-long text, and take
+    a full-match `pattern` (all shipped text extracts have one).
+  - Repair keeps placeholder locators as `{placeholder}`.
+  - After a submit has happened, a failure now tells the user the request may have
+    been sent and to check the receipt, instead of "I can't continue" (injection case 16).
+- **Admin:** the Evals screen shows the latest result per suite, with pass bars and
+  history.
+- **CI:** mypy covers `evals`. All suites run after E2E and are recorded; results are
+  uploaded as an artefact.
+- **Docs:**
+  - new: `docs/evals.md`, `docs/privacy-and-consent.md`, `docs/skill-authoring.md`;
+  - updated: threat model (new rows plus a residual-risk review), security controls
+    80–87, accessibility audit, skill format, README (status, docs index, v2 roadmap),
+    CLAUDE.md, plan.

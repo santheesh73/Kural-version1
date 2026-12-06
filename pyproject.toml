@@ -177,3 +177,9 @@ name = "Only guard mints tokens (minting module is private to guard + api)"
 type = "forbidden"
 source_modules = ["kural.executor", "kural.skills", "kural.receipts", "kural.voice", "kural.repair", "kural.guardian"]
 forbidden_modules = ["kural.guard.minting"]
+
+[[tool.importlinter.contracts]]
+name = "Product code never depends on the eval harness (it mints with throwaway keys)"
+type = "forbidden"
+source_modules = ["kural"]
+forbidden_modules = ["evals", "tests", "scripts"]

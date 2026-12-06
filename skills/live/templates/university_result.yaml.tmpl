@@ -47,7 +47,9 @@ steps:
      post: {element_visible: {role: status, name: "Result"}}}
   - {id: read_result, action: extract, locator: {role: status, name: "Result"}, extract_as: result}
 extract:
-  result: {locator: {role: status, name: "Result"}, type: text}
+  # TODO: pin this pattern to the real site's result wording (spoken to the user).
+  result: {locator: {role: status, name: "Result"}, type: text,
+           pattern: "(PASS|FAIL|RA|ABSENT|WITHHELD)( \\(CGPA [0-9]{1,2}\\.[0-9]{1,2}\\))?"}
 speak:
   ta: "பதிவு எண் {register_number} க்கான முடிவு: {result}."
   en: "The result for register number {register_number} is: {result}."
