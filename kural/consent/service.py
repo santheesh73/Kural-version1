@@ -12,9 +12,35 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from kural.contracts.common import Bilingual
 from kural.db.models import Consent, DeletionJob
 
 CURRENT_VERSION = "v1"
+
+# The notice the user is shown (and hears) before granting. Served by GET /me/consent
+# so the PWA always shows exactly the version being agreed to. Bump CURRENT_VERSION
+# whenever this text changes.
+NOTICES: dict[str, Bilingual] = {
+    "v1": Bilingual(
+        ta=(
+            "குரல் உங்கள் சார்பில் அரசு மற்றும் சேவை இணையதளங்களைத் திறந்து, நீங்கள் "
+            "கேட்டதைச் செய்யும். உங்கள் குரல் அந்த நேரத்தில் மட்டுமே எழுத்தாக மாற்றப்படும்; "
+            "சேமிக்கப்படாது. சேவை எண் போன்ற விவரங்களை நீங்கள் சேமித்தால், அவை "
+            "மறைகுறியாக்கப்பட்டு வைக்கப்படும்; கடைசி 4 இலக்கங்கள் மட்டுமே காட்டப்படும். "
+            "எதையாவது சமர்ப்பிக்கும் முன் எப்போதும் உங்கள் 'ஆம்' கேட்கப்படும். என்ன "
+            "செய்தோம் என்ற ரசீது 90 நாட்கள் வைக்கப்படும். எப்போது வேண்டுமானாலும் "
+            "அனுமதியைத் திரும்பப் பெறலாம், உங்கள் தகவல்களை நீக்கலாம்."
+        ),
+        en=(
+            "Kural opens government and utility websites for you and does what you ask. "
+            "Your voice is turned into text only while you speak; it is not stored. If "
+            "you save details such as a service number, they are kept encrypted and only "
+            "the last 4 digits are ever shown. Kural always asks for your yes before "
+            "submitting anything. A receipt of what was done is kept for 90 days. You "
+            "can withdraw this permission and delete your data at any time."
+        ),
+    ),
+}
 
 
 async def grant(

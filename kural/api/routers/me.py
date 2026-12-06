@@ -220,6 +220,7 @@ async def _consent_state(s: AsyncSession, user_id: uuid.UUID) -> ConsentState:
         current_version=consent.CURRENT_VERSION,
         granted=row is not None,
         granted_at=row.granted_at if row else None,
+        notice=consent.NOTICES[consent.CURRENT_VERSION],
     )
 
 

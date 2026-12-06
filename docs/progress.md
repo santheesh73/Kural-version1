@@ -165,3 +165,31 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
   risks (names/addresses not masked; adapters unverified with a real key).
 - Tests: 376 unit, 55 integration (+1 skipped), 15 frontend; E2E updated for the
   saved-number offer and spoken service number.
+
+## Phase 7 — PWA (branch `claude/phase7-pwa-*`)
+- **Auth client**: passkey sign-up/sign-in (WebAuthn, no passwords), phone-code
+  fallback, dev sign-in only in dev builds. Access token **in memory only**, restored
+  from the httpOnly refresh cookie; refresh is single-flight per tab and Web-Locked
+  across tabs (CSRF + device headers). `reauth_required` → re-auth dialog (passkey or
+  code) → retry once. Sign out revokes the refresh family.
+- **Screens**: Welcome (language first), Consent (notice from the API, read aloud,
+  agree by button / typed / spoken yes), Home + Clarify, Run (Working, Confirm with
+  countdown + Repeat + spoken answers, Secret, Helper pending, handoff, file download,
+  Result with Repeat / Slower / Spell out, Stop at any time), Receipts, My details (last
+  4 only), Helper (pairing code), Practice, Settings (dialect, sounds, server voice,
+  retention), Data & privacy (withdraw, backup phone, devices, sign out, delete), Offline
+  (Tamil). Real microphone streaming to `WS /voice/stream`; earcons + vibration; the
+  text box is permanent (no longer "dev").
+- **Service worker**: Workbox (vite-plugin-pwa) precaches the app shell only; no
+  runtime caching; `/api` never cached (pinned by `sw-config.test.ts`). Noto Sans Tamil bundled. CSP gains
+  `media-src 'self' blob:` for server-voice playback.
+- **API**: consent state carries the bilingual notice; dev guardian approval emits
+  `guardian.result`.
+- **Practice irreversible skill** `practice_pay_bill` (+ practice-site `/pay`) so the
+  guardian flow is exercised end to end; token tests: decline, user-only (timeout),
+  guardian token for other values, user token in the guardian slot, success once.
+- Docs: `docs/accessibility.md` (new), security controls 57–62, threat-model residual
+  risks updated (memory-only token, serialised refresh, guardian app still a stand-in).
+- Tests: 376 unit, 59 integration (+1 skipped), 45 frontend (axe on every screen in
+  Tamil and English), 8 E2E (read, write + secret, guardian, Stop, keyboard-only read
+  and write, passkey via virtual authenticator, axe incl. contrast on every screen).

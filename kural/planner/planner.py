@@ -76,6 +76,7 @@ _RULES: list[tuple[tuple[str, ...], str]] = [
     # Order matters: more specific intents first.
     (("download", "pdf", "copy", "டவுன்லோட்", "பதிவிறக்"), "practice_bill_download"),
     (("account", "login", "last pay", "கணக்கு", "கட்டினேன்"), "practice_login_status"),
+    (("pay my", "pay the", "pay bill", "கட்டு", "செலுத்து"), "practice_pay_bill"),
     (("submit", "request", "complaint", "புகார்", "கோரிக்கை", "விண்ணப்ப"), "practice_submit_request"),
     (("bill", "பில்", "கட்டணம்", "கரண்ட்", "மின்"), "practice_bill_status"),
 ]

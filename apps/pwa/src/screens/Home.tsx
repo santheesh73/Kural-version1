@@ -1,34 +1,43 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Announcer } from "../components/Announcer";
-import { PushToTalk } from "../components/PushToTalk";
+import { PushToTalk, type Utterance } from "../components/PushToTalk";
+import { earcon } from "../lib/earcons";
 import { startRun } from "../lib/api";
 import { t } from "../lib/i18n";
 import { useSettings } from "../lib/settings";
-import { speak } from "../lib/speech";
-
-export const DEV_TEXT = import.meta.env.DEV || import.meta.env.VITE_DEV_TEXT_INPUT === "1";
+import { repeatLast, speak } from "../lib/speech";
 
 interface Pending {
   dialogId: string;
   expect?: string | null;
 }
 
-/** Home: say what you want. Kural may ask one question at a time (a saved value, a
- *  missing detail, "did you mean ...?"); the answer is sent with the conversation id.
- *  Yes/no questions also get large Yes / No buttons. */
+/** Home + Clarify: say what you want. Kural may ask one question at a time (a saved
+ *  value, a missing detail, "did you mean ...?"); the answer is sent with the
+ *  conversation id. Yes/no questions also get large Yes / No buttons. */
 export function Home() {
   const { prefs } = useSettings();
+  const lang = prefs.lang;
   const nav = useNavigate();
   const location = useLocation();
   const [msg, setMsg] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
   const started = useRef(false);
+  const voice = { server: prefs.serverVoice, spellOut: prefs.digitByDigit };
 
-  async function go(utterance: string, dialogId = pending?.dialogId) {
-    setMsg(t("working", prefs.lang));
+  async function go(u: Utterance, dialogId = pending?.dialogId) {
+    // Local voice commands never reach the server.
+    if (u.command === "repeat" || u.command === "slower" || u.command === "spell_out") {
+      repeatLast(u.command === "slower" ? Math.max(0.5, prefs.rate - 0.2) : prefs.rate, {
+        ...voice,
+        spellOut: u.command === "spell_out" || voice.spellOut,
+      });
+      return;
+    }
+    setMsg(t("working", lang));
     try {
-      const r = await startRun(utterance, prefs.lang, dialogId);
+      const r = await startRun(u.text, lang, dialogId, u.spoken ? u.confidence : undefined);
       if (r.status === "started" && r.run_id) {
         setPending(null);
         nav(`/run/${r.run_id}`);
@@ -39,13 +48,15 @@ export function Home() {
           ? { dialogId: r.dialog_id, expect: r.expect }
           : null,
       );
+      if (r.status === "needs_input") earcon("attention", prefs.sounds);
       if (r.say) {
-        setMsg(r.say[prefs.lang]);
-        speak(r.say[prefs.lang], prefs.lang, prefs.rate);
+        setMsg(r.say[lang]);
+        speak(r.say[lang], lang, prefs.rate, voice);
       }
     } catch {
       setPending(null);
-      setMsg(prefs.lang === "ta" ? "இணைப்பில் பிழை" : "Connection error");
+      earcon("error", prefs.sounds);
+      setMsg(t("connectionError", lang));
     }
   }
 
@@ -54,7 +65,7 @@ export function Home() {
     const u = (location.state as { utterance?: string } | null)?.utterance;
     if (u && !started.current) {
       started.current = true;
-      void go(u, undefined);
+      void go({ text: u, spoken: false }, undefined);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -63,16 +74,24 @@ export function Home() {
   return (
     <section aria-labelledby="home-title" className="space-y-8">
       <h1 id="home-title" className="text-4xl font-black">
-        {t("appName", prefs.lang)}
+        {t("appName", lang)}
       </h1>
-      <PushToTalk lang={prefs.lang} onUtterance={(u) => go(u)} devText={DEV_TEXT} />
+      <PushToTalk lang={lang} onUtterance={(u) => void go(u)} onVoiceProblem={setMsg} />
       {yesNo && (
         <div role="group" aria-label={msg} className="grid grid-cols-2 gap-4">
-          <button type="button" className="btn btn-primary" onClick={() => go("yes")}>
-            {t("yes", prefs.lang)}
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => void go({ text: "yes", spoken: false })}
+          >
+            {t("yes", lang)}
           </button>
-          <button type="button" className="btn btn-secondary" onClick={() => go("no")}>
-            {t("no", prefs.lang)}
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => void go({ text: "no", spoken: false })}
+          >
+            {t("no", lang)}
           </button>
         </div>
       )}
