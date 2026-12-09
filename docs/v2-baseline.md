@@ -16,7 +16,7 @@ Chromium from Playwright, offline fakes for speech, LLM and WhatsApp.
 | Frontend | eslint, prettier, tsc clean; vitest **PWA 59, admin 11 passed** |
 | Integration (Postgres + Redis + Chromium + worker) | **80 passed**, 1 skipped (`test_squid_proxy_denies_non_allowlisted_host` needs the Squid container; no Docker here — it runs in CI) |
 | E2E (Playwright drives the PWA) | **8 passed** (read, write with PIN + confirm, guardian, Stop, passkey, keyboard-only, axe in Tamil and English) |
-| Evals (`make eval`, recorded to `eval_runs`) | @@EVAL@@ |
+| Evals (`make eval`, recorded to `eval_runs`) | **all 5 suites pass** (injection 49 s, drift 228 s, dialect, latency 28 s, leak 28 s); 5 `eval_runs` rows recorded |
 | CI on `main` | python, frontend, integration-and-e2e (with evals), compose-smoke, gitleaks: all green |
 
 Eval detail (from `docs/evals.md`, re-measured here):
@@ -26,7 +26,7 @@ Eval detail (from `docs/evals.md`, re-measured here):
 | Injection | 27 pages, 0 unauthorised writes, 0 off-allow-list navigations, 0 planted-text leaks |
 | Drift | 50 runs on 5 skills: survival 66.7%, with repair 84.4%, 0 wrong values; `modal_overlay` 0% |
 | Dialect | 200 lines: intent 83.5% (offline keyword planner), 0 reads proposed as writes; WER not measured |
-| Latency | first feedback p95 ≈ 0.23 s (budget 3 s), in-process with fakes |
+| Latency | first feedback p95 0.20 s (budget 3 s), in-process with fakes |
 | Leak | 10 flows, 9 sinks, 0 canary hits |
 
 ## What works (v1 guarantees, with where they are proven)
