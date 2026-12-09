@@ -20,6 +20,7 @@ from dataclasses import dataclass
 import httpx
 
 MAX_SECONDS = 120
+_AS_BYTES = 2 * 1024 * 1024 * 1024
 _MEDIA_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 
 
@@ -80,7 +81,9 @@ async def download(
 
 def _limits(max_out: int) -> None:  # pragma: no cover - runs in the child process
     resource.setrlimit(resource.RLIMIT_CPU, (20, 20))
-    resource.setrlimit(resource.RLIMIT_AS, (512 * 1024 * 1024, 512 * 1024 * 1024))
+    # Address space, not resident memory: ffmpeg maps many shared libraries, so the cap
+    # is generous; CPU time, output size and the wall-clock timeout bound the work.
+    resource.setrlimit(resource.RLIMIT_AS, (_AS_BYTES, _AS_BYTES))
     resource.setrlimit(resource.RLIMIT_FSIZE, (max_out, max_out))
     resource.setrlimit(resource.RLIMIT_NOFILE, (32, 32))
 
@@ -91,20 +94,24 @@ async def _ffmpeg(args: list[str], data: bytes, max_out: int, timeout_s: float) 
         "-hide_banner",
         "-loglevel",
         "error",
+        "-threads",
+        "1",
         *args,
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.PIPE,
         preexec_fn=lambda: _limits(max_out),
     )
     try:
-        out, _ = await asyncio.wait_for(proc.communicate(data), timeout=timeout_s)
+        out, err = await asyncio.wait_for(proc.communicate(data), timeout=timeout_s)
     except TimeoutError as e:
         proc.kill()
         await proc.wait()
         raise MediaError("transcode timed out") from e
     if proc.returncode != 0 or not out or len(out) > max_out:
-        raise MediaError("transcode failed")
+        # ffmpeg's own last line (format errors; it never echoes the audio) helps ops.
+        tail = err.decode(errors="replace").strip().splitlines()[-1:] if err else []
+        raise MediaError(f"transcode failed ({proc.returncode}): {' '.join(tail)[:160]}")
     return out
 
 
