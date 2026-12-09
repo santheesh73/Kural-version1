@@ -14,6 +14,7 @@ export interface Capabilities {
   dtmf: boolean;
   rich_buttons: boolean;
   secure_input: boolean;
+  app_links?: boolean;
 }
 
 export interface CaptchaSpec {
@@ -28,6 +29,14 @@ export interface ChannelIdentity {
   verified_at: string;
   verification_method: "link_code" | "guardian_assisted";
   status: "active" | "revoked";
+}
+
+export interface ChannelLinkView {
+  id: string;
+  channel: "whatsapp" | "phone";
+  last4: string | null;
+  linked_at: string;
+  method: "link_code" | "guardian_assisted";
 }
 
 export interface ChannelMessage {
@@ -49,6 +58,10 @@ export interface ConfirmRequest {
   confidence?: number | null;
   silence?: boolean;
   spoken?: boolean;
+}
+
+export interface ContinueView {
+  run_id: string;
 }
 
 export interface ExampleUtterances {
@@ -79,6 +92,12 @@ export interface LanguageInfo {
   name: Bilingual;
   native: string;
   available: boolean;
+}
+
+export interface LinkCodeView {
+  channel: "whatsapp" | "phone";
+  code: string;
+  expires_in_s: number;
 }
 
 export interface Locator {

@@ -26,6 +26,8 @@ _TA_NUMERALS = str.maketrans(
     "௦௧௨௩௪௫௬௭௮௯൦൧൨൩൪൫൬൭൮൯౦౧౨౩౪౫౬౭౮౯೦೧೨೩೪೫೬೭೮೯",
     "0123456789" * 4,
 )
+# Public name: Indic numerals (ta/ml/te/kn) → ASCII digits.
+NUMERALS = _TA_NUMERALS
 
 DIGIT_WORDS: dict[str, int] = {
     # English

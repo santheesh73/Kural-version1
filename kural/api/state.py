@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Protocol
@@ -13,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from kural.audit.store import DbAudit
 from kural.auth.otp import FakeOtpSender, OtpLimits, OtpSender
 from kural.auth.webauthn import Passkeys
+from kural.channels.whatsapp.adapter import WhatsAppAdapter
 from kural.core.clock import Clock, SystemClock
 from kural.core.config import Settings
 from kural.crypto.fields import FieldCipher
@@ -77,6 +79,10 @@ class AppState:
     stt: STT
     tts: TTS
     clock: Clock = field(default_factory=SystemClock)
+    # v2 channels. None when the WhatsApp channel isn't configured (webhooks then 503).
+    whatsapp: WhatsAppAdapter | None = None
+    # Background tasks (channel event followers), held so they aren't garbage-collected.
+    background: set[asyncio.Task[None]] = field(default_factory=set)
 
 
 def otp_limits(settings: Settings) -> OtpLimits:
@@ -109,6 +115,25 @@ def build_notifier(settings: Settings) -> Notifier:
         else None
     )
     return RoutingNotifier(push=push, whatsapp=wa)
+
+
+def build_whatsapp(settings: Settings, redis: Redis) -> WhatsAppAdapter | None:
+    """The WhatsApp channel needs all three: sender id, token and the webhook secret
+    (without the secret no delivery could be verified, so the channel stays off)."""
+    if not (
+        settings.whatsapp_phone_number_id
+        and settings.whatsapp_token
+        and settings.whatsapp_app_secret
+    ):
+        return None
+    return WhatsAppAdapter(
+        phone_number_id=settings.whatsapp_phone_number_id,
+        token=settings.whatsapp_token,
+        base_url=settings.whatsapp_api_base,
+        redis=redis,
+        pepper=settings.audit_pepper,
+        media_max_bytes=settings.whatsapp_media_max_bytes,
+    )
 
 
 def build_state(settings: Settings, sm: async_sessionmaker[AsyncSession]) -> AppState:
@@ -148,4 +173,5 @@ def build_state(settings: Settings, sm: async_sessionmaker[AsyncSession]) -> App
         stt=build_stt(settings),
         tts=build_tts(settings),
         clock=clock,
+        whatsapp=build_whatsapp(settings, redis),
     )

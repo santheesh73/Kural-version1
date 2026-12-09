@@ -11,6 +11,7 @@ from kural.api.routers import (
     admin,
     admin_skills,
     auth,
+    channels,
     dev_channels,
     files,
     guardian,
@@ -88,6 +89,7 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
         files.router,
         voice.router,
         dev_channels.router,
+        channels.router,
     ):
         app.include_router(r)
     return app

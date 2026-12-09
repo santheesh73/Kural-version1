@@ -152,7 +152,9 @@ def test_whatsapp_never_takes_a_secret_or_confirms_a_write(
     ref = _ref()
     _link(client, auth, "whatsapp", ref)
     _begin(client, "whatsapp", ref, "submit a meter check request", "channel")
-    got = _sync_until(client, "whatsapp", ref, "secret numbers", assurance="channel")
+    got = _sync_until(client, "whatsapp", ref, "type it safely", assurance="channel")
+    # A link to the PWA, never a request for the secret in chat.
+    assert any("/continue#l=" in m["text"] for m in got)
     assert all(m["kind"] != "secret" for m in got)  # never asked for in chat
     run_id = _latest_run()
 

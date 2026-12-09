@@ -150,6 +150,11 @@ export const listProfile = () => client.getProfile();
 export const setProfile = (field: string, value: string) => client.putProfile(field, { value });
 export const deleteProfile = (field: string) => client.deleteProfile(field);
 export const setOtpPhone = (phone: string) => client.setOtpPhone({ phone });
+// v2 channels: links never carry the number, only its last 4 digits.
+export const listChannels = () => client.myChannels();
+export const linkCode = (channel: "whatsapp" | "phone") => client.linkCode({ channel });
+export const unlinkChannel = (id: string) => client.unlink(id);
+export const continueInApp = (link: string) => client.continueInApp({ link });
 export const deleteAccount = () => client.deleteAccount({ confirm: true });
 // ------------------------------------------------------------------ helper (guardian)
 

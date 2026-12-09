@@ -53,6 +53,13 @@ def _setup_env() -> dict[str, str]:
             # The suite reuses one user for many runs; the limit itself is tested with
             # its own app in test_planner_api.py.
             "PLANNER_PER_MIN": "10000",
+            # v2 WhatsApp channel against a fake Graph API (tests/integration/
+            # test_whatsapp.py swaps in a mock transport; nothing leaves the machine).
+            "WHATSAPP_PHONE_NUMBER_ID": "pn-test",
+            "WHATSAPP_TOKEN": "graph-token-test",
+            "WHATSAPP_APP_SECRET": "wa-app-secret-test",
+            "WHATSAPP_VERIFY_TOKEN": "wa-verify-test",
+            "WHATSAPP_API_BASE": "https://graph.invalid/v21.0",
         }
     )
     os.environ.update(env)

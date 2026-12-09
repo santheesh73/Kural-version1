@@ -1,0 +1,11 @@
+{
+  "name": "kural_update_ready",
+  "category": "UTILITY",
+  "purpose": "Sent instead of a reply when WhatsApp's 24-hour customer-service window has closed. It carries no content: the user replies (any message reopens the window) and then hears the update.",
+  "parameters": [],
+  "body": {
+    "ta": "குரலிடமிருந்து உங்களுக்கு ஒரு செய்தி உள்ளது. கேட்க 'மீண்டும்' என்று பதில் அனுப்புங்கள்.",
+    "en": "Kural has an update for you. Reply 'repeat' to hear it."
+  },
+  "approval_status": "not_submitted"
+}

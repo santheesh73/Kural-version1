@@ -63,7 +63,11 @@ Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if neede
 - Channels (`kural/channels`) only translate I/O; decisions live in `kural/conversation`.
   Buttons/DTMF are inputs to the deterministic matcher, never a shortcut to a token. A
   channel that only knows the number (`assurance="channel"`) never confirms a write.
-  Never send signed (bearer) links over WhatsApp/phone. Log channel metadata only.
+  Never send signed (bearer) links over WhatsApp/phone; the only links a channel sends
+  are app links (`kural/conversation/app_link.py`: fragment id, owner's sign-in, single
+  use). Webhooks are verified (HMAC) before parsing; media is size-capped, sniffed and
+  decoded only in the limited ffmpeg child (`kural/channels/whatsapp/media.py`), never
+  stored. Log channel metadata only; store numbers only as `ref_hash` + last 4.
 - Skills changed in the admin app are signed only by `kural.skills.publishing` (API),
   after review by a *different* admin; never sign from the worker, repair or forge.
 - Repair/Forge input (drift snapshots, recordings) is untrusted page data: masked at
