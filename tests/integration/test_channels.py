@@ -280,3 +280,43 @@ async def _redis_get_opt(key: str) -> str | None:
         return v.decode() if v else None
     finally:
         await r.aclose()
+
+
+# ------------------------------------------------------------------ languages (v2 Phase 2)
+
+
+def test_unreviewed_language_on_a_channel_never_reaches_the_planner(
+    client: Any, auth: dict[str, str]
+) -> None:
+    import psycopg
+
+    ref = _ref()
+    _link(client, auth, "whatsapp", ref)
+    with psycopg.connect(ENV["DATABASE_URL"].replace("+asyncpg", "")) as c:
+        (before,) = c.execute("SELECT count(*) FROM runs").fetchone()
+    sent = _send(client, "whatsapp", ref, text="എന്റെ കറന്റ് ബിൽ എത്രയാണ്?")
+    assert len(sent) == 1
+    assert "Malayalam" in sent[0]["text"] or "மலையாளம்" in sent[0]["text"]
+    sent = _send(client, "whatsapp", ref, text="speak in Telugu")
+    assert "Telugu" in sent[0]["text"] or "தெலுங்கு" in sent[0]["text"]
+    with psycopg.connect(ENV["DATABASE_URL"].replace("+asyncpg", "")) as c:
+        (after,) = c.execute("SELECT count(*) FROM runs").fetchone()
+    assert after == before
+
+
+def test_language_list_and_preference(client: Any, auth: dict[str, str]) -> None:
+    langs = client.get("/me/languages", headers=auth).json()
+    assert [x["code"] for x in langs] == ["ta", "en", "ml", "te", "kn"]
+    assert {x["code"]: x["available"] for x in langs} == {
+        "ta": True,
+        "en": True,
+        "ml": False,
+        "te": False,
+        "kn": False,
+    }
+    assert langs[2]["native"] == "മലയാളം"
+    # An unreviewed language can't be chosen.
+    assert client.put("/me/lang", headers=auth, json={"lang": "ml"}).status_code == 409
+    assert client.put("/me/lang", headers=auth, json={"lang": "en"}).status_code == 204
+    assert client.get("/me", headers=auth).json()["lang"] == "en"
+    assert client.put("/me/lang", headers=auth, json={"lang": "ta"}).status_code == 204

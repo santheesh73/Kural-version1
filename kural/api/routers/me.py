@@ -31,11 +31,14 @@ from kural.contracts.account import (
     DeleteAccountRequest,
     DeletionQueued,
     DeviceInfo,
+    LanguageInfo,
     MeView,
     OtpSendRequest,
     ProfileFieldView,
+    SetLanguageRequest,
     SetProfileValue,
 )
+from kural.core import languages
 from kural.core.i18n import t
 from kural.db.models import Consent, Device, Run, Session, User, WebAuthnCredential
 from kural.executor.channels import k_cancel
@@ -59,11 +62,46 @@ async def me(
     return MeView(
         id=str(user.id),
         display_name=user.display_name,
-        lang="en" if user.lang == "en" else "ta",
+        # A stored preference for a language that is no longer available reads as Tamil.
+        lang=user.lang if languages.is_available(user.lang) else "ta",
         is_admin=user.is_admin,
         has_otp_phone=user.login_phone_hash is not None,
         consent_granted=await consent.has_current(s, user.id),
     )
+
+
+@router.get("/languages")
+async def list_languages(_: CurrentUser = Depends(current_user)) -> list[LanguageInfo]:
+    """All five languages, with whether each can be chosen yet (docs/languages.md)."""
+    out = [
+        LanguageInfo(code="ta", name=t("lang.name.ta"), native="தமிழ்", available=True),
+        LanguageInfo(code="en", name=t("lang.name.en"), native="English", available=True),
+    ]
+    for code in languages.EXTRA:
+        cat = languages.catalogue(code)
+        out.append(
+            LanguageInfo(
+                code=code,
+                name=languages.name_of(code),
+                native=cat.name["native"],
+                available=languages.is_available(code),
+            )
+        )
+    return out
+
+
+@router.put("/lang", status_code=204)
+async def set_language(
+    body: SetLanguageRequest,
+    u: CurrentUser = Depends(current_user),
+    s: AsyncSession = Depends(get_session),
+) -> None:
+    # An unreviewed language can't be chosen: its confirmations would be drafts.
+    if not languages.is_available(body.lang):
+        raise HTTPException(409, "language not available yet")
+    user = await _user(s, u)
+    user.lang = body.lang
+    await s.commit()
 
 
 @router.put("/otp-phone", status_code=202)

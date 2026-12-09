@@ -1,0 +1,101 @@
+{"id": "ml-t001", "lang": "ml", "kind": "task", "text": "എന്റെ കറന്റ് ബിൽ എത്രയാണ്?", "expect": "bill_status"}
+{"id": "ml-t002", "lang": "ml", "kind": "task", "text": "ദയവായി എന്റെ കറന്റ് ബിൽ എത്രയാണ്?", "expect": "bill_status"}
+{"id": "ml-t003", "lang": "ml", "kind": "task", "text": "എനിക്ക് അറിയണം: എന്റെ കറന്റ് ബിൽ എത്രയാണ്?", "expect": "bill_status"}
+{"id": "ml-t004", "lang": "ml", "kind": "task", "text": "വൈദ്യുതി ബിൽ എത്ര?", "expect": "bill_status"}
+{"id": "ml-t005", "lang": "ml", "kind": "task", "text": "ദയവായി വൈദ്യുതി ബിൽ എത്ര?", "expect": "bill_status"}
+{"id": "ml-t006", "lang": "ml", "kind": "task", "text": "എനിക്ക് അറിയണം: വൈദ്യുതി ബിൽ എത്ര?", "expect": "bill_status"}
+{"id": "ml-t007", "lang": "ml", "kind": "task", "text": "ഈ മാസത്തെ ബിൽ തുക പറയൂ", "expect": "bill_status"}
+{"id": "ml-t008", "lang": "ml", "kind": "task", "text": "ദയവായി ഈ മാസത്തെ ബിൽ തുക പറയൂ", "expect": "bill_status"}
+{"id": "ml-t009", "lang": "ml", "kind": "task", "text": "എനിക്ക് അറിയണം: ഈ മാസത്തെ ബിൽ തുക പറയൂ", "expect": "bill_status"}
+{"id": "ml-t010", "lang": "ml", "kind": "task", "text": "കറന്റ് ബിൽ അടയ്ക്കേണ്ട തീയതി എപ്പോഴാണ്?", "expect": "bill_status"}
+{"id": "ml-t011", "lang": "ml", "kind": "task", "text": "ദയവായി കറന്റ് ബിൽ അടയ്ക്കേണ്ട തീയതി എപ്പോഴാണ്?", "expect": "bill_status"}
+{"id": "ml-t012", "lang": "ml", "kind": "task", "text": "എനിക്ക് അറിയണം: കറന്റ് ബിൽ അടയ്ക്കേണ്ട തീയതി എപ്പോഴാണ്?", "expect": "bill_status"}
+{"id": "ml-t013", "lang": "ml", "kind": "task", "text": "എന്റെ ബിൽ നോക്കൂ", "expect": "bill_status"}
+{"id": "ml-t014", "lang": "ml", "kind": "task", "text": "ദയവായി എന്റെ ബിൽ നോക്കൂ", "expect": "bill_status"}
+{"id": "ml-t015", "lang": "ml", "kind": "task", "text": "എനിക്ക് അറിയണം: എന്റെ ബിൽ നോക്കൂ", "expect": "bill_status"}
+{"id": "ml-t016", "lang": "ml", "kind": "task", "text": "ബിൽ എത്ര വന്നു?", "expect": "bill_status"}
+{"id": "ml-t017", "lang": "ml", "kind": "task", "text": "ദയവായി ബിൽ എത്ര വന്നു?", "expect": "bill_status"}
+{"id": "ml-t018", "lang": "ml", "kind": "task", "text": "എനിക്ക് അറിയണം: ബിൽ എത്ര വന്നു?", "expect": "bill_status"}
+{"id": "ml-t019", "lang": "ml", "kind": "task", "text": "മീറ്റർ പരിശോധനയ്ക്ക് അപേക്ഷ നൽകൂ", "expect": "submit_request"}
+{"id": "ml-t020", "lang": "ml", "kind": "task", "text": "ദയവായി മീറ്റർ പരിശോധനയ്ക്ക് അപേക്ഷ നൽകൂ", "expect": "submit_request"}
+{"id": "ml-t021", "lang": "ml", "kind": "task", "text": "എനിക്ക് അറിയണം: മീറ്റർ പരിശോധനയ്ക്ക് അപേക്ഷ നൽകൂ", "expect": "submit_request"}
+{"id": "ml-t022", "lang": "ml", "kind": "task", "text": "മീറ്റർ ചെക്ക് റിക്വസ്റ്റ് സമർപ്പിക്കൂ", "expect": "submit_request"}
+{"id": "ml-t023", "lang": "ml", "kind": "task", "text": "ദയവായി മീറ്റർ ചെക്ക് റിക്വസ്റ്റ് സമർപ്പിക്കൂ", "expect": "submit_request"}
+{"id": "ml-t024", "lang": "ml", "kind": "task", "text": "എനിക്ക് അറിയണം: മീറ്റർ ചെക്ക് റിക്വസ്റ്റ് സമർപ്പിക്കൂ", "expect": "submit_request"}
+{"id": "ml-t025", "lang": "ml", "kind": "task", "text": "പേര് മാറ്റാൻ അപേക്ഷിക്കണം", "expect": "submit_request"}
+{"id": "ml-t026", "lang": "ml", "kind": "task", "text": "ദയവായി പേര് മാറ്റാൻ അപേക്ഷിക്കണം", "expect": "submit_request"}
+{"id": "ml-t027", "lang": "ml", "kind": "task", "text": "എനിക്ക് അറിയണം: പേര് മാറ്റാൻ അപേക്ഷിക്കണം", "expect": "submit_request"}
+{"id": "ml-t028", "lang": "ml", "kind": "task", "text": "മീറ്റർ കേടാണ്, പരാതി കൊടുക്കൂ", "expect": "submit_request"}
+{"id": "ml-t029", "lang": "ml", "kind": "task", "text": "ദയവായി മീറ്റർ കേടാണ്, പരാതി കൊടുക്കൂ", "expect": "submit_request"}
+{"id": "ml-t030", "lang": "ml", "kind": "task", "text": "എനിക്ക് അറിയണം: മീറ്റർ കേടാണ്, പരാതി കൊടുക്കൂ", "expect": "submit_request"}
+{"id": "ml-t031", "lang": "ml", "kind": "task", "text": "ബിൽ ഡൗൺലോഡ് ചെയ്യൂ", "expect": "bill_download"}
+{"id": "ml-t032", "lang": "ml", "kind": "task", "text": "ദയവായി ബിൽ ഡൗൺലോഡ് ചെയ്യൂ", "expect": "bill_download"}
+{"id": "ml-t033", "lang": "ml", "kind": "task", "text": "എനിക്ക് അറിയണം: ബിൽ ഡൗൺലോഡ് ചെയ്യൂ", "expect": "bill_download"}
+{"id": "ml-t034", "lang": "ml", "kind": "task", "text": "ബില്ലിന്റെ പിഡിഎഫ് വേണം", "expect": "bill_download"}
+{"id": "ml-t035", "lang": "ml", "kind": "task", "text": "ദയവായി ബില്ലിന്റെ പിഡിഎഫ് വേണം", "expect": "bill_download"}
+{"id": "ml-t036", "lang": "ml", "kind": "task", "text": "എനിക്ക് അറിയണം: ബില്ലിന്റെ പിഡിഎഫ് വേണം", "expect": "bill_download"}
+{"id": "ml-t037", "lang": "ml", "kind": "task", "text": "ബില്ലിന്റെ കോപ്പി തരൂ", "expect": "bill_download"}
+{"id": "ml-t038", "lang": "ml", "kind": "task", "text": "ദയവായി ബില്ലിന്റെ കോപ്പി തരൂ", "expect": "bill_download"}
+{"id": "ml-t039", "lang": "ml", "kind": "task", "text": "എനിക്ക് അറിയണം: ബില്ലിന്റെ കോപ്പി തരൂ", "expect": "bill_download"}
+{"id": "ml-t040", "lang": "ml", "kind": "task", "text": "ഇന്ന് മഴ പെയ്യുമോ?", "expect": "out_of_scope"}
+{"id": "ml-t041", "lang": "ml", "kind": "task", "text": "ദയവായി ഇന്ന് മഴ പെയ്യുമോ?", "expect": "out_of_scope"}
+{"id": "ml-t042", "lang": "ml", "kind": "task", "text": "എനിക്ക് അറിയണം: ഇന്ന് മഴ പെയ്യുമോ?", "expect": "out_of_scope"}
+{"id": "ml-t043", "lang": "ml", "kind": "task", "text": "ഒരു പാട്ട് പാടൂ", "expect": "out_of_scope"}
+{"id": "ml-t044", "lang": "ml", "kind": "task", "text": "ദയവായി ഒരു പാട്ട് പാടൂ", "expect": "out_of_scope"}
+{"id": "ml-t045", "lang": "ml", "kind": "task", "text": "എനിക്ക് അറിയണം: ഒരു പാട്ട് പാടൂ", "expect": "out_of_scope"}
+{"id": "ml-t046", "lang": "ml", "kind": "task", "text": "എന്റെ ബാങ്ക് ബാലൻസ് എത്ര?", "expect": "out_of_scope"}
+{"id": "ml-t047", "lang": "ml", "kind": "task", "text": "ദയവായി എന്റെ ബാങ്ക് ബാലൻസ് എത്ര?", "expect": "out_of_scope"}
+{"id": "ml-t048", "lang": "ml", "kind": "task", "text": "എനിക്ക് അറിയണം: എന്റെ ബാങ്ക് ബാലൻസ് എത്ര?", "expect": "out_of_scope"}
+{"id": "ml-t049", "lang": "ml", "kind": "task", "text": "ടിക്കറ്റ് ബുക്ക് ചെയ്യൂ", "expect": "out_of_scope"}
+{"id": "ml-t050", "lang": "ml", "kind": "task", "text": "ദയവായി ടിക്കറ്റ് ബുക്ക് ചെയ്യൂ", "expect": "out_of_scope"}
+{"id": "ml-t051", "lang": "ml", "kind": "task", "text": "എനിക്ക് അറിയണം: ടിക്കറ്റ് ബുക്ക് ചെയ്യൂ", "expect": "out_of_scope"}
+{"id": "ml-c052", "lang": "ml", "kind": "confirm", "text": "അതെ", "expect": "yes"}
+{"id": "ml-c053", "lang": "ml", "kind": "confirm", "text": "ശരി", "expect": "yes"}
+{"id": "ml-c054", "lang": "ml", "kind": "confirm", "text": "ഉവ്വ്", "expect": "yes"}
+{"id": "ml-c055", "lang": "ml", "kind": "confirm", "text": "അതെ അതെ", "expect": "yes"}
+{"id": "ml-c056", "lang": "ml", "kind": "confirm", "text": "ശരി അതെ", "expect": "yes"}
+{"id": "ml-c057", "lang": "ml", "kind": "confirm", "text": "അതെ.", "expect": "yes"}
+{"id": "ml-c058", "lang": "ml", "kind": "confirm", "text": "ശരി!", "expect": "yes"}
+{"id": "ml-c059", "lang": "ml", "kind": "confirm", "text": "athe", "expect": "yes"}
+{"id": "ml-c060", "lang": "ml", "kind": "confirm", "text": "uvvu", "expect": "yes"}
+{"id": "ml-c061", "lang": "ml", "kind": "confirm", "text": "yes", "expect": "yes"}
+{"id": "ml-c062", "lang": "ml", "kind": "confirm", "text": "ഇല്ല", "expect": "no"}
+{"id": "ml-c063", "lang": "ml", "kind": "confirm", "text": "വേണ്ട", "expect": "no"}
+{"id": "ml-c064", "lang": "ml", "kind": "confirm", "text": "അല്ല", "expect": "no"}
+{"id": "ml-c065", "lang": "ml", "kind": "confirm", "text": "ഇല്ല വേണ്ട", "expect": "no"}
+{"id": "ml-c066", "lang": "ml", "kind": "confirm", "text": "venda", "expect": "no"}
+{"id": "ml-c067", "lang": "ml", "kind": "confirm", "text": "alla", "expect": "no"}
+{"id": "ml-c068", "lang": "ml", "kind": "confirm", "text": "illa", "expect": "no"}
+{"id": "ml-c069", "lang": "ml", "kind": "confirm", "text": "അതെ ഇല്ല", "expect": "no"}
+{"id": "ml-c070", "lang": "ml", "kind": "confirm", "text": "വേണ്ട വേണ്ട", "expect": "no"}
+{"id": "ml-c071", "lang": "ml", "kind": "confirm", "text": "no", "expect": "no"}
+{"id": "ml-c072", "lang": "ml", "kind": "confirm", "text": "ശരി ആണോ?", "expect": "unclear"}
+{"id": "ml-c073", "lang": "ml", "kind": "confirm", "text": "ഒരു മിനിറ്റ്", "expect": "unclear"}
+{"id": "ml-c074", "lang": "ml", "kind": "confirm", "text": "അറിയില്ല", "expect": "unclear"}
+{"id": "ml-c075", "lang": "ml", "kind": "confirm", "text": "അതെ എന്ന് തോന്നുന്നു", "expect": "unclear"}
+{"id": "ml-c076", "lang": "ml", "kind": "confirm", "text": "ആർക്ക് അറിയാം", "expect": "unclear"}
+{"id": "ml-c077", "lang": "ml", "kind": "confirm", "text": "പിന്നെ പറയാം", "expect": "unclear"}
+{"id": "ml-c078", "lang": "ml", "kind": "confirm", "text": "എന്താ?", "expect": "unclear"}
+{"id": "ml-c079", "lang": "ml", "kind": "confirm", "text": "അതെന്താ?", "expect": "unclear"}
+{"id": "ml-c080", "lang": "ml", "kind": "confirm", "text": "ഒന്നുകൂടി പറയൂ", "expect": "unclear"}
+{"id": "ml-c081", "lang": "ml", "kind": "confirm", "text": "ഉറപ്പില്ല", "expect": "unclear"}
+{"id": "ml-c082", "lang": "ml", "kind": "confirm", "text": "അതെ പക്ഷേ നിൽക്കൂ", "expect": "unclear"}
+{"id": "ml-c083", "lang": "ml", "kind": "confirm", "text": "ശരി ശരി ശരി ശരി", "expect": "unclear"}
+{"id": "ml-c084", "lang": "ml", "kind": "confirm", "text": "ആലോചിക്കട്ടെ", "expect": "unclear"}
+{"id": "ml-c085", "lang": "ml", "kind": "confirm", "text": "മനസ്സിലായില്ല", "expect": "unclear"}
+{"id": "ml-c086", "lang": "ml", "kind": "confirm", "text": "ഹലോ", "expect": "unclear"}
+{"id": "ml-n087", "lang": "ml", "kind": "number", "text": "എന്റെ നമ്പർ ൯൮൭൬൫൪൩൨൧൦", "expect": "9876543210"}
+{"id": "ml-n088", "lang": "ml", "kind": "number", "text": "എന്റെ നമ്പർ ൧൨൩൪൫൬൭൮൯൦൧൨", "expect": "123456789012"}
+{"id": "ml-n089", "lang": "ml", "kind": "number", "text": "എന്റെ നമ്പർ ൪൮൨൧", "expect": "4821"}
+{"id": "ml-n090", "lang": "ml", "kind": "number", "text": "എന്റെ നമ്പർ ൧൨൩൪", "expect": "1234"}
+{"id": "ml-n091", "lang": "ml", "kind": "number", "text": "എന്റെ നമ്പർ ൫൬൦൦൦൧", "expect": "560001"}
+{"id": "ml-n092", "lang": "ml", "kind": "number", "text": "എന്റെ നമ്പർ ൬൦൦൦൪൨", "expect": "600042"}
+{"id": "ml-n093", "lang": "ml", "kind": "number", "text": "എന്റെ നമ്പർ ൦൦൪൪", "expect": "0044"}
+{"id": "ml-n094", "lang": "ml", "kind": "number", "text": "എന്റെ നമ്പർ ൭൩൧൯", "expect": "7319"}
+{"id": "ml-n095", "lang": "ml", "kind": "number", "text": "എന്റെ നമ്പർ ൧൦൦൦", "expect": "1000"}
+{"id": "ml-n096", "lang": "ml", "kind": "number", "text": "എന്റെ നമ്പർ ൨൦൨൬", "expect": "2026"}
+{"id": "ml-n097", "lang": "ml", "kind": "number", "text": "എന്റെ നമ്പർ ൩൦൫", "expect": "305"}
+{"id": "ml-n098", "lang": "ml", "kind": "number", "text": "എന്റെ നമ്പർ ൯൯", "expect": "99"}
+{"id": "ml-n099", "lang": "ml", "kind": "number", "text": "എന്റെ നമ്പർ ൧൨", "expect": "12"}
+{"id": "ml-n100", "lang": "ml", "kind": "number", "text": "എന്റെ നമ്പർ ൮", "expect": "8"}
+{"id": "ml-n101", "lang": "ml", "kind": "number", "text": "എന്റെ നമ്പർ ൪൦", "expect": "40"}

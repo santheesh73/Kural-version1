@@ -35,6 +35,8 @@ The typed TS client is generated from the OpenAPI schema (`make gen-types` →
 | `GET /me/profile`, `PUT /me/profile/{field}`, `DELETE /me/profile/{field}` | values go in, only `last4` comes out; PUT needs re-auth |
 | `GET/POST /me/consent`, `POST /me/consent/withdraw` | grant must name the current version; withdraw is never gated |
 | `POST /me/delete {confirm: true}` | re-auth; withdraws consent, cancels runs, signs out everywhere, queues erasure |
+| `GET /me/languages` | all five languages with `available` (ml/te/kn stay false until reviewed; see `docs/languages.md`) |
+| `PUT /me/lang {lang}` | set the preferred language; `409` for a language that isn't reviewed |
 
 ## Runs
 

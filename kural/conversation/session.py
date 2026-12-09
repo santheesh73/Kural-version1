@@ -39,6 +39,7 @@ from kural.contracts.channel import Assurance, ChannelMessage
 from kural.contracts.common import Bilingual
 from kural.contracts.run import ConfirmRequest, StartRunRequest
 from kural.conversation import engine
+from kural.core import languages
 from kural.core.i18n import pick, t
 from kural.db.models import ChannelMessageRow
 from kural.executor.channels import k_events
@@ -69,6 +70,8 @@ class ConvState:
     seen: int = 0
     # The last thing said, for "repeat" (Guard read-backs are masked; never a secret).
     last: list[dict[str, Any]] = field(default_factory=list)
+    # The user asked for a language: per-turn detection no longer changes it.
+    lang_locked: bool = False
 
     def reset_run(self) -> None:
         self.phase, self.run_id, self.step_id, self.seen = "listening", None, None, 0
@@ -181,6 +184,9 @@ async def _turn(
         return await _stop(st, s, state, user_id)
     if state.phase == "confirming" and state.run_id and state.step_id:
         return await _confirm_turn(st, s, msg, words, state, user_id, assurance)
+    lang_reply = _language_turn(words, state)
+    if lang_reply is not None:
+        return lang_reply
     if state.run_id is not None:
         # A run is going and isn't waiting for this person: nothing new starts.
         return [Reply("say", t("channel.still_working"))]
@@ -208,6 +214,29 @@ async def _turn(
     else:
         state.dialog_id, state.phase = None, "listening"
     return [Reply("say", resp.say)] if resp.say else []
+
+
+def _language_turn(words: str, state: ConvState) -> list[Reply] | None:
+    """Language requests and per-turn detection (docs/languages.md).
+
+    A language that isn't reviewed yet is never used: the user is told, in Tamil and
+    English, and the text is not sent to the planner (it can't be served safely).
+    """
+    if not words:
+        return None
+    req = languages.language_request(words)
+    if req is not None:
+        if req == "ta" or req == "en":
+            state.lang, state.lang_locked = req, True
+            return [Reply("say", t("lang.switched"))]
+        # Rendering a reviewed extra language on a channel arrives with its review.
+        return [Reply("say", languages.unavailable_message(req))]
+    script = languages.detect_script(words)
+    if script is not None and script != "ta" and script != "en":
+        return [Reply("say", languages.unavailable_message(script))]
+    if script == "ta" and not state.lang_locked:
+        state.lang = "ta"
+    return None
 
 
 async def _stop(st: AppState, s: AsyncSession, state: ConvState, user_id: uuid.UUID) -> list[Reply]:

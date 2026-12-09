@@ -57,6 +57,9 @@ Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if neede
 - Secrets: client → `POST /runs/{id}/steps/{step}/secret` (or, on a phone call at PIN
   assurance, DTMF digits) → `kural.conversation.engine.store_secret` → Redis (30 s TTL) →
   executor GETDEL → typed. No other path. Never take a secret from chat text or speech.
+- Languages: Malayalam/Telugu/Kannada text lives in `kural/core/translations/*.json` with a
+  review status. Never use, or mark reviewed, a translation outside the Forge review; never
+  let a draft yes-word confirm or a draft string reach a user (`kural/core/languages.py`).
 - Channels (`kural/channels`) only translate I/O; decisions live in `kural/conversation`.
   Buttons/DTMF are inputs to the deterministic matcher, never a shortcut to a token. A
   channel that only knows the number (`assurance="channel"`) never confirms a write.

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 
+from kural.core.languages import EXTRA, TranslationUnavailableError, catalogue, is_available
 from kural.guard.readback import digits_spoken
 
 __all__ = ["amount_words", "cardinal", "digits_spoken", "prepare_for_speech", "speak_amount"]
@@ -160,6 +161,15 @@ def amount_words(amount: str, lang: str) -> str:
     if lang == "ta":
         out = f"{cardinal(r, 'ta')} ரூபாய்"
         return out + (f" {cardinal(p, 'ta')} பைசா" if p else "")
+    if lang in EXTRA:
+        # Malayalam/Telugu/Kannada cardinals need native review of their own; until
+        # then amounts are said digit by digit, which can't be misheard as another
+        # amount. Digit and currency words are reviewed-only (raises otherwise).
+        cat = catalogue(lang)
+        if not is_available(lang) or cat.currency_status != "reviewed":
+            raise TranslationUnavailableError(f"{lang} amounts are not reviewed")
+        out = f"{digits_spoken(str(r), lang)} {cat.rupees}"
+        return out + (f" {digits_spoken(f'{p:02d}', lang)} {cat.paise}" if p else "")
     out = f"{cardinal(r, 'en')} rupees"
     return out + (f" and {cardinal(p, 'en')} paise" if p else "")
 

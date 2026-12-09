@@ -63,12 +63,38 @@ export interface ExtractSpec {
   max_len?: number;
 }
 
+export interface FormSection {
+  id: string;
+  title: Multilingual;
+  fields: Array<string>;
+}
+
+export interface FormSpec {
+  sections: Array<FormSection>;
+  guardian_required?: boolean;
+}
+
+export interface LanguageInfo {
+  code: "ta" | "en" | "ml" | "te" | "kn";
+  name: Bilingual;
+  native: string;
+  available: boolean;
+}
+
 export interface Locator {
   role?: string | null;
   name?: string | null;
   label?: string | null;
   text?: string | null;
   placeholder?: string | null;
+}
+
+export interface Multilingual {
+  ta: string;
+  en: string;
+  ml?: string | null;
+  te?: string | null;
+  kn?: string | null;
 }
 
 export interface PlannerProposal {
@@ -163,6 +189,7 @@ export interface SecretRequest {
 }
 
 export interface Skill {
+  schema_version?: 1 | 2;
   id: string;
   version: number;
   title: Bilingual;
@@ -175,8 +202,15 @@ export interface Skill {
   slots?: Record<string, SlotSpec>;
   steps: Array<Step>;
   extract?: Record<string, ExtractSpec>;
-  speak: Bilingual;
-  on_failure: Bilingual;
+  speak: Multilingual;
+  on_failure: Multilingual;
+  languages?: Array<"ta" | "en" | "ml" | "te" | "kn">;
+  reminder_hints?: Array<string>;
+  contributors?: Array<string>;
+  reviewers?: Array<string>;
+  test_fixtures?: Array<string>;
+  form?: FormSpec | null;
+  explore_origin?: string | null;
 }
 
 export interface SlotSpec {

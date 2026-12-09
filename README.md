@@ -71,7 +71,10 @@ REST + WebSocket. See [docs/architecture.md](docs/architecture.md),
 v2 adds WhatsApp and phone-call channels, a document reader, reminders, a form
 copilot, a community Skill Forge, Malayalam/Telugu/Kannada, local-only mode, accessibility
 reports and a read-only explore mode. Baseline: [docs/v2-baseline.md](docs/v2-baseline.md);
-plan and open decisions: [docs/v2-plan.md](docs/v2-plan.md).
+plan and open decisions: [docs/v2-plan.md](docs/v2-plan.md). Built so far: one
+conversation engine for every channel ([docs/channels.md](docs/channels.md)) and the
+language foundation, with Malayalam, Telugu and Kannada blocked until native review
+([docs/languages.md](docs/languages.md)).
 
 ## Roadmap ideas from v1
 1. **WhatsApp voice channel**: send a voice note, get the answer back, with the same

@@ -8,6 +8,7 @@ from datetime import datetime
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -371,6 +372,40 @@ class ChannelMessageRow(Base):
     provider_msg_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
     received_at: Mapped[datetime] = _ts()
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class SkillTranslation(Base):
+    """One skill text (``speak``, ``on_failure``, a slot's ``ask``…) in Malayalam, Telugu or
+    Kannada. Machine or volunteer drafts start ``pending_review``; a native speaker who
+    did not draft it reviews it in the Forge (v2 Phase 8). Only reviewed text can go into
+    a signed skill's ``languages``/``speak``."""
+
+    __tablename__ = "skill_translations"
+    __table_args__ = (
+        UniqueConstraint(
+            "skill_id", "skill_version", "lang", "field", name="uq_skill_translations_field"
+        ),
+        CheckConstraint(
+            "reviewed_by IS NULL OR drafted_by IS NULL OR reviewed_by <> drafted_by",
+            name="ck_skill_translations_not_self_reviewed",
+        ),
+        CheckConstraint(
+            "status IN ('pending_review', 'reviewed', 'rejected')",
+            name="ck_skill_translations_status",
+        ),
+        CheckConstraint("lang IN ('ml', 'te', 'kn')", name="ck_skill_translations_lang"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    skill_id: Mapped[str] = mapped_column(String(64), index=True)
+    skill_version: Mapped[int] = mapped_column(Integer)
+    lang: Mapped[str] = mapped_column(String(2))
+    field: Mapped[str] = mapped_column(String(128))
+    text: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16), default="pending_review", index=True)
+    drafted_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _ts()
 
 
 class UsageQuota(Base):

@@ -1,0 +1,131 @@
+{
+  "lang": "ml",
+  "_note": "Machine-drafted. Every entry stays pending_review (and is blocked from use by kural.core.languages) until a native speaker reviews it in the Forge. Do not edit status by hand.",
+  "name": {
+    "native": "മലയാളം",
+    "ta": "மலையாளம்",
+    "en": "Malayalam"
+  },
+  "script": [
+    3328,
+    3455
+  ],
+  "messages": {
+    "confirm.ask_yes_no": {
+      "text": "ദയവായി അതെ അല്ലെങ്കിൽ ഇല്ല എന്ന് മാത്രം പറയൂ.",
+      "status": "pending_review"
+    },
+    "confirm.gave_up": {
+      "text": "വ്യക്തമായ 'അതെ' കിട്ടിയില്ല, അതിനാൽ ഞാൻ ഒന്നും സമർപ്പിച്ചിട്ടില്ല.",
+      "status": "pending_review"
+    },
+    "confirm.say_yes_again": {
+      "text": "ഉറപ്പാക്കാൻ, ദയവായി ഒരിക്കൽ കൂടി 'അതെ' എന്ന് പറയൂ.",
+      "status": "pending_review"
+    },
+    "confirm.silence": {
+      "text": "ഞാൻ ഒന്നും കേട്ടില്ല. ദയവായി അതെ അല്ലെങ്കിൽ ഇല്ല എന്ന് പറയൂ.",
+      "status": "pending_review"
+    },
+    "run.cancelled": {
+      "text": "ശരി, ഞാൻ നിർത്തി.",
+      "status": "pending_review"
+    },
+    "run.not_confirmed": {
+      "text": "നിങ്ങൾ സ്ഥിരീകരിച്ചില്ല, അതിനാൽ ഞാൻ ഒന്നും ചെയ്തില്ല.",
+      "status": "pending_review"
+    },
+    "run.sent_unconfirmed": {
+      "text": "നിങ്ങളുടെ അപേക്ഷ അയച്ചിട്ടുണ്ടാകാം, പക്ഷേ വെബ്സൈറ്റിൽ നിന്ന് സ്ഥിരീകരണം വായിക്കാൻ കഴിഞ്ഞില്ല. വീണ്ടും ശ്രമിക്കുന്നതിന് മുമ്പ് ദയവായി രസീത് പരിശോധിക്കൂ.",
+      "status": "pending_review"
+    },
+    "guardian.waiting": {
+      "text": "നിങ്ങളുടെ സഹായി അംഗീകരിക്കുന്നതിനായി കാത്തിരിക്കുന്നു.",
+      "status": "pending_review"
+    },
+    "guardian.approved": {
+      "text": "നിങ്ങളുടെ സഹായി അംഗീകരിച്ചു. തുടരുന്നു.",
+      "status": "pending_review"
+    },
+    "guardian.denied": {
+      "text": "നിങ്ങളുടെ സഹായി വേണ്ട എന്ന് പറഞ്ഞു. ഞാൻ ഒന്നും ചെയ്തില്ല.",
+      "status": "pending_review"
+    },
+    "guardian.none": {
+      "text": "ഇതിന് നിങ്ങളുടെ സഹായിയുടെ അംഗീകാരം വേണം, പക്ഷേ നിങ്ങൾ ഒരു സഹായിയെ ചേർത്തിട്ടില്ല, അതിനാൽ ഞാൻ ഒന്നും ചെയ്തില്ല.",
+      "status": "pending_review"
+    },
+    "guardian.not_sent": {
+      "text": "നിങ്ങളുടെ സഹായിയെ ബന്ധപ്പെടാൻ കഴിഞ്ഞില്ല, അതിനാൽ ഞാൻ ഒന്നും ചെയ്തില്ല.",
+      "status": "pending_review"
+    },
+    "dialog.did_you_mean": {
+      "text": "നിങ്ങൾക്ക് വേണ്ടത്: {title}? ദയവായി അതെ അല്ലെങ്കിൽ ഇല്ല എന്ന് പറയൂ.",
+      "status": "pending_review"
+    },
+    "dialog.use_saved": {
+      "text": "{last4} ൽ അവസാനിക്കുന്ന നിങ്ങളുടെ സേവ് ചെയ്ത നമ്പർ ഉപയോഗിക്കട്ടെ?",
+      "status": "pending_review"
+    },
+    "channel.confirm_elsewhere": {
+      "text": "ഇത് സമർപ്പിക്കാൻ, ദയവായി കുറൾ ആപ്പിലോ നിങ്ങളുടെ സഹായി വഴിയോ സ്ഥിരീകരിക്കൂ. ഇവിടെ 'അതെ' എന്ന് പറഞ്ഞാൽ മതിയാകില്ല.",
+      "status": "pending_review"
+    },
+    "channel.secret_elsewhere": {
+      "text": "രഹസ്യ നമ്പറുകൾ ഇവിടെ അയക്കരുത്. കുറൾ ആപ്പിൽ സുരക്ഷിതമായി നൽകൂ, അല്ലെങ്കിൽ സഹായിയോട് ചോദിക്കൂ.",
+      "status": "pending_review"
+    },
+    "error.generic": {
+      "text": "ക്ഷമിക്കണം, എന്തോ തെറ്റ് സംഭവിച്ചു.",
+      "status": "pending_review"
+    },
+    "dialog.no_match": {
+      "text": "ക്ഷമിക്കണം, എനിക്ക് മനസ്സിലായില്ല.",
+      "status": "pending_review"
+    }
+  },
+  "readback": {
+    "ending_in": {
+      "text": "അവസാന നാല് അക്കങ്ങൾ",
+      "status": "pending_review"
+    }
+  },
+  "digits": {
+    "words": [
+      "പൂജ്യം",
+      "ഒന്ന്",
+      "രണ്ട്",
+      "മൂന്ന്",
+      "നാല്",
+      "അഞ്ച്",
+      "ആറ്",
+      "ഏഴ്",
+      "എട്ട്",
+      "ഒമ്പത്"
+    ],
+    "status": "pending_review"
+  },
+  "currency": {
+    "rupees": "രൂപ",
+    "paise": "പൈസ",
+    "status": "pending_review"
+  },
+  "confirm_words": {
+    "yes": [
+      "അതെ",
+      "ശരി",
+      "ഉവ്വ്",
+      "athe",
+      "sheri",
+      "uvvu"
+    ],
+    "no": [
+      "ഇല്ല",
+      "വേണ്ട",
+      "അല്ല",
+      "venda",
+      "alla"
+    ],
+    "status": "pending_review"
+  }
+}
