@@ -3,7 +3,15 @@ import { getEvals, type EvalRunRow } from "../api";
 import { Panel } from "./ui";
 
 /** The suites `make eval` runs, in the order the dashboard shows them. */
-const SUITES = ["injection", "drift", "dialect", "latency", "leak"] as const;
+const SUITES = [
+  "injection",
+  "drift",
+  "dialect",
+  "latency",
+  "leak",
+  "languages",
+  "telephony",
+] as const;
 
 const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
 const pct = (v: unknown) => {
@@ -54,6 +62,23 @@ function headline(e: EvalRunRow): [string, string][] {
         ["Sinks", Array.isArray(m.sinks) ? m.sinks.join(", ") : "—"],
         ["Canary hits (bar: 0)", Array.isArray(m.hits) ? String(m.hits.length) : "—"],
       ];
+    case "languages":
+      return [
+        ["False yes, all languages (bar: 0)", String(m.false_yes_total ?? "—")],
+        ["Languages available (rest await native review)", `${m.languages_available ?? "—"}/3`],
+      ];
+    case "telephony": {
+      const codec = obj(m.codec);
+      const vad = obj(m.vad);
+      const keypad = obj(m.keypad);
+      const by = obj(vad.utterances_by_snr);
+      return [
+        ["μ-law codec SNR (bar: 30 dB)", `${num(codec.ulaw_snr_db) ?? "—"} dB`],
+        ["Utterances found at 10 dB line noise", `${by["10dB"] ?? "—"}/${vad.expected ?? "—"}`],
+        ["Noise heard as speech (bar: 0)", String(vad.noise_only_utterances ?? "—")],
+        ["Keypad false yes (bar: 0)", String(keypad.false_yes ?? "—")],
+      ];
+    }
     default:
       return [];
   }

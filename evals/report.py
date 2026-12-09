@@ -68,6 +68,14 @@ def render_markdown(results: list[SuiteResult], stamp: str, sha: str | None) -> 
                 "unreviewed tasks gated before the planner "
                 f"{_pct(100 * min(x['tasks_gated'] or 0 for x in per.values()))}"
             )
+        elif r.suite == "telephony":
+            vad = m["vad"]["utterances_by_snr"]
+            head = (
+                f"μ-law {m['codec']['ulaw_snr_db']} dB SNR; VAD "
+                + ", ".join(f"{k} {v}/{m['vad']['expected']}" for k, v in vad.items())
+                + f", noise-only {m['vad']['noise_only_utterances']}; keypad "
+                f"{m['keypad']['inputs']} inputs, **{m['keypad']['false_yes']} false yes**"
+            )
         else:
             head = ""
         out.append(

@@ -43,7 +43,11 @@ class HardeningMiddleware(BaseHTTPMiddleware):
             if len(body) > self.max_bytes:
                 return JSONResponse({"detail": "request too large"}, status_code=413)
             ctype = request.headers.get("content-type", "")
-            if body and not ctype.startswith("application/json"):
+            # Telephony providers post forms; those routes verify a signature first.
+            form_ok = request.url.path.startswith("/channels/phone/") and ctype.startswith(
+                "application/x-www-form-urlencoded"
+            )
+            if body and not ctype.startswith("application/json") and not form_ok:
                 return JSONResponse({"detail": "JSON only"}, status_code=415)
         resp = await call_next(request)
         for k, v in SECURITY_HEADERS.items():

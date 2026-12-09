@@ -113,3 +113,13 @@ class ContinueRequest(Strict):
 
 class ContinueView(Strict):
     run_id: str
+
+
+class PhonePinStatus(Strict):
+    set: bool
+    locked: bool
+
+
+class SetPhonePinRequest(Strict):
+    # Checked again server-side (weak PINs refused); never logged or echoed.
+    pin: str = Field(pattern=r"^\d{4,6}$")

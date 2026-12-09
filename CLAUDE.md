@@ -68,6 +68,12 @@ Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if neede
   use). Webhooks are verified (HMAC) before parsing; media is size-capped, sniffed and
   decoded only in the limited ffmpeg child (`kural/channels/whatsapp/media.py`), never
   stored. Log channel metadata only; store numbers only as `ref_hash` + last 4.
+- Phone calls: the caller number comes only from a signature-checked answer webhook, and
+  the media socket only opens with its single-use stream token. Nothing personal runs
+  before the Argon2id phone PIN. Link codes, PINs and secrets are keyed, never spoken: no
+  STT in those stages. Phone secrets stay off unless the provider keeps DTMF out of
+  recordings (D4). Never ask a provider to record a call. Every call path must respect
+  the cost limits in `kural/conversation/call.py`.
 - Skills changed in the admin app are signed only by `kural.skills.publishing` (API),
   after review by a *different* admin; never sign from the worker, repair or forge.
 - Repair/Forge input (drift snapshots, recordings) is untrusted page data: masked at

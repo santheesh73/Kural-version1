@@ -99,6 +99,8 @@ class ConvState:
 
     # Set when this address was just unlinked: its state is deleted, not saved.
     unlinked: bool = False
+    # Speech rate on calls and voice notes ("slower" / DTMF 0 lowers it).
+    rate: float = 1.0
 
     def reset_run(self) -> None:
         self.phase, self.run_id, self.step_id, self.seen = "listening", None, None, 0
@@ -163,7 +165,9 @@ def _words(msg: ChannelMessage, phase: Phase) -> str:
     if msg.kind == "button" and msg.button is not None:
         return msg.button
     if msg.kind == "dtmf" and msg.dtmf is not None:
-        if phase in ("confirming", "unlinking"):
+        # 1/2 answer any yes/no question (a read-back, "use your saved number?", unlink);
+        # they are only words for the deterministic matcher.
+        if phase in ("confirming", "unlinking", "clarifying"):
             return _DTMF_WORDS.get(msg.dtmf, msg.dtmf)
         return _DTMF_COMMANDS.get(msg.dtmf, "")
     return (msg.text or "").strip()
@@ -200,7 +204,9 @@ async def handle(
     else:
         await save(st, adapter.name, ref_h, state)
     await s.commit()
-    await deliver(st, s, adapter, msg.channel_user_ref, ref_h, user_id, state.lang, replies)
+    await deliver(
+        st, s, adapter, msg.channel_user_ref, ref_h, user_id, state.lang, replies, state.rate
+    )
     return replies
 
 
@@ -221,7 +227,8 @@ async def _turn(
     words = _words(msg, state.phase)
     command = detect(words) if words else None
     if command in ("repeat", "slower"):
-        # Speaking rate per channel arrives with the phone channel; repeat for now.
+        if command == "slower":
+            state.rate = max(0.7, round(state.rate - 0.15, 2))
         return [Reply(r["kind"], Bilingual(**r["say"])) for r in state.last]
     if command == "stop" and state.run_id is not None:
         return await _stop(st, s, state, user_id)
@@ -400,7 +407,7 @@ async def sync(
         state.last = [{"kind": r.kind, "say": r.say.model_dump()} for r in replies]
     await save(st, adapter.name, ref_h, state)
     await s.commit()
-    await deliver(st, s, adapter, channel_user_ref, ref_h, user_id, state.lang, replies)
+    await deliver(st, s, adapter, channel_user_ref, ref_h, user_id, state.lang, replies, state.rate)
     return replies
 
 
@@ -490,9 +497,14 @@ async def deliver(
     user_id: uuid.UUID,
     lang: Lang,
     replies: list[Reply],
+    rate: float = 1.0,
 ) -> None:
     for r in replies:
         text = pick(r.say, lang)
+        if adapter.capabilities.dtmf and r.kind in ("confirm", "secret"):
+            # On a call, say which keys answer (the keys are words for the matcher).
+            hint = "phone.confirm_keys" if r.kind == "confirm" else "phone.secret_keys"
+            text = f"{text} {pick(t(hint), lang)}"
         if r.kind == "confirm":
             await adapter.request_confirmation(channel_user_ref, text, lang)
         elif r.kind == "secret":
@@ -500,7 +512,7 @@ async def deliver(
         else:
             await adapter.send_text(channel_user_ref, text, lang)
         if adapter.capabilities.audio_out and st.tts is not None:
-            speech = await st.tts.synthesize(text, lang)
+            speech = await st.tts.synthesize(text, lang, rate)
             await adapter.send_audio(channel_user_ref, speech.audio, speech.content_type)
         await log_message(st, s, adapter, ref_h, user_id, "out", "text", lang)
     if replies:

@@ -60,6 +60,9 @@ def _setup_env() -> dict[str, str]:
             "WHATSAPP_APP_SECRET": "wa-app-secret-test",
             "WHATSAPP_VERIFY_TOKEN": "wa-verify-test",
             "WHATSAPP_API_BASE": "https://graph.invalid/v21.0",
+            # v2 phone channel through the dev/test fake provider (Twilio's stream format).
+            "TELEPHONY_PROVIDER": "fake",
+            "PHONE_SILENCE_PROMPT_S": "30",
         }
     )
     os.environ.update(env)

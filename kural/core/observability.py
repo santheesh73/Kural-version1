@@ -56,3 +56,8 @@ def setup_tracing(service: str, endpoint: str) -> bool:
     trace.set_tracer_provider(provider)
     log.info("otel tracing enabled")
     return True
+
+
+# v2 phone channel: spend guards are metrics (alerts are set on them), never a third party.
+CALL_SECONDS = Counter("kural_call_seconds_total", "Phone call seconds", ["provider"])
+CALLS = Counter("kural_calls_total", "Phone calls by how they ended", ["provider", "outcome"])

@@ -18,6 +18,7 @@ from kural.api.routers import (
     health,
     me,
     metrics,
+    phone,
     receipts,
     runs,
     scam,
@@ -90,6 +91,7 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
         voice.router,
         dev_channels.router,
         channels.router,
+        phone.router,
     ):
         app.include_router(r)
     return app

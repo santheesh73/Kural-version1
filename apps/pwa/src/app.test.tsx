@@ -143,6 +143,10 @@ vi.mock("./lib/api", () => ({
   ]),
   linkCode: vi.fn(async () => ({ channel: "whatsapp", code: "482193", expires_in_s: 600 })),
   unlinkChannel: vi.fn(async () => undefined),
+  phonePinStatus: vi.fn(async () => ({ set: false, locked: false })),
+  setPhonePin: vi.fn(async (pin: string) => {
+    if (pin === "1111") throw new Error("422");
+  }),
   continueInApp: vi.fn(async (link: string) => {
     if (link === "expired-link-id-000") throw new Error("404");
     return { run_id: "r9" };
@@ -435,6 +439,36 @@ describe("channels (v2)", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Your link code: 4 8 2 1 9 3");
     await user.click(screen.getByRole("button", { name: "Unlink" }));
     await waitFor(() => expect(api.unlinkChannel).toHaveBeenCalledWith("c1"));
+  });
+
+  it("sets a phone PIN behind re-auth, clears the field, and says when one is refused", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    const user = userEvent.setup();
+    const api = await import("./lib/api");
+    wrap(<App />, "/channels");
+    expect(await screen.findByText("No PIN yet.")).toBeInTheDocument();
+    const field = screen.getByLabelText("New PIN") as HTMLInputElement;
+    expect(field.type).toBe("password");
+    await user.type(field, "1111");
+    await user.click(screen.getByRole("button", { name: "Save PIN" }));
+    expect(await screen.findByText(/wasn't accepted/)).toBeInTheDocument();
+    expect(field.value).toBe("");
+    await user.type(field, "48a26");
+    expect(field.value).toBe("4826");
+    await user.click(screen.getByRole("button", { name: "Save PIN" }));
+    await waitFor(() => expect(api.setPhonePin).toHaveBeenLastCalledWith("4826"));
+    expect(await screen.findByText("PIN saved.")).toBeInTheDocument();
+    expect(document.body.innerHTML).not.toContain("4826");
+  });
+
+  it("a phone link code says to call and key it in", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    const user = userEvent.setup();
+    const api = await import("./lib/api");
+    wrap(<App />, "/channels");
+    await user.click(await screen.findByRole("button", { name: "Link phone calls" }));
+    await waitFor(() => expect(api.linkCode).toHaveBeenLastCalledWith("phone"));
+    expect(await screen.findByText(/call Kural from the number/)).toBeInTheDocument();
   });
 
   it("an app link opens its run and clears the id from the address", async () => {

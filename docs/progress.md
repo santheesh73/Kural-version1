@@ -436,3 +436,38 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
   app secret and verify token; submitting `kural_update_ready` and the guardian
   templates for approval. Guardian-assisted onboarding moves to Phase 4 (it needs a call).
 
+## v2 Phase 4 — Phone channel (IVR)
+
+- **Providers** (`kural/channels/phone/providers.py`): Twilio (signed answer webhook,
+  TwiML stream with a token, μ-law frames, clear), Exotel (stream secret, 8 kHz linear
+  PCM), and a fake provider for dev/tests. Picked by `TELEPHONY_PROVIDER`; none = off.
+- **Audio** (`kural/channels/phone/audio.py`): μ-law, resampling, framing, and an energy
+  VAD with a warm-up that measures the line first, hysteresis and a 15 s cap.
+- **Calls** (`kural/conversation/call.py`): a 60 s single-use stream token from the
+  verified webhook; language by key or speech (ml/te/kn say they aren't ready); link
+  code for new numbers; the phone PIN; then speech → STT → the same session as WhatsApp
+  at `pin` assurance. Keypad 1/2 for yes/no, `*` repeat, `0` slower; barge-in; silence
+  prompts and goodbye; DTMF secrets only with `PHONE_DTMF_SECRETS` (D4); hanging up stops
+  a run waiting on the caller; limits per call, per user per day, per number per hour and
+  globally per day (`usage_quotas`, metrics).
+- **Phone PIN** (`kural/conversation/phone_pin.py`): Argon2id, weak PINs refused, set
+  after re-auth (`GET/PUT /me/phone-pin`), 5 tries then a 1 h lock with the helper told
+  (`kural_pin_locked` template).
+- **PWA**: Channels screen now links phone calls and sets the PIN (masked field, cleared
+  after every attempt).
+- **Evals**: new `telephony` suite (codec SNR, VAD under line noise, keypad false yes = 0);
+  the admin dashboard now shows the `languages` and `telephony` suites too.
+- **Found by the evals and tests, fixed**: the VAD treated a noisy line as speech for
+  ever (floor started low and never learnt the line), which would have sent noise to STT
+  every 15 s; the call clean-up could be cancelled by a hang-up, skipping quotas and
+  leaving a run waiting; "busy" was said only in Tamil before a language was chosen.
+- **Tests**: `tests/unit/test_phone.py` (22), `tests/integration/test_phone.py` (8), 2 PWA
+  tests, admin dashboard test.
+- **Docs**: channels.md (Phone, diagram), api.md, CLAUDE.md, security controls 109–116,
+  threat model (caller-ID spoofing, SIM swap, recording leaks, cost exhaustion), evals.md.
+- **Decision needed (D10)**: guardian-assisted onboarding conflicts with "guardians
+  approve or deny only"; not built, proposal in v2-plan.md.
+- **Not done (needs the developer)**: a Twilio or Exotel account and number, the auth
+  token / stream secret and `PHONE_PUBLIC_BASE_URL`; confirming the provider keeps DTMF
+  out of recordings before turning on `PHONE_DTMF_SECRETS`; Meta approval of
+  `kural_pin_locked`; WER on real 8 kHz speech (needs consented recordings).

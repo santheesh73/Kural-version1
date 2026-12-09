@@ -1,0 +1,11 @@
+{
+  "name": "kural_pin_locked",
+  "category": "UTILITY",
+  "purpose": "Sent to the user's helper when the user's phone PIN is locked after too many wrong tries on calls. No number, no caller details: only that it happened, so the helper can check in.",
+  "parameters": [],
+  "body": {
+    "ta": "குரல்: தொலைபேசி PIN பல முறை தவறாக உள்ளிடப்பட்டதால் பூட்டப்பட்டது.",
+    "en": "Kural: the phone PIN was entered wrongly too many times and is now locked."
+  },
+  "approval_status": "not_submitted"
+}
