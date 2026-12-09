@@ -20,7 +20,11 @@ per-channel ones from docs/v2-plan.md:
   ``session`` assurance. Anything typed or said while a secret is pending is dropped,
   never echoed, logged or stored, and the user is told to use the PWA or their helper.
 * Signed file and CAPTCHA links are never sent over a channel: they are bearer links,
-  and chat history outlives their 5-minute life on a shared phone.
+  and chat history outlives their 5-minute life on a shared phone. On a channel that
+  can show links (WhatsApp), a secret step sends a link that only opens the PWA, which
+  needs the user's own sign-in (``kural.conversation.app_link``); a write to confirm
+  sends the same kind of link with the read-back.
+* "Unlink this number" works on any linked channel, after a yes/no question.
 """
 
 from __future__ import annotations
@@ -31,26 +35,46 @@ from dataclasses import asdict, dataclass, field
 from datetime import timedelta
 from typing import Any, Literal
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kural.api.state import AppState
+from kural.channels import identity
 from kural.channels.base import ChannelAdapter, Lang
 from kural.contracts.channel import Assurance, ChannelMessage
 from kural.contracts.common import Bilingual
 from kural.contracts.run import ConfirmRequest, StartRunRequest
-from kural.conversation import engine
+from kural.conversation import app_link, engine
 from kural.core import languages
 from kural.core.i18n import pick, t
-from kural.db.models import ChannelMessageRow
+from kural.db.models import ChannelMessageRow, User
 from kural.executor.channels import k_events
+from kural.guard.confirm import classify
+from kural.guard.confirm import normalise as confirm_words
 from kural.voice.commands import detect
 
-Phase = Literal["listening", "clarifying", "running", "confirming", "secret", "guardian"]
+Phase = Literal[
+    "listening", "clarifying", "running", "confirming", "secret", "guardian", "unlinking"
+]
 ReplyKind = Literal["say", "confirm", "secret"]
 
 # DTMF keys on a phone call (docs/channels.md). 1/2 answer a yes/no question; * repeats.
 _DTMF_WORDS = {"1": "yes", "2": "no"}
 _DTMF_COMMANDS = {"*": "repeat", "0": "slower"}
+_LINK_TEXTS = (t("channel.secret_link"), t("channel.confirm_link"))
+# Whole-utterance phrases (after the confirm matcher's normalisation) that start
+# unlinking this channel address. A fixed list: never inferred by a model.
+_UNLINK = {
+    ("unlink",),
+    ("unlink", "this", "number"),
+    ("unlink", "me"),
+    ("remove", "this", "number"),
+    ("stop", "using", "this", "number"),
+    ("இணைப்பை", "நீக்கு"),
+    ("இணைப்பை", "நீக்குங்கள்"),
+    ("இந்த", "எண்ணை", "நீக்கு"),
+    ("இந்த", "எண்ணை", "நீக்குங்கள்"),
+}
 
 
 @dataclass
@@ -72,6 +96,9 @@ class ConvState:
     last: list[dict[str, Any]] = field(default_factory=list)
     # The user asked for a language: per-turn detection no longer changes it.
     lang_locked: bool = False
+
+    # Set when this address was just unlinked: its state is deleted, not saved.
+    unlinked: bool = False
 
     def reset_run(self) -> None:
         self.phase, self.run_id, self.step_id, self.seen = "listening", None, None, 0
@@ -125,11 +152,18 @@ async def log_message(
     )
 
 
+async def _account_lang(s: AsyncSession, user_id: uuid.UUID) -> Lang:
+    """A new conversation starts in the account's language (Tamil or English until the
+    other languages are reviewed: docs/languages.md)."""
+    lang = await s.scalar(select(User.lang).where(User.id == user_id))
+    return "en" if lang == "en" else "ta"
+
+
 def _words(msg: ChannelMessage, phase: Phase) -> str:
     if msg.kind == "button" and msg.button is not None:
         return msg.button
     if msg.kind == "dtmf" and msg.dtmf is not None:
-        if phase == "confirming":
+        if phase in ("confirming", "unlinking"):
             return _DTMF_WORDS.get(msg.dtmf, msg.dtmf)
         return _DTMF_COMMANDS.get(msg.dtmf, "")
     return (msg.text or "").strip()
@@ -143,20 +177,28 @@ async def handle(
     ref_h: str,
     user_id: uuid.UUID,
     assurance: Assurance,
+    provider_msg_hash: str | None = None,
 ) -> list[Reply]:
     """One inbound message from a linked user. Returns what to say (also delivered)."""
-    # Malayalam, Telugu and Kannada arrive with the languages phase; Tamil until then.
-    state = await load(st, adapter.name, ref_h) or ConvState(
-        lang="en" if msg.language == "en" else "ta"
-    )
+    state = await load(st, adapter.name, ref_h)
+    if state is None:
+        lang: Lang = await _account_lang(s, user_id)
+        if msg.language == "ta" or msg.language == "en":
+            lang = msg.language
+        state = ConvState(lang=lang)
     # Only the kind and language are logged: in a secret phase the words are a secret.
-    await log_message(st, s, adapter, ref_h, user_id, "in", msg.kind, msg.language)
-    replies = await _turn(st, s, adapter, msg, state, user_id, assurance)
+    await log_message(
+        st, s, adapter, ref_h, user_id, "in", msg.kind, msg.language, provider_msg_hash
+    )
+    replies = await _turn(st, s, adapter, msg, state, user_id, assurance, ref_h)
     if state.run_id is not None:
         replies += await sync_state(st, s, adapter, state, user_id, assurance)
     if replies:
         state.last = [{"kind": r.kind, "say": r.say.model_dump()} for r in replies]
-    await save(st, adapter.name, ref_h, state)
+    if state.unlinked:
+        await st.redis.delete(_key(adapter.name, ref_h))
+    else:
+        await save(st, adapter.name, ref_h, state)
     await s.commit()
     await deliver(st, s, adapter, msg.channel_user_ref, ref_h, user_id, state.lang, replies)
     return replies
@@ -170,6 +212,7 @@ async def _turn(
     state: ConvState,
     user_id: uuid.UUID,
     assurance: Assurance,
+    ref_h: str,
 ) -> list[Reply]:
     if state.phase == "secret":
         if msg.kind in ("text", "audio") and detect(msg.text or "") == "stop":
@@ -184,6 +227,11 @@ async def _turn(
         return await _stop(st, s, state, user_id)
     if state.phase == "confirming" and state.run_id and state.step_id:
         return await _confirm_turn(st, s, msg, words, state, user_id, assurance)
+    if state.phase == "unlinking":
+        return await _unlink_turn(st, s, adapter, msg, words, state, user_id, ref_h)
+    if tuple(confirm_words(words)) in _UNLINK and state.run_id is None:
+        state.phase = "unlinking"
+        return [Reply("say", t("channel.unlink_ask"))]
     lang_reply = _language_turn(words, state)
     if lang_reply is not None:
         return lang_reply
@@ -237,6 +285,28 @@ def _language_turn(words: str, state: ConvState) -> list[Reply] | None:
     if script == "ta" and not state.lang_locked:
         state.lang = "ta"
     return None
+
+
+async def _unlink_turn(
+    st: AppState,
+    s: AsyncSession,
+    adapter: ChannelAdapter,
+    msg: ChannelMessage,
+    words: str,
+    state: ConvState,
+    user_id: uuid.UUID,
+    ref_h: str,
+) -> list[Reply]:
+    # The same deterministic matcher as a confirmation. Unlinking only removes access,
+    # so it needs no token: the worst a borrowed phone can do is cut itself off.
+    verdict = classify(words, confidence=msg.confidence, silence=not words)
+    state.phase = "listening"
+    if verdict != "yes":
+        return [Reply("say", t("channel.unlink_kept"))]
+    await identity.unlink(s, user_id, st.clock.now(), channel=adapter.name, ref_h=ref_h)
+    await st.audit.append("user", "channel.unlinked", {"channel": adapter.name, "by": "voice"})
+    state.unlinked = True
+    return [Reply("say", t("channel.unlinked"))]
 
 
 async def _stop(st: AppState, s: AsyncSession, state: ConvState, user_id: uuid.UUID) -> list[Reply]:
@@ -349,7 +419,12 @@ async def sync_state(
     for raw in raws:
         state.seen += 1
         ev = await engine.with_guard_readback(st, s, run, json.loads(raw))
-        out += _render(ev, state, adapter, assurance)
+        for r in _render(ev, state, adapter, assurance):
+            # Only Kural's own link messages get a link (never text from a read-back).
+            if r.say in _LINK_TEXTS and state.run_id and state.step_id:
+                link = await app_link.issue(st, user_id, state.run_id, state.step_id)
+                r = Reply(r.kind, Bilingual(**{k: v.replace("{link}", link) for k, v in r.say}))
+            out.append(r)
         if state.run_id is None:
             break
     return out
@@ -372,13 +447,20 @@ def _render(
         if read_back is None:
             return []
         if assurance == "channel":
-            return [Reply("say", read_back), Reply("say", t("channel.confirm_elsewhere"))]
+            elsewhere = (
+                "channel.confirm_link"
+                if adapter.capabilities.app_links
+                else ("channel.confirm_elsewhere")
+            )
+            return [Reply("say", read_back), Reply("say", t(elsewhere))]
         return [Reply("confirm", read_back)]
     if kind == "secret.required":
         state.phase, state.step_id = "secret", ev.get("step_id")
         label = _bi(ev.get("label")) or t("channel.secret_elsewhere")
         if adapter.capabilities.secure_input and assurance != "channel":
             return [Reply("secret", label)]
+        if adapter.capabilities.app_links:
+            return [Reply("say", t("channel.secret_link"))]
         return [Reply("say", t("channel.secret_elsewhere"))]
     if kind == "captcha.required":
         # Never the signed challenge links: they are bearer links (module docstring).

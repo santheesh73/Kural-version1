@@ -70,6 +70,12 @@ class Settings(BaseSettings):
     whatsapp_phone_number_id: str = ""
     whatsapp_token: str = ""
     whatsapp_api_base: str = "https://graph.facebook.com/v21.0"
+    # v2 WhatsApp channel (API only). Without the app secret every webhook is rejected.
+    whatsapp_app_secret: str = ""
+    whatsapp_verify_token: str = ""
+    whatsapp_media_max_bytes: int = 2_000_000
+    # A message older than this is not acted on (a delayed retry must not start a run).
+    whatsapp_max_message_age_s: int = 900
     # Where helper links point (the PWA origin). Tokens go in the URL fragment.
     public_app_url: str = "http://localhost:5173"
     guardian_pair_ttl_s: int = 900
@@ -97,6 +103,11 @@ class Settings(BaseSettings):
     # state for one channel address (dialog, run, phase) expires after this idle time.
     channel_message_retention_days: int = 30
     channel_conversation_ttl_s: int = 3600
+    # Link codes (PWA -> WhatsApp/phone) live this long; wrong codes per address/hour.
+    channel_link_code_ttl_s: int = 600
+    channel_link_max_attempts: int = 5
+    # How long a channel follows one run's events after the user's last message.
+    channel_relay_timeout_s: int = 900
     celery_eager: bool = False
 
     # Executor pacing / politeness.

@@ -132,6 +132,21 @@ vi.mock("./lib/api", () => ({
     return () => {};
   },
   devLogin: vi.fn(async () => {}),
+  listChannels: vi.fn(async () => [
+    {
+      id: "c1",
+      channel: "whatsapp",
+      last4: "3210",
+      linked_at: "2026-12-05T10:00:00Z",
+      method: "link_code",
+    },
+  ]),
+  linkCode: vi.fn(async () => ({ channel: "whatsapp", code: "482193", expires_in_s: 600 })),
+  unlinkChannel: vi.fn(async () => undefined),
+  continueInApp: vi.fn(async (link: string) => {
+    if (link === "expired-link-id-000") throw new Error("404");
+    return { run_id: "r9" };
+  }),
 }));
 
 function wrap(ui: ReactNode, path = "/") {
@@ -167,6 +182,7 @@ describe("accessibility: axe on every screen", () => {
     ["/helper/approve", /••••9012/],
     ["/helper/secret", /••••9012/],
     ["/privacy", /computer/],
+    ["/channels", /3 2 1 0/],
   ];
   for (const [path, ready] of screens) {
     for (const lang of ["ta", "en"] as const) {
@@ -404,6 +420,37 @@ describe("profile shows last 4 only", () => {
     );
     expect(input.value).toBe("");
     expect(document.body.innerHTML).not.toContain("123456789012");
+  });
+});
+
+describe("channels (v2)", () => {
+  it("shows only the last 4 digits, issues a link code and unlinks", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    const user = userEvent.setup();
+    const api = await import("./lib/api");
+    wrap(<App />, "/channels");
+    expect(await screen.findByText(/WhatsApp, ending 3 2 1 0/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Link WhatsApp" }));
+    expect(await screen.findByText("482193")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Your link code: 4 8 2 1 9 3");
+    await user.click(screen.getByRole("button", { name: "Unlink" }));
+    await waitFor(() => expect(api.unlinkChannel).toHaveBeenCalledWith("c1"));
+  });
+
+  it("an app link opens its run and clears the id from the address", async () => {
+    const api = await import("./lib/api");
+    window.history.replaceState(null, "", "/continue#l=good-link-id-123456");
+    wrap(<App />, "/continue");
+    await waitFor(() => expect(api.continueInApp).toHaveBeenCalledWith("good-link-id-123456"));
+    expect(window.location.hash).toBe("");
+    await waitFor(() => expect(screen.queryByText(/Opening|திறக்கிறேன்/)).not.toBeInTheDocument());
+  });
+
+  it("an expired link says so", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    window.history.replaceState(null, "", "/continue#l=expired-link-id-000");
+    wrap(<App />, "/continue");
+    expect(await screen.findByText(/has expired or isn't yours/)).toBeInTheDocument();
   });
 });
 

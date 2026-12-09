@@ -246,6 +246,27 @@ const dict = {
     en: "This permanently deletes your account, saved details and receipts.",
   },
   deleteConfirm: { ta: "ஆம், எல்லாவற்றையும் நீக்கு", en: "Yes, delete everything" },
+  // channels (v2): WhatsApp and phone links
+  channels: { ta: "இணைப்புகள்", en: "Channels" },
+  channelsIntro: {
+    ta: "உங்கள் வாட்ஸ்அப் எண்ணை இணைத்தால், குரல் செய்தி அனுப்பியும் குரலைப் பயன்படுத்தலாம். பணம் அல்லது சமர்ப்பிப்பை உறுதிப்படுத்த இந்தச் செயலி அல்லது உங்கள் உதவியாளர் தேவை.",
+    en: "Link your WhatsApp number to use Kural by voice note too. Submitting anything still needs this app or your helper to confirm.",
+  },
+  noChannels: { ta: "இன்னும் எதுவும் இணைக்கப்படவில்லை.", en: "Nothing linked yet." },
+  linkedWhatsapp: { ta: "வாட்ஸ்அப், கடைசி எண்கள்", en: "WhatsApp, ending" },
+  linkedPhone: { ta: "தொலைபேசி, கடைசி எண்கள்", en: "Phone, ending" },
+  unlink: { ta: "இணைப்பை நீக்கு", en: "Unlink" },
+  linkWhatsapp: { ta: "வாட்ஸ்அப்பை இணை", en: "Link WhatsApp" },
+  linkCodeIs: { ta: "உங்கள் இணைப்புக் குறியீடு", en: "Your link code" },
+  linkCodeHow: {
+    ta: "10 நிமிடத்துக்குள், இணைக்க வேண்டிய வாட்ஸ்அப் எண்ணிலிருந்து இந்த 6 எண்களை குரலுக்கு அனுப்புங்கள். இதை யாரிடமும் சொல்ல வேண்டாம்.",
+    en: "Within 10 minutes, send these 6 digits to Kural from the WhatsApp number you want to link. Don't share it with anyone.",
+  },
+  continueOpening: { ta: "திறக்கிறேன்…", en: "Opening…" },
+  continueExpired: {
+    ta: "இந்த இணைப்பு காலாவதியாகிவிட்டது அல்லது உங்களுடையது அல்ல. வாட்ஸ்அப்பில் மீண்டும் கேளுங்கள்.",
+    en: "This link has expired or isn't yours. Please ask again on WhatsApp.",
+  },
   // offline
   offlineTitle: { ta: "இணைய இணைப்பு இல்லை", en: "No internet connection" },
   offlineBody: {

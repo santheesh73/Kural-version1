@@ -37,6 +37,12 @@ The typed TS client is generated from the OpenAPI schema (`make gen-types` →
 | `POST /me/delete {confirm: true}` | re-auth; withdraws consent, cancels runs, signs out everywhere, queues erasure |
 | `GET /me/languages` | all five languages with `available` (ml/te/kn stay false until reviewed; see `docs/languages.md`) |
 | `PUT /me/lang {lang}` | set the preferred language; `409` for a language that isn't reviewed |
+| `GET /me/channels` | linked WhatsApp/phone numbers: id, channel, last 4 digits, linked time, method |
+| `POST /me/channels/link-code {channel}` | recent re-auth; a 6-digit code to send from the number being linked (10 min, single-use); `429` after 10 an hour |
+| `POST /me/channels/{id}/unlink` | revoke a link; `404` if not yours or already revoked |
+| `POST /me/channels/continue {link}` | open the run an app link points to; owner only, single-use, 5 min; `404` otherwise |
+| `GET /channels/whatsapp/webhook` | Meta's verify-token handshake (`hub.mode`, `hub.verify_token`, `hub.challenge`) |
+| `POST /channels/whatsapp/webhook` | signed deliveries (`X-Hub-Signature-256`); `401` unsigned, `503` channel off; handled in the background |
 
 ## Runs
 

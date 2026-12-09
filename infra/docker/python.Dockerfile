@@ -14,6 +14,10 @@ RUN uv sync --frozen --no-dev && useradd --uid 10001 --create-home kural
 ENV PATH="/app/.venv/bin:$PATH"
 
 FROM base AS api
+# ffmpeg: WhatsApp voice notes (OGG/Opus <-> WAV), run sandboxed with rlimits and a
+# timeout (kural/channels/whatsapp/media.py). Media is decoded in memory, never stored.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
 USER kural
 EXPOSE 8000
 HEALTHCHECK CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz')"

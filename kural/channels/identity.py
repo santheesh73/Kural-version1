@@ -44,6 +44,7 @@ async def link(
     ref_h: str,
     method: Literal["link_code", "guardian_assisted"],
     now: datetime,
+    last4: str | None = None,
 ) -> ChannelIdentityRow:
     """Record a verified link. Callers prove the link first (link code from a passkey
     session, or guardian-assisted onboarding: Phase 3); this only stores it. An address
@@ -55,7 +56,7 @@ async def link(
             ChannelIdentityRow.channel_ref_hash == ref_h,
             ChannelIdentityRow.status == "active",
         )
-        .values(status="revoked")
+        .values(status="revoked", revoked_at=now)
     )
     row = ChannelIdentityRow(
         user_id=user_id,
@@ -64,7 +65,45 @@ async def link(
         verification_method=method,
         verified_at=now,
         status="active",
+        ref_last4=last4,
     )
     s.add(row)
     await s.flush()
     return row
+
+
+def last4(ref: str) -> str | None:
+    digits = "".join(c for c in ref if c.isdigit())
+    return digits[-4:] if len(digits) >= 4 else None
+
+
+async def unlink(
+    s: AsyncSession,
+    user_id: uuid.UUID,
+    now: datetime,
+    *,
+    link_id: uuid.UUID | None = None,
+    channel: ChannelName | None = None,
+    ref_h: str | None = None,
+) -> int:
+    """Revoke the user's active link(s) by id, or by channel address. Returns how many."""
+    q = update(ChannelIdentityRow).where(
+        ChannelIdentityRow.user_id == user_id, ChannelIdentityRow.status == "active"
+    )
+    if link_id is not None:
+        q = q.where(ChannelIdentityRow.id == link_id)
+    if channel is not None and ref_h is not None:
+        q = q.where(
+            ChannelIdentityRow.channel == channel, ChannelIdentityRow.channel_ref_hash == ref_h
+        )
+    res = await s.execute(q.values(status="revoked", revoked_at=now))
+    return int(getattr(res, "rowcount", 0) or 0)
+
+
+async def active_links(s: AsyncSession, user_id: uuid.UUID) -> list[ChannelIdentityRow]:
+    rows = await s.scalars(
+        select(ChannelIdentityRow)
+        .where(ChannelIdentityRow.user_id == user_id, ChannelIdentityRow.status == "active")
+        .order_by(ChannelIdentityRow.verified_at)
+    )
+    return list(rows)

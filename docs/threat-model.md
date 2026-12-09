@@ -1,4 +1,4 @@
-# Threat model (v1)
+# Threat model (v1, extended in v2)
 
 ## Assets
 Users' service numbers and profile data; one-time secrets (PINs/OTPs); the ability to
@@ -59,6 +59,12 @@ audit). 6. Skill authors ↔ runtime (signatures).
 | Site redesign makes a skill read the wrong element and speak a wrong value | `post` checks per step; typed parsers; drift → handoff, never a guess; repair proposes semantic locators only, reviewed by a second admin before publishing | `drift` eval (`wrong_values == 0` is the pass bar), `test_heuristic_refuses_weak_or_tied_matches` |
 | Eval harness used to mint real tokens | The harness mints with an ephemeral key made per process and never stored; product code may not import `evals`/`tests`/`scripts` (import contract) | `test_import_linter_contracts_pass` |
 | Secrets/PII reaching logs, events, DB, Redis or provider inputs | Secret channel only; masking at source; redaction backstop | `leak` eval (raw and redacted logs, events, pending, audit, results, snapshots, LLM prompt, TTS input; `--stack`: `pg_dump`, Redis, log files), `test_secret_canary_never_leaks` |
+| Forged WhatsApp deliveries (someone who knows the webhook URL posts messages for a linked number) | HMAC signature over the raw body checked before parsing; no app secret = channel off | `test_unsigned_or_forged_deliveries_are_rejected`, `test_signature_checks` |
+| WhatsApp account takeover or SIM swap of a linked number | Number = `channel` assurance only: reads of the user's own data, never a write confirmation or a secret (D3); writes and secrets need the PWA passkey session or the helper; unlink by voice or from the PWA | `test_write_needs_the_app_and_the_secret_never_enters_chat`, `test_whatsapp_never_takes_a_secret_or_confirms_a_write` |
+| Linking a stranger's number to an account (or one's own number to someone else's) | Codes only from a recently re-authenticated PWA session, shown once, single-use, 10 min; per-number and global guess limits | `test_link_code_is_single_use_and_rate_limited` |
+| Delayed or replayed WhatsApp messages starting runs | Message-id dedupe (7 days), 15-minute age limit, per-number lock | `test_replays_and_late_messages_do_nothing` |
+| Malicious media (decompression bombs, exploits in decoders) | Size cap while streaming, magic bytes, ffmpeg in a limited child process, duration cap, nothing stored | `test_download_limits`, `test_undecodable_audio_is_refused` |
+| Links in chat history (shared phones, forwarded messages) | App links only: fragment id, single-use, 5 min, useless without the owner's sign-in; bearer links never sent | `test_write_needs_the_app_and_the_secret_never_enters_chat`, `test_bearer_links_never_go_over_a_channel` |
 
 ## Residual risks / known gaps
 - The Squid ACL and container sandbox are exercised by the `compose-smoke` CI job (real

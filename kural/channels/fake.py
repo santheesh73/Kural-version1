@@ -29,7 +29,12 @@ class FakeChannel:
     name: ChannelName = "whatsapp"
     capabilities: Capabilities = field(
         default_factory=lambda: Capabilities(
-            audio_in=True, audio_out=False, dtmf=False, rich_buttons=True, secure_input=False
+            audio_in=True,
+            audio_out=False,
+            dtmf=False,
+            rich_buttons=True,
+            secure_input=False,
+            app_links=True,
         )
     )
     outbox: list[Sent] = field(default_factory=list)

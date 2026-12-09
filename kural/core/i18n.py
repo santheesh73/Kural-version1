@@ -227,6 +227,59 @@ MESSAGES: dict[str, Bilingual] = {
             "in the Kural app."
         ),
     ),
+    "channel.secret_link": Bilingual(
+        ta=("பாதுகாப்பாக உள்ளிட இந்த இணைப்பைத் திறந்து குரல் செயலியில் உள்நுழையுங்கள் (5 நிமிடம் மட்டும்): {link}"),
+        en=(
+            "To type it safely, open this link and sign in to the Kural app "
+            "(5 minutes only): {link}"
+        ),
+    ),
+    "channel.confirm_link": Bilingual(
+        ta=(
+            "இதைச் சமர்ப்பிக்க, இந்த இணைப்பைத் திறந்து குரல் செயலியில் உறுதிப்படுத்துங்கள் "
+            "(5 நிமிடம் மட்டும்), அல்லது உங்கள் உதவியாளரிடம் கேளுங்கள். இங்கே 'ஆம்' போதாது: {link}"
+        ),
+        en=(
+            "To submit this, open this link and confirm in the Kural app (5 minutes only), "
+            "or ask your helper. A yes here isn't enough: {link}"
+        ),
+    ),
+    "channel.linked": Bilingual(
+        ta="இந்த எண் உங்கள் குரல் கணக்குடன் இணைக்கப்பட்டது. என்ன செய்ய வேண்டும் என்று சொல்லுங்கள்.",
+        en="This number is now linked to your Kural account. Tell me what you'd like to do.",
+    ),
+    "channel.link_failed": Bilingual(
+        ta="அந்த இணைப்புக் குறியீடு சரியில்லை அல்லது காலாவதியாகிவிட்டது. செயலியில் புதியதைப் பெறுங்கள்.",
+        en="That link code is wrong or has expired. Please get a new one in the Kural app.",
+    ),
+    "channel.unlink_ask": Bilingual(
+        ta="இந்த எண்ணை உங்கள் குரல் கணக்கிலிருந்து நீக்கவா? 'ஆம்' அல்லது 'இல்லை' என்று சொல்லுங்கள்.",
+        en="Unlink this number from your Kural account? Say yes or no.",
+    ),
+    "channel.unlinked": Bilingual(
+        ta="இந்த எண் நீக்கப்பட்டது. மீண்டும் இணைக்க குரல் செயலியைப் பயன்படுத்துங்கள்.",
+        en="This number is unlinked. Use the Kural app to link it again.",
+    ),
+    "channel.unlink_kept": Bilingual(
+        ta="சரி, இணைப்பு அப்படியே உள்ளது.",
+        en="Okay, the link stays as it is.",
+    ),
+    "channel.media_later": Bilingual(
+        ta="படங்களையும் ஆவணங்களையும் இன்னும் படிக்க முடியாது. குரல் செய்தி அல்லது எழுத்தில் சொல்லுங்கள்.",
+        en="I can't read pictures or documents yet. Please send a voice note or text.",
+    ),
+    "channel.unsupported": Bilingual(
+        ta="மன்னிக்கவும், இதைப் புரிந்துகொள்ள முடியவில்லை. குரல் செய்தி அல்லது எழுத்தில் சொல்லுங்கள்.",
+        en="Sorry, I can't understand that. Please send a voice note or text.",
+    ),
+    "channel.voice_failed": Bilingual(
+        ta="மன்னிக்கவும், குரல் செய்தி கேட்கவில்லை. மீண்டும் அனுப்புங்கள்.",
+        en="Sorry, I couldn't hear that voice note. Please send it again.",
+    ),
+    "channel.late": Bilingual(
+        ta="உங்கள் செய்தி தாமதமாக வந்தது. தேவையென்றால் மீண்டும் அனுப்புங்கள்.",
+        en="Your message reached me late. Please send it again if you still need it.",
+    ),
     # ---- v2 languages
     "lang.name.ta": Bilingual(ta="தமிழ்", en="Tamil"),
     "lang.name.en": Bilingual(ta="ஆங்கிலம்", en="English"),

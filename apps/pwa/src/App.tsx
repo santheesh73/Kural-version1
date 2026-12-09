@@ -5,6 +5,7 @@ import { useAuth } from "./lib/auth";
 import { t, type Key } from "./lib/i18n";
 import { useOnline } from "./lib/online";
 import { useSettings } from "./lib/settings";
+import { Channels, Continue } from "./screens/Channels";
 import { Consent } from "./screens/Consent";
 import { Guardian } from "./screens/Guardian";
 import { HelperApprove, HelperPair, HelperSecret } from "./screens/Helper";
@@ -24,6 +25,7 @@ const NAV: [string, Key][] = [
   ["/practice", "practice"],
   ["/profile", "profile"],
   ["/guardian", "guardian"],
+  ["/channels", "channels"],
   ["/settings", "settings"],
   ["/privacy", "privacy"],
 ];
@@ -163,6 +165,22 @@ export function App() {
               element={
                 <Gate>
                   <Guardian />
+                </Gate>
+              }
+            />
+            <Route
+              path="/channels"
+              element={
+                <Gate>
+                  <Channels />
+                </Gate>
+              }
+            />
+            <Route
+              path="/continue"
+              element={
+                <Gate>
+                  <Continue />
                 </Gate>
               }
             />

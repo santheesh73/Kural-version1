@@ -16,6 +16,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with: { python-version: "3.12" }
       - run: uv sync --frozen
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: lint
         run: |
           uv run ruff check .
@@ -59,7 +60,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: uv sync --frozen && pnpm install --frozen-lockfile
-      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client ffmpeg
       - run: uv run playwright install --with-deps chromium
       - name: keys, signed skills, proxy ACL (ephemeral, CI-only)
         run: |

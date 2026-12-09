@@ -337,6 +337,9 @@ class ChannelIdentityRow(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
     channel: Mapped[str] = mapped_column(String(16))  # whatsapp | phone
     channel_ref_hash: Mapped[str] = mapped_column(String(64))
+    # The last 4 digits, so the user can tell their links apart ("WhatsApp ending 4821");
+    # like every other value Kural shows, never the full number.
+    ref_last4: Mapped[str | None] = mapped_column(String(4))
     verification_method: Mapped[str] = mapped_column(String(24))  # link_code | guardian_assisted
     status: Mapped[str] = mapped_column(String(12), default="active")  # active | revoked
     verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

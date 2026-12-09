@@ -401,3 +401,38 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
   api.md and security controls 97–100.
 - **Not done (needs people)**: native review of ml/te/kn (D5). Until then the three
   languages are visible but can't be used.
+
+## v2 Phase 3 — WhatsApp channel
+
+- **Webhook** (`kural/channels/whatsapp/webhook.py`, `kural/api/routers/channels.py`):
+  verify-token handshake; `X-Hub-Signature-256` checked over the raw body before parsing;
+  200 at once, messages handled in the background.
+- **Inbound** (`kural/conversation/inbound.py`):
+  - message-id dedupe (7 days) and a 15-minute age limit;
+  - a per-number Redis lock;
+  - unlinked numbers get only "how to link" or the link-code answer;
+  - voice notes downloaded with a cap, typed by magic bytes, transcoded in a limited
+    ffmpeg child, transcribed, dropped;
+  - a background follower says run events as they happen.
+- **Outbound** (`kural/channels/whatsapp/adapter.py`): text plus a TTS voice note per
+  reply; Yes/No buttons with fixed ids; the 24-hour window, with one content-free
+  template (`kural_update_ready`) per closed window; no secure input.
+- **Linking** (`kural/conversation/linking.py`): 6-digit codes issued after a recent
+  re-auth, single-use, 10 minutes, HMAC-stored, rate-limited per number and globally.
+  `GET /me/channels`, `POST /me/channels/link-code`, `POST /me/channels/{id}/unlink`.
+  Unlink by voice ("unlink this number" / "இந்த எண்ணை நீக்கு", then yes).
+- **App links** (`kural/conversation/app_link.py`): a secret step or a write to confirm
+  sends `/continue#l=…`, which opens the run in the PWA for its owner only, once, within 5
+  minutes. Confirmation and secret entry then work as in v1.
+- **Conversation**: a new channel conversation starts in the account's language.
+- **Data**: migration `0009_channel_links` adds `ref_last4`.
+- **PWA**: Channels screen (link WhatsApp, last 4 only, unlink) and the `/continue` page.
+- **Infra**: ffmpeg in the API image and in CI; new settings in `.env.example`.
+- **Tests**: `tests/unit/test_whatsapp.py` (22), `tests/integration/test_whatsapp.py` (8),
+  3 PWA tests plus axe on the new screen; the Phase 1 channel test now expects an app link.
+- **Docs**: channels.md (WhatsApp, link codes, app links, diagrams), api.md, CLAUDE.md,
+  security controls 101–108, threat model rows for WhatsApp.
+- **Not done (needs the developer)**: a Meta business account, phone number id, token,
+  app secret and verify token; submitting `kural_update_ready` and the guardian
+  templates for approval. Guardian-assisted onboarding moves to Phase 4 (it needs a call).
+

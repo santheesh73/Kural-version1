@@ -42,6 +42,14 @@ export interface CapturedStep {
   secret?: boolean;
 }
 
+export interface ChannelLinkView {
+  id: string;
+  channel: "whatsapp" | "phone";
+  last4: string | null;
+  linked_at: string;
+  method: "link_code" | "guardian_assisted";
+}
+
 export interface CompileIn {
   skill_id: string;
   title_en: string;
@@ -64,6 +72,14 @@ export interface ConsentState {
   granted: boolean;
   granted_at: string | null;
   notice: Bilingual;
+}
+
+export interface ContinueRequest {
+  link: string;
+}
+
+export interface ContinueView {
+  run_id: string;
 }
 
 export interface Decide {
@@ -157,6 +173,16 @@ export interface LanguageInfo {
 export interface LinkBody {
   token: string;
   kind?: "approve" | "secret";
+}
+
+export interface LinkCodeRequest {
+  channel: "whatsapp" | "phone";
+}
+
+export interface LinkCodeView {
+  channel: "whatsapp" | "phone";
+  code: string;
+  expires_in_s: number;
 }
 
 export interface LinkView {
@@ -452,6 +478,10 @@ export function createClient(f: Fetcher) {
       f<ReauthResult>("POST", `/auth/reauth/verify`, body),
     /** POST /auth/refresh */
     refresh: () => f<LoginResult>("POST", `/auth/refresh`),
+    /** GET /channels/whatsapp/webhook */
+    whatsappVerify: () => f<void>("GET", `/channels/whatsapp/webhook`),
+    /** POST /channels/whatsapp/webhook */
+    whatsappWebhook: () => f<Record<string, boolean>>("POST", `/channels/whatsapp/webhook`),
     /** POST /dev/channels/{channel}/link */
     fakeLink: (channel: "whatsapp" | "phone", body: FakeLink) =>
       f<void>("POST", `/dev/channels/${encodeURIComponent(String(channel))}/link`, body),
@@ -502,6 +532,16 @@ export function createClient(f: Fetcher) {
     vapid: () => f<Record<string, string>>("GET", `/helper/vapid`),
     /** GET /me */
     me: () => f<MeView>("GET", `/me`),
+    /** GET /me/channels */
+    myChannels: () => f<Array<ChannelLinkView>>("GET", `/me/channels`),
+    /** POST /me/channels/continue */
+    continueInApp: (body: ContinueRequest) =>
+      f<ContinueView>("POST", `/me/channels/continue`, body),
+    /** POST /me/channels/link-code */
+    linkCode: (body: LinkCodeRequest) => f<LinkCodeView>("POST", `/me/channels/link-code`, body),
+    /** POST /me/channels/{link_id}/unlink */
+    unlink: (link_id: string) =>
+      f<void>("POST", `/me/channels/${encodeURIComponent(String(link_id))}/unlink`),
     /** GET /me/consent */
     getConsent: () => f<ConsentState>("GET", `/me/consent`),
     /** POST /me/consent */

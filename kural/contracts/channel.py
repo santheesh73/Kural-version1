@@ -40,6 +40,9 @@ class Capabilities(Strict):
     # A way to type a secret that never lands in chat history, recordings or
     # transcripts. Without it, secret steps go to the PWA or the helper.
     secure_input: bool
+    # Can show a link the user taps to open the Kural app (WhatsApp). The link only
+    # opens the PWA, which needs the user's own sign-in: it is never a bearer link.
+    app_links: bool = False
 
 
 class ChannelMessage(Strict):
@@ -80,3 +83,33 @@ class ChannelIdentity(Strict):
     verified_at: datetime
     verification_method: Literal["link_code", "guardian_assisted"]
     status: Literal["active", "revoked"]
+
+
+class ChannelLinkView(Strict):
+    """A linked channel as the PWA shows it: never the number, only its last 4 digits."""
+
+    id: str
+    channel: Literal["whatsapp", "phone"]
+    last4: str | None
+    linked_at: datetime
+    method: Literal["link_code", "guardian_assisted"]
+
+
+class LinkCodeRequest(Strict):
+    channel: Literal["whatsapp", "phone"]
+
+
+class LinkCodeView(Strict):
+    channel: Literal["whatsapp", "phone"]
+    # Shown once to the signed-in user, who sends it from the number being linked.
+    code: str = Field(pattern=r"^\d{6}$")
+    expires_in_s: int
+
+
+class ContinueRequest(Strict):
+    # The opaque id from a channel's "open the app" link (URL fragment, never a query).
+    link: str = Field(min_length=16, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+class ContinueView(Strict):
+    run_id: str
