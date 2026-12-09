@@ -257,6 +257,29 @@ const dict = {
   linkedPhone: { ta: "தொலைபேசி, கடைசி எண்கள்", en: "Phone, ending" },
   unlink: { ta: "இணைப்பை நீக்கு", en: "Unlink" },
   linkWhatsapp: { ta: "வாட்ஸ்அப்பை இணை", en: "Link WhatsApp" },
+  linkPhone: { ta: "தொலைபேசி அழைப்பை இணை", en: "Link phone calls" },
+  linkCodePhoneHow: {
+    ta: "10 நிமிடத்துக்குள், இணைக்க வேண்டிய எண்ணிலிருந்து குரலை அழைத்து, இந்த 6 எண்களை அழுத்துங்கள். இதை யாரிடமும் சொல்ல வேண்டாம்.",
+    en: "Within 10 minutes, call Kural from the number you want to link and key in these 6 digits. Don't share it with anyone.",
+  },
+  phonePin: { ta: "தொலைபேசி PIN", en: "Phone PIN" },
+  phonePinIntro: {
+    ta: "அழைப்பில் உங்கள் தகவலைப் பயன்படுத்தும் முன் குரல் இந்த PIN-ஐக் கேட்கும். 4 முதல் 6 எண்கள்; 1234 போன்ற எளிதானவை ஏற்கப்படாது.",
+    en: "Kural asks for this PIN on a call before it uses your details. 4 to 6 digits; easy ones like 1234 are refused.",
+  },
+  phonePinSet: { ta: "PIN அமைக்கப்பட்டுள்ளது.", en: "A PIN is set." },
+  phonePinNotSet: { ta: "PIN இன்னும் அமைக்கப்படவில்லை.", en: "No PIN yet." },
+  phonePinLocked: {
+    ta: "பல தவறான முயற்சிகளால் PIN பூட்டப்பட்டுள்ளது. புதிய PIN அமைத்தால் திறக்கும்.",
+    en: "The PIN is locked after too many wrong tries. Setting a new PIN unlocks it.",
+  },
+  newPhonePin: { ta: "புதிய PIN", en: "New PIN" },
+  savePhonePin: { ta: "PIN-ஐ சேமி", en: "Save PIN" },
+  phonePinSaved: { ta: "PIN சேமிக்கப்பட்டது.", en: "PIN saved." },
+  phonePinRejected: {
+    ta: "இந்த PIN ஏற்கப்படவில்லை. எளிதில் ஊகிக்க முடியாத 4 முதல் 6 எண்களைத் தேர்ந்தெடுங்கள்.",
+    en: "That PIN wasn't accepted. Choose 4 to 6 digits that are hard to guess.",
+  },
   linkCodeIs: { ta: "உங்கள் இணைப்புக் குறியீடு", en: "Your link code" },
   linkCodeHow: {
     ta: "10 நிமிடத்துக்குள், இணைக்க வேண்டிய வாட்ஸ்அப் எண்ணிலிருந்து இந்த 6 எண்களை குரலுக்கு அனுப்புங்கள். இதை யாரிடமும் சொல்ல வேண்டாம்.",

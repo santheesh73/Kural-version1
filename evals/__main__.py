@@ -20,7 +20,7 @@ from typing import Any
 from evals.harness import ROOT, SuiteResult, git_sha, quiet_logs
 from evals.report import render_markdown, update_docs
 
-SUITES = ("injection", "drift", "dialect", "latency", "leak", "languages")
+SUITES = ("injection", "drift", "dialect", "latency", "leak", "languages", "telephony")
 RESULTS = ROOT / "evals" / "results"
 # Per-item detail stays in the JSON file; the DB row keeps the headline numbers.
 _DETAIL_KEYS = {"results", "misses"}
@@ -51,6 +51,10 @@ def _runner(name: str, args: argparse.Namespace) -> Callable[[], Awaitable[Suite
         from evals.languages.suite import run_languages
 
         return run_languages
+    if name == "telephony":
+        from evals.telephony.suite import run_telephony
+
+        return run_telephony
     raise ValueError(name)
 
 

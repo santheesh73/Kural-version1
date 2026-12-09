@@ -43,6 +43,10 @@ The typed TS client is generated from the OpenAPI schema (`make gen-types` →
 | `POST /me/channels/continue {link}` | open the run an app link points to; owner only, single-use, 5 min; `404` otherwise |
 | `GET /channels/whatsapp/webhook` | Meta's verify-token handshake (`hub.mode`, `hub.verify_token`, `hub.challenge`) |
 | `POST /channels/whatsapp/webhook` | signed deliveries (`X-Hub-Signature-256`); `401` unsigned, `503` channel off; handled in the background |
+| `POST /channels/phone/{provider}/webhook` | the provider's answer webhook (Twilio: signed form post; `fake`: JSON, dev/test only); answers with TwiML that opens the media stream with a 60 s single-use token; `401` bad signature, `404` provider not configured |
+| `WS /channels/phone/{provider}/media` | the call's audio stream; closed (`1008`) without a valid stream token (Twilio, fake) or stream secret (Exotel) |
+| `GET /me/phone-pin` | whether a phone PIN is set and whether it is locked |
+| `PUT /me/phone-pin {pin}` | recent re-auth; sets (and unlocks) the PIN; `422` for weak PINs |
 
 ## Runs
 

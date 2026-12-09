@@ -6,9 +6,9 @@ and output. It never plans, mints tokens, drives a browser or decides anything, 
 import-linter contract enforces that for `kural.channels`.
 
 Status: Phase 1 built the engine, the channel abstraction, the per-number conversation
-state and a fake channel. Phase 3 added the real WhatsApp channel (below). The phone
-adapter comes in Phase 4. The fake channel still runs every guarantee test against the
-real worker.
+state and a fake channel. Phase 3 added the real WhatsApp channel and Phase 4 the phone
+channel (both below). The fake channel still runs every guarantee test against the real
+worker.
 
 ## Pieces
 
@@ -27,6 +27,10 @@ real worker.
 | Linking | `kural/conversation/linking.py` | 6-digit link codes from the PWA |
 | App links | `kural/conversation/app_link.py` | single-use "open the app" links for secrets and confirmations |
 | Routes | `kural/api/routers/channels.py` | `/channels/whatsapp/webhook`, `/me/channels…` |
+| Phone | `kural/channels/phone/` | 8 kHz μ-law audio and VAD, Twilio/Exotel/fake providers, the call adapter |
+| Calls | `kural/conversation/call.py` | one call: language, link code, PIN, talk, keypad, barge-in, silence, limits |
+| Phone PIN | `kural/conversation/phone_pin.py` | Argon2id PIN, attempts, lockout, helper alert |
+| Phone routes | `kural/api/routers/phone.py` | `/channels/phone/{provider}/webhook`, `/channels/phone/{provider}/media`, `/me/phone-pin` |
 
 ## Capabilities
 
@@ -192,6 +196,76 @@ An app link is `{PUBLIC_APP_URL}/continue#l=<random id>`. It is not a bearer lin
 Deleting an account removes its channel identities, phone PIN, message metadata and
 usage counters, so the number no longer reaches the account.
 
+## Phone calls (Phase 4)
+
+```mermaid
+sequenceDiagram
+    participant C as Caller
+    participant P as Provider (Twilio / Exotel)
+    participant W as Webhook route
+    participant M as Media socket
+    participant K as call.py
+    participant S as session.py / engine
+    C->>P: calls the Kural number
+    P->>W: answer webhook (Twilio: X-Twilio-Signature)
+    W->>W: signature check over the configured public URL
+    W-->>P: TwiML: open the stream with a 60 s single-use token
+    P->>M: WebSocket + start(token)
+    M->>K: token redeemed → caller number (from the signed webhook only)
+    K->>C: greeting: 1 Tamil, 2 English (3–5 not reviewed yet)
+    C->>K: keypad: link code (new number) → PIN (Argon2id)
+    Note over K: no STT during link code, PIN or secret: speech there is never transcribed
+    C->>K: speech (VAD → 16 kHz WAV → STT) or keys
+    K->>S: ChannelMessage, assurance "pin"
+    S-->>K: replies → TTS → 8 kHz μ-law frames, barge-in clears them
+    Note over K,S: confirm: Guard read-back, "press 1 or say yes" → same token flow
+    Note over K,S: secret: keyed + "#", only with PHONE_DTMF_SECRETS (D4); else app or helper
+```
+
+- **Providers** (`TELEPHONY_PROVIDER`): `twilio` (answer webhook signed with
+  `X-Twilio-Signature`, HMAC-SHA1 over the public URL and sorted form; the URL comes from
+  `PHONE_PUBLIC_BASE_URL`, never from the Host header), `exotel` (the stream URL carries
+  `EXOTEL_STREAM_SECRET`; audio is 8 kHz linear PCM, converted to μ-law), or `fake` (dev
+  and tests only, refused unless `KURAL_ENV` is dev/test). `none` turns the channel off.
+- **Stream token**: the answer webhook mints a random token (stored hashed, 60 s,
+  single-use) that binds the media socket to the verified call. A socket without it is
+  closed before any audio is read.
+- **Who is calling**: an unknown number hears "key in the 6-digit code from the Kural
+  app" (the same link codes as WhatsApp). A linked number must enter its **phone PIN**
+  before anything else; the PIN is set in the PWA (Channels screen) after a passkey/OTP
+  re-auth. Stricter than the brief, on purpose: there are no public lookups by phone yet,
+  so no task runs without the PIN.
+- **PIN**: 4–6 digits, no weak ones (`1234`, `0000`, repeated digits), hashed with
+  Argon2id. `PHONE_PIN_MAX_ATTEMPTS` (5) wrong tries lock it for
+  `PHONE_PIN_LOCKOUT_S` (1 h) across calls, and the user's helper is told
+  (`pin_locked`, a content-free template). Setting a new PIN in the PWA unlocks it.
+- **Keys**: `1` yes / `2` no only while a yes/no question is open; `*` repeat; `0` slower
+  speech. They are words for the deterministic matcher, never a shortcut to a token.
+- **Speech**: energy VAD with a warm-up that measures the line, hysteresis and a 15 s cap;
+  utterances are upsampled to 16 kHz WAV for STT and dropped. Talking over Kural stops
+  its speech at once (barge-in: the queued frames and the provider's buffer are cleared).
+- **Silence**: after `PHONE_SILENCE_PROMPT_S` Kural asks "are you still there?"; after
+  three, it says goodbye and hangs up. No language chosen in 6 s → Tamil.
+- **Writes**: the Guard's read-back, then "press 1 or say yes". At `pin` assurance that
+  yes goes through `engine.confirm` exactly like the PWA's (token bound to the values).
+- **Secrets** (D4): `PHONE_DTMF_SECRETS=false` by default. Then a secret step is answered
+  "enter it in the Kural app, or ask your helper" and keyed digits are dropped. When the
+  operator confirms the provider keeps DTMF out of recordings and transcripts, it can be
+  turned on: digits are collected until `#`, go straight to
+  `engine.store_secret` (Redis, 30 s) and are never transcribed, logged or stored.
+- **Recording**: none. Kural never asks the provider to record; research recording with
+  spoken consent is not built (see v2-plan.md).
+- **Hanging up** stops a run that was waiting on the caller (confirmation or secret):
+  nobody else could answer it, and the next call starts a fresh conversation.
+- **Cost controls**: `PHONE_MAX_CALL_S` per call, `PHONE_DAILY_SECONDS_PER_USER` (in
+  `usage_quotas`), `PHONE_CALLS_PER_NUMBER_PER_HOUR`, and `PHONE_GLOBAL_DAILY_SECONDS`
+  across all callers; over a limit the caller hears "busy, call later" (in Tamil and
+  English, before a language is chosen). Metrics: `kural_call_seconds_total`,
+  `kural_calls_total{outcome}`.
+- **Not built** (needs a provider account or a later phase): outbound calls (Phase 6
+  reminders), SMS/WhatsApp call summaries, guardian-assisted onboarding (D10 in
+  v2-plan.md).
+
 ## Testing
 
 - `tests/unit/test_whatsapp.py`: signatures, parsing (forged button ids, statuses, junk),
@@ -203,6 +277,16 @@ usage counters, so the number no longer reaches the account.
   voice note, a write that needs the app, the app link (once, owner only), a secret canary
   absent from provider payloads, logs, the database and Redis, unlinking by voice and from
   the PWA.
+
+- `tests/unit/test_phone.py`: μ-law and resampling, VAD (warm-up on a noisy line, caps),
+  Twilio signatures and TwiML, Exotel stream secret, PIN shapes.
+- `tests/integration/test_phone.py`: calls over the media socket against the real worker:
+  the single-use stream token, nothing before the PIN (and speech there never reaches
+  STT), lockout across calls with the helper told, a read by speech, a write confirmed by
+  keypad, a DTMF secret canary absent from logs, the database, Redis and speech, secrets
+  off (and the run stopped on hang-up), barge-in, and the per-number call limit.
+- `evals/telephony`: codec SNR, VAD at 30/20/10 dB line noise and on noise alone, and
+  every key in every phase through the matcher (false yes must be 0).
 
 - `tests/unit/test_channels.py`: contracts, `ref_hash`, button/DTMF mapping, rendering
   rules per channel and assurance, no bearer links.

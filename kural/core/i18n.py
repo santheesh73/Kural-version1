@@ -280,6 +280,72 @@ MESSAGES: dict[str, Bilingual] = {
         ta="உங்கள் செய்தி தாமதமாக வந்தது. தேவையென்றால் மீண்டும் அனுப்புங்கள்.",
         en="Your message reached me late. Please send it again if you still need it.",
     ),
+    # ---- v2 phone calls
+    "phone.greeting": Bilingual(
+        ta=(
+            "வணக்கம், இது குரல். தமிழுக்கு 1 அழுத்துங்கள். For English, press 2. "
+            "மலையாளம் 3, தெலுங்கு 4, கன்னடம் 5. மீண்டும் கேட்க நட்சத்திரம் அழுத்துங்கள்."
+        ),
+        en=(
+            "Vanakkam, this is Kural. For Tamil, press 1. For English, press 2. "
+            "Malayalam 3, Telugu 4, Kannada 5. Press star to hear this again."
+        ),
+    ),
+    "phone.enter_link_code": Bilingual(
+        ta=(
+            "இந்த எண் இணைக்கப்படவில்லை. குரல் செயலியின் இணைப்புகள் பகுதியில் உள்ள 6 இலக்கக் குறியீட்டை அழுத்துங்கள்."
+        ),
+        en=("This number isn't linked. Key in the 6-digit code from Channels in the Kural app."),
+    ),
+    "phone.no_pin": Bilingual(
+        ta="முதலில் குரல் செயலியின் இணைப்புகள் பகுதியில் தொலைபேசி PIN அமையுங்கள். நன்றி.",
+        en="Please set a phone PIN under Channels in the Kural app first. Goodbye.",
+    ),
+    "phone.enter_pin": Bilingual(
+        ta="உங்கள் தொலைபேசி PIN-ஐ அழுத்தி, பிறகு ஹாஷ் அழுத்துங்கள். சொல்ல வேண்டாம்.",
+        en="Key in your phone PIN, then press hash. Please don't say it aloud.",
+    ),
+    "phone.pin_wrong": Bilingual(
+        ta="PIN சரியில்லை. மீண்டும் அழுத்துங்கள்.",
+        en="That PIN isn't right. Please try again.",
+    ),
+    "phone.pin_locked": Bilingual(
+        ta="PIN பூட்டப்பட்டது. பிறகு முயலுங்கள், அல்லது உங்கள் உதவியாளரிடம் கேளுங்கள். நன்றி.",
+        en="Your PIN is locked. Please try later, or ask your helper. Goodbye.",
+    ),
+    "phone.ready": Bilingual(
+        ta="சரி. என்ன செய்ய வேண்டும் என்று சொல்லுங்கள்.",
+        en="Okay. Tell me what you'd like to do.",
+    ),
+    "phone.still_there": Bilingual(
+        ta="இருக்கிறீர்களா? என்ன வேண்டும் என்று சொல்லுங்கள், அல்லது மீண்டும் கேட்க நட்சத்திரம் அழுத்துங்கள்.",
+        en="Are you still there? Tell me what you need, or press star to hear it again.",
+    ),
+    "phone.goodbye": Bilingual(ta="நன்றி, வணக்கம்.", en="Thank you. Goodbye."),
+    "phone.over_quota": Bilingual(
+        ta="இன்றைய அழைப்பு நேரம் முடிந்துவிட்டது. நாளை அழையுங்கள், அல்லது குரல் செயலியைப் பயன்படுத்துங்கள்.",
+        en="You've used today's call time. Please call tomorrow, or use the Kural app.",
+    ),
+    "phone.busy": Bilingual(
+        ta="குரல் இப்போது பிஸியாக உள்ளது. சிறிது நேரம் கழித்து அழையுங்கள்.",
+        en="Kural is busy right now. Please call again a little later.",
+    ),
+    "phone.time_up": Bilingual(
+        ta="அழைப்பு நேரம் முடிந்தது. மீண்டும் அழைக்கலாம்.",
+        en="This call has reached its time limit. You can call again.",
+    ),
+    "phone.confirm_keys": Bilingual(
+        ta="ஆம் என்றால் 1, இல்லை என்றால் 2 அழுத்துங்கள், அல்லது சொல்லுங்கள்.",
+        en="Press 1 or say yes; press 2 or say no.",
+    ),
+    "phone.secret_keys": Bilingual(
+        ta="கீபேடில் அழுத்தி, பிறகு ஹாஷ் அழுத்துங்கள். சொல்ல வேண்டாம்.",
+        en="Key it in on the keypad, then press hash. Please don't say it aloud.",
+    ),
+    "phone.didnt_hear": Bilingual(
+        ta="மன்னிக்கவும், கேட்கவில்லை. மீண்டும் சொல்லுங்கள்.",
+        en="Sorry, I didn't catch that. Please say it again.",
+    ),
     # ---- v2 languages
     "lang.name.ta": Bilingual(ta="தமிழ்", en="Tamil"),
     "lang.name.en": Bilingual(ta="ஆங்கிலம்", en="English"),

@@ -53,7 +53,7 @@ bench-voice:      ## voice latency (configured providers; fake by default)
 record-planner:   ## re-record planner suite against the configured LLM (needs a key)
 	$(PY) scripts/record_planner.py
 
-eval:             ## evals (injection, drift, dialect, latency, leak) -> eval_runs (needs migrate)
+eval:             ## evals (injection, drift, dialect, latency, leak, languages, telephony) -> eval_runs (needs migrate)
 	$(PY) -m evals --record
 
 eval-docs:        ## run the evals and rewrite the results block of docs/evals.md

@@ -32,7 +32,7 @@ from kural.channels.base import ChannelAdapter, Lang
 from kural.channels.whatsapp import media
 from kural.channels.whatsapp.adapter import WhatsAppAdapter, msg_hash
 from kural.channels.whatsapp.webhook import Inbound, parse
-from kural.contracts.channel import ChannelMessage
+from kural.contracts.channel import Assurance, ChannelMessage
 from kural.contracts.common import Bilingual
 from kural.conversation import linking, session
 from kural.core.i18n import t
@@ -153,16 +153,28 @@ async def _to_message(
 
 
 def follow_soon(
-    st: AppState, adapter: ChannelAdapter, ref: str, ref_h: str, user_id: uuid.UUID
+    st: AppState,
+    adapter: ChannelAdapter,
+    ref: str,
+    ref_h: str,
+    user_id: uuid.UUID,
+    assurance: Assurance = "channel",
 ) -> None:
     """Start following run events in the background (kept referenced until done)."""
-    task = asyncio.get_running_loop().create_task(follow(st, adapter, ref, ref_h, user_id))
+    task = asyncio.get_running_loop().create_task(
+        follow(st, adapter, ref, ref_h, user_id, assurance)
+    )
     st.background.add(task)
     task.add_done_callback(st.background.discard)
 
 
 async def follow(
-    st: AppState, adapter: ChannelAdapter, ref: str, ref_h: str, user_id: uuid.UUID
+    st: AppState,
+    adapter: ChannelAdapter,
+    ref: str,
+    ref_h: str,
+    user_id: uuid.UUID,
+    assurance: Assurance = "channel",
 ) -> None:
     """Say a run's events on the channel as the executor emits them.
 
@@ -184,7 +196,7 @@ async def follow(
                 await asyncio.sleep(0.3)
                 continue
             async with conversation_lock(st, adapter.name, ref_h), st.sm() as s:
-                await session.sync(st, s, adapter, ref, ref_h, user_id, "channel")
+                await session.sync(st, s, adapter, ref, ref_h, user_id, assurance)
     except Exception:
         log.exception("channel follow failed")
     finally:

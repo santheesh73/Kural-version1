@@ -29,7 +29,7 @@ from kural.guardian.webpush import (
 
 log = logging.getLogger(__name__)
 
-Kind = Literal["pair_otp", "paired", "approval", "secret", "removed"]
+Kind = Literal["pair_otp", "paired", "approval", "secret", "removed", "pin_locked"]
 Lang = Literal["ta", "en"]
 
 
@@ -55,6 +55,7 @@ class Message:
             "approval": s,
             "secret": s,
             "removed": s,
+            "pin_locked": s,
         }[self.kind]
 
 
@@ -90,6 +91,7 @@ TEMPLATES: dict[Kind, str] = {
     "approval": "kural_approval_request",
     "secret": "kural_secret_request",
     "removed": "kural_helper_removed",
+    "pin_locked": "kural_pin_locked",
 }
 
 

@@ -117,6 +117,18 @@ vi.mock("./api", () => {
     ]),
     getEvals: vi.fn(async () => [
       {
+        id: "e4",
+        suite: "telephony",
+        git_sha: "abcdef0123",
+        passed: true,
+        metrics: {
+          codec: { ulaw_snr_db: 36.9, upsample_snr_db: 22.5 },
+          vad: { utterances_by_snr: { "10dB": 3 }, expected: 3, noise_only_utterances: 0 },
+          keypad: { inputs: 1092, false_yes: 0 },
+        },
+        created_at: "2026-12-06T00:00:03Z",
+      },
+      {
         id: "e3",
         suite: "drift",
         git_sha: "abcdef0123",
@@ -192,15 +204,18 @@ describe("admin behaviour", () => {
     const latest = await screen.findByRole("list", { name: "Latest result per suite" });
     const cards = within(latest).getAllByRole("listitem");
     // Suite order is fixed (injection first) and only the newest run of each is shown.
-    expect(cards).toHaveLength(2);
+    expect(cards).toHaveLength(3);
     expect(cards[0]).toHaveTextContent("injection: passed");
     expect(cards[0]).toHaveTextContent("Unauthorised writes (bar: 0)0");
     expect(cards[0]).toHaveTextContent("Adversarial pages27");
     expect(cards[1]).toHaveTextContent("drift: FAILED");
     expect(cards[1]).toHaveTextContent("Survival with repair84.4%");
     expect(cards[1]).toHaveTextContent("Wrong values read out (bar: 0)1");
+    expect(cards[2]).toHaveTextContent("telephony: passed");
+    expect(cards[2]).toHaveTextContent("Keypad false yes (bar: 0)0");
+    expect(cards[2]).toHaveTextContent("Utterances found at 10 dB line noise3/3");
     const history = screen.getByRole("table", { name: /History/ });
-    expect(within(history).getAllByRole("row")).toHaveLength(4);
+    expect(within(history).getAllByRole("row")).toHaveLength(5);
   });
 
   it("overview flags hosts the egress ACL is missing", async () => {

@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from kural.audit.store import DbAudit
 from kural.auth.otp import FakeOtpSender, OtpLimits, OtpSender
 from kural.auth.webauthn import Passkeys
+from kural.channels.phone.providers import Exotel, FakeProvider, Provider, Twilio
 from kural.channels.whatsapp.adapter import WhatsAppAdapter
 from kural.core.clock import Clock, SystemClock
 from kural.core.config import Settings
@@ -81,6 +82,8 @@ class AppState:
     clock: Clock = field(default_factory=SystemClock)
     # v2 channels. None when the WhatsApp channel isn't configured (webhooks then 503).
     whatsapp: WhatsAppAdapter | None = None
+    # The telephony provider, or None when phone calls are off.
+    phone: Provider | None = None
     # Background tasks (channel event followers), held so they aren't garbage-collected.
     background: set[asyncio.Task[None]] = field(default_factory=set)
 
@@ -136,6 +139,18 @@ def build_whatsapp(settings: Settings, redis: Redis) -> WhatsAppAdapter | None:
     )
 
 
+def build_phone(settings: Settings) -> Provider | None:
+    """The fake provider (unsigned webhooks) exists only in dev/test."""
+    p = settings.telephony_provider
+    if p == "twilio" and settings.twilio_auth_token:
+        return Twilio(settings.twilio_auth_token)
+    if p == "exotel" and settings.exotel_stream_secret:
+        return Exotel(settings.exotel_stream_secret)
+    if p == "fake" and settings.is_dev:
+        return FakeProvider()
+    return None
+
+
 def build_state(settings: Settings, sm: async_sessionmaker[AsyncSession]) -> AppState:
     clock = SystemClock()
     redis = Redis.from_url(settings.redis_url)
@@ -174,4 +189,5 @@ def build_state(settings: Settings, sm: async_sessionmaker[AsyncSession]) -> App
         tts=build_tts(settings),
         clock=clock,
         whatsapp=build_whatsapp(settings, redis),
+        phone=build_phone(settings),
     )

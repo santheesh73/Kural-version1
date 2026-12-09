@@ -244,6 +244,11 @@ export interface PasskeyVerifyRequest {
   device_label?: string;
 }
 
+export interface PhonePinStatus {
+  set: boolean;
+  locked: boolean;
+}
+
 export interface ProfileFieldView {
   field: string;
   last4: string;
@@ -288,6 +293,10 @@ export interface SecretRequest {
 
 export interface SetLanguageRequest {
   lang: "ta" | "en" | "ml" | "te" | "kn";
+}
+
+export interface SetPhonePinRequest {
+  pin: string;
 }
 
 export interface SetProfileValue {
@@ -478,6 +487,9 @@ export function createClient(f: Fetcher) {
       f<ReauthResult>("POST", `/auth/reauth/verify`, body),
     /** POST /auth/refresh */
     refresh: () => f<LoginResult>("POST", `/auth/refresh`),
+    /** POST /channels/phone/{provider}/webhook */
+    answerCall: (provider: string) =>
+      f<unknown>("POST", `/channels/phone/${encodeURIComponent(String(provider))}/webhook`),
     /** GET /channels/whatsapp/webhook */
     whatsappVerify: () => f<void>("GET", `/channels/whatsapp/webhook`),
     /** POST /channels/whatsapp/webhook */
@@ -561,6 +573,10 @@ export function createClient(f: Fetcher) {
     listLanguages: () => f<Array<LanguageInfo>>("GET", `/me/languages`),
     /** PUT /me/otp-phone */
     setOtpPhone: (body: OtpSendRequest) => f<Accepted>("PUT", `/me/otp-phone`, body),
+    /** GET /me/phone-pin */
+    pinStatus: () => f<PhonePinStatus>("GET", `/me/phone-pin`),
+    /** PUT /me/phone-pin */
+    setPin: (body: SetPhonePinRequest) => f<void>("PUT", `/me/phone-pin`, body),
     /** GET /me/profile */
     getProfile: () => f<Array<ProfileFieldView>>("GET", `/me/profile`),
     /** DELETE /me/profile/{field} */

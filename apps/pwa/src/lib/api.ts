@@ -155,6 +155,8 @@ export const listChannels = () => client.myChannels();
 export const linkCode = (channel: "whatsapp" | "phone") => client.linkCode({ channel });
 export const unlinkChannel = (id: string) => client.unlink(id);
 export const continueInApp = (link: string) => client.continueInApp({ link });
+export const phonePinStatus = () => client.pinStatus();
+export const setPhonePin = (pin: string) => client.setPin({ pin });
 export const deleteAccount = () => client.deleteAccount({ confirm: true });
 // ------------------------------------------------------------------ helper (guardian)
 

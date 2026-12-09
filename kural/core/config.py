@@ -108,6 +108,23 @@ class Settings(BaseSettings):
     channel_link_max_attempts: int = 5
     # How long a channel follows one run's events after the user's last message.
     channel_relay_timeout_s: int = 900
+    # v2 phone channel (API only). Provider: none | twilio | exotel | fake (dev/test).
+    telephony_provider: Literal["none", "twilio", "exotel", "fake"] = "none"
+    twilio_auth_token: str = ""
+    exotel_stream_secret: str = ""
+    # The public https origin providers call (webhook signatures cover the exact URL).
+    phone_public_base_url: str = ""
+    # D4: DTMF secrets on calls only when explicitly enabled (no recording, no provider
+    # transcription on the account); otherwise secret steps go to the PWA or helper.
+    phone_dtmf_secrets: bool = False
+    phone_pin_max_attempts: int = 5
+    phone_pin_lockout_s: int = 3600
+    # Cost controls.
+    phone_max_call_s: int = 600
+    phone_daily_seconds_per_user: int = 3600
+    phone_calls_per_number_per_hour: int = 10
+    phone_global_daily_seconds: int = 200_000
+    phone_silence_prompt_s: float = 10.0
     celery_eager: bool = False
 
     # Executor pacing / politeness.
