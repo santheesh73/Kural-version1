@@ -79,6 +79,10 @@ const dict = {
   tryRequest: { ta: "மீட்டர் சோதனை கோரிக்கை", en: "Submit a meter check request" },
   // settings
   language: { ta: "மொழி", en: "Language" },
+  comingSoon: {
+    ta: "விரைவில் — தாய்மொழியாளர் சரிபார்ப்புக்குப் பிறகு",
+    en: "Coming soon, after review by native speakers",
+  },
   speechRate: { ta: "பேச்சு வேகம்", en: "Speech rate" },
   digitByDigit: { ta: "எண்களை ஒவ்வொன்றாகச் சொல்", en: "Speak numbers digit by digit" },
   dialect: { ta: "பேச்சு வழக்கு", en: "Dialect" },

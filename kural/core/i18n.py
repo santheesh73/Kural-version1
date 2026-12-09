@@ -227,6 +227,14 @@ MESSAGES: dict[str, Bilingual] = {
             "in the Kural app."
         ),
     ),
+    # ---- v2 languages
+    "lang.name.ta": Bilingual(ta="தமிழ்", en="Tamil"),
+    "lang.name.en": Bilingual(ta="ஆங்கிலம்", en="English"),
+    "lang.switched": Bilingual(ta="சரி, இனி தமிழில் பேசுகிறேன்.", en="Okay, I'll speak English now."),
+    "lang.unavailable": Bilingual(
+        ta="{name} இன்னும் தயாராகவில்லை. இப்போதைக்கு தமிழ் அல்லது ஆங்கிலத்தில் பேசலாம்.",
+        en="{name} isn't ready yet. For now we can talk in Tamil or English.",
+    ),
     "error.generic": Bilingual(ta="மன்னிக்கவும், ஏதோ தவறு நடந்தது.", en="Sorry, something went wrong."),
 }
 

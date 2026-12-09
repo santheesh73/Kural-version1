@@ -1,0 +1,131 @@
+{
+  "lang": "te",
+  "_note": "Machine-drafted. Every entry stays pending_review (and is blocked from use by kural.core.languages) until a native speaker reviews it in the Forge. Do not edit status by hand.",
+  "name": {
+    "native": "తెలుగు",
+    "ta": "தெலுங்கு",
+    "en": "Telugu"
+  },
+  "script": [
+    3072,
+    3199
+  ],
+  "messages": {
+    "confirm.ask_yes_no": {
+      "text": "దయచేసి అవును లేదా కాదు అని మాత్రమే చెప్పండి.",
+      "status": "pending_review"
+    },
+    "confirm.gave_up": {
+      "text": "స్పష్టమైన 'అవును' రాలేదు, కాబట్టి నేను ఏమీ సమర్పించలేదు.",
+      "status": "pending_review"
+    },
+    "confirm.say_yes_again": {
+      "text": "నిర్ధారించుకోవడానికి, దయచేసి మరోసారి 'అవును' అని చెప్పండి.",
+      "status": "pending_review"
+    },
+    "confirm.silence": {
+      "text": "నాకు ఏమీ వినిపించలేదు. దయచేసి అవును లేదా కాదు అని చెప్పండి.",
+      "status": "pending_review"
+    },
+    "run.cancelled": {
+      "text": "సరే, నేను ఆపేశాను.",
+      "status": "pending_review"
+    },
+    "run.not_confirmed": {
+      "text": "మీరు నిర్ధారించలేదు, కాబట్టి నేను ఏమీ చేయలేదు.",
+      "status": "pending_review"
+    },
+    "run.sent_unconfirmed": {
+      "text": "మీ అభ్యర్థన పంపబడి ఉండవచ్చు, కానీ వెబ్‌సైట్ నుండి నిర్ధారణను చదవలేకపోయాను. మళ్ళీ ప్రయత్నించే ముందు దయచేసి మీ రసీదును తనిఖీ చేయండి.",
+      "status": "pending_review"
+    },
+    "guardian.waiting": {
+      "text": "మీ సహాయకుడి ఆమోదం కోసం ఎదురుచూస్తున్నాను.",
+      "status": "pending_review"
+    },
+    "guardian.approved": {
+      "text": "మీ సహాయకుడు ఆమోదించారు. కొనసాగిస్తున్నాను.",
+      "status": "pending_review"
+    },
+    "guardian.denied": {
+      "text": "మీ సహాయకుడు వద్దన్నారు. నేను ఏమీ చేయలేదు.",
+      "status": "pending_review"
+    },
+    "guardian.none": {
+      "text": "దీనికి మీ సహాయకుడి ఆమోదం అవసరం, కానీ మీరు సహాయకుడిని చేర్చలేదు, కాబట్టి నేను ఏమీ చేయలేదు.",
+      "status": "pending_review"
+    },
+    "guardian.not_sent": {
+      "text": "మీ సహాయకుడిని సంప్రదించలేకపోయాను, కాబట్టి నేను ఏమీ చేయలేదు.",
+      "status": "pending_review"
+    },
+    "dialog.did_you_mean": {
+      "text": "మీకు కావలసింది: {title}? దయచేసి అవును లేదా కాదు అని చెప్పండి.",
+      "status": "pending_review"
+    },
+    "dialog.use_saved": {
+      "text": "{last4} తో ముగిసే మీ సేవ్ చేసిన నంబర్‌ను ఉపయోగించమంటారా?",
+      "status": "pending_review"
+    },
+    "channel.confirm_elsewhere": {
+      "text": "దీన్ని సమర్పించడానికి, దయచేసి కురల్ యాప్‌లో లేదా మీ సహాయకుడి ద్వారా నిర్ధారించండి. ఇక్కడ 'అవును' చెబితే సరిపోదు.",
+      "status": "pending_review"
+    },
+    "channel.secret_elsewhere": {
+      "text": "రహస్య నంబర్లను ఇక్కడ పంపవద్దు. కురల్ యాప్‌లో సురక్షితంగా నమోదు చేయండి, లేదా మీ సహాయకుడిని అడగండి.",
+      "status": "pending_review"
+    },
+    "error.generic": {
+      "text": "క్షమించండి, ఏదో పొరపాటు జరిగింది.",
+      "status": "pending_review"
+    },
+    "dialog.no_match": {
+      "text": "క్షమించండి, నాకు అర్థం కాలేదు.",
+      "status": "pending_review"
+    }
+  },
+  "readback": {
+    "ending_in": {
+      "text": "చివరి నాలుగు అంకెలు",
+      "status": "pending_review"
+    }
+  },
+  "digits": {
+    "words": [
+      "సున్నా",
+      "ఒకటి",
+      "రెండు",
+      "మూడు",
+      "నాలుగు",
+      "ఐదు",
+      "ఆరు",
+      "ఏడు",
+      "ఎనిమిది",
+      "తొమ్మిది"
+    ],
+    "status": "pending_review"
+  },
+  "currency": {
+    "rupees": "రూపాయలు",
+    "paise": "పైసలు",
+    "status": "pending_review"
+  },
+  "confirm_words": {
+    "yes": [
+      "అవును",
+      "సరే",
+      "ఔను",
+      "avunu",
+      "sare"
+    ],
+    "no": [
+      "కాదు",
+      "వద్దు",
+      "లేదు",
+      "kaadu",
+      "vaddu",
+      "ledu"
+    ],
+    "status": "pending_review"
+  }
+}

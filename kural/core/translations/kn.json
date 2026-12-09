@@ -1,0 +1,129 @@
+{
+  "lang": "kn",
+  "_note": "Machine-drafted. Every entry stays pending_review (and is blocked from use by kural.core.languages) until a native speaker reviews it in the Forge. Do not edit status by hand.",
+  "name": {
+    "native": "ಕನ್ನಡ",
+    "ta": "கன்னடம்",
+    "en": "Kannada"
+  },
+  "script": [
+    3200,
+    3327
+  ],
+  "messages": {
+    "confirm.ask_yes_no": {
+      "text": "ದಯವಿಟ್ಟು ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎಂದು ಮಾತ್ರ ಹೇಳಿ.",
+      "status": "pending_review"
+    },
+    "confirm.gave_up": {
+      "text": "ಸ್ಪಷ್ಟವಾದ 'ಹೌದು' ಸಿಗಲಿಲ್ಲ, ಆದ್ದರಿಂದ ನಾನು ಏನನ್ನೂ ಸಲ್ಲಿಸಿಲ್ಲ.",
+      "status": "pending_review"
+    },
+    "confirm.say_yes_again": {
+      "text": "ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಲು, ದಯವಿಟ್ಟು ಇನ್ನೊಮ್ಮೆ 'ಹೌದು' ಎಂದು ಹೇಳಿ.",
+      "status": "pending_review"
+    },
+    "confirm.silence": {
+      "text": "ನನಗೆ ಏನೂ ಕೇಳಿಸಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.",
+      "status": "pending_review"
+    },
+    "run.cancelled": {
+      "text": "ಸರಿ, ನಾನು ನಿಲ್ಲಿಸಿದೆ.",
+      "status": "pending_review"
+    },
+    "run.not_confirmed": {
+      "text": "ನೀವು ಖಚಿತಪಡಿಸಲಿಲ್ಲ, ಆದ್ದರಿಂದ ನಾನು ಏನನ್ನೂ ಮಾಡಲಿಲ್ಲ.",
+      "status": "pending_review"
+    },
+    "run.sent_unconfirmed": {
+      "text": "ನಿಮ್ಮ ವಿನಂತಿ ಕಳುಹಿಸಲ್ಪಟ್ಟಿರಬಹುದು, ಆದರೆ ವೆಬ್‌ಸೈಟ್‌ನಿಂದ ದೃಢೀಕರಣವನ್ನು ಓದಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸುವ ಮೊದಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ರಸೀದಿಯನ್ನು ಪರಿಶೀಲಿಸಿ.",
+      "status": "pending_review"
+    },
+    "guardian.waiting": {
+      "text": "ನಿಮ್ಮ ಸಹಾಯಕರ ಅನುಮೋದನೆಗಾಗಿ ಕಾಯುತ್ತಿದ್ದೇನೆ.",
+      "status": "pending_review"
+    },
+    "guardian.approved": {
+      "text": "ನಿಮ್ಮ ಸಹಾಯಕರು ಅನುಮೋದಿಸಿದರು. ಮುಂದುವರಿಸುತ್ತಿದ್ದೇನೆ.",
+      "status": "pending_review"
+    },
+    "guardian.denied": {
+      "text": "ನಿಮ್ಮ ಸಹಾಯಕರು ಬೇಡ ಎಂದರು. ನಾನು ಏನನ್ನೂ ಮಾಡಲಿಲ್ಲ.",
+      "status": "pending_review"
+    },
+    "guardian.none": {
+      "text": "ಇದಕ್ಕೆ ನಿಮ್ಮ ಸಹಾಯಕರ ಅನುಮೋದನೆ ಬೇಕು, ಆದರೆ ನೀವು ಸಹಾಯಕರನ್ನು ಸೇರಿಸಿಲ್ಲ, ಆದ್ದರಿಂದ ನಾನು ಏನನ್ನೂ ಮಾಡಲಿಲ್ಲ.",
+      "status": "pending_review"
+    },
+    "guardian.not_sent": {
+      "text": "ನಿಮ್ಮ ಸಹಾಯಕರನ್ನು ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ, ಆದ್ದರಿಂದ ನಾನು ಏನನ್ನೂ ಮಾಡಲಿಲ್ಲ.",
+      "status": "pending_review"
+    },
+    "dialog.did_you_mean": {
+      "text": "ನಿಮಗೆ ಬೇಕಾಗಿರುವುದು: {title}? ದಯವಿಟ್ಟು ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.",
+      "status": "pending_review"
+    },
+    "dialog.use_saved": {
+      "text": "{last4} ರಲ್ಲಿ ಕೊನೆಗೊಳ್ಳುವ ನಿಮ್ಮ ಉಳಿಸಿದ ಸಂಖ್ಯೆಯನ್ನು ಬಳಸಲೇ?",
+      "status": "pending_review"
+    },
+    "channel.confirm_elsewhere": {
+      "text": "ಇದನ್ನು ಸಲ್ಲಿಸಲು, ದಯವಿಟ್ಟು ಕುರಳ್ ಆ್ಯಪ್‌ನಲ್ಲಿ ಅಥವಾ ನಿಮ್ಮ ಸಹಾಯಕರ ಮೂಲಕ ಖಚಿತಪಡಿಸಿ. ಇಲ್ಲಿ 'ಹೌದು' ಎಂದರೆ ಸಾಕಾಗುವುದಿಲ್ಲ.",
+      "status": "pending_review"
+    },
+    "channel.secret_elsewhere": {
+      "text": "ರಹಸ್ಯ ಸಂಖ್ಯೆಗಳನ್ನು ಇಲ್ಲಿ ಕಳುಹಿಸಬೇಡಿ. ಕುರಳ್ ಆ್ಯಪ್‌ನಲ್ಲಿ ಸುರಕ್ಷಿತವಾಗಿ ನಮೂದಿಸಿ, ಅಥವಾ ನಿಮ್ಮ ಸಹಾಯಕರನ್ನು ಕೇಳಿ.",
+      "status": "pending_review"
+    },
+    "error.generic": {
+      "text": "ಕ್ಷಮಿಸಿ, ಏನೋ ತಪ್ಪಾಗಿದೆ.",
+      "status": "pending_review"
+    },
+    "dialog.no_match": {
+      "text": "ಕ್ಷಮಿಸಿ, ನನಗೆ ಅರ್ಥವಾಗಲಿಲ್ಲ.",
+      "status": "pending_review"
+    }
+  },
+  "readback": {
+    "ending_in": {
+      "text": "ಕೊನೆಯ ನಾಲ್ಕು ಅಂಕಿಗಳು",
+      "status": "pending_review"
+    }
+  },
+  "digits": {
+    "words": [
+      "ಸೊನ್ನೆ",
+      "ಒಂದು",
+      "ಎರಡು",
+      "ಮೂರು",
+      "ನಾಲ್ಕು",
+      "ಐದು",
+      "ಆರು",
+      "ಏಳು",
+      "ಎಂಟು",
+      "ಒಂಬತ್ತು"
+    ],
+    "status": "pending_review"
+  },
+  "currency": {
+    "rupees": "ರೂಪಾಯಿ",
+    "paise": "ಪೈಸೆ",
+    "status": "pending_review"
+  },
+  "confirm_words": {
+    "yes": [
+      "ಹೌದು",
+      "ಸರಿ",
+      "houdu",
+      "haudu"
+    ],
+    "no": [
+      "ಇಲ್ಲ",
+      "ಬೇಡ",
+      "ಅಲ್ಲ",
+      "beda",
+      "beeda"
+    ],
+    "status": "pending_review"
+  }
+}

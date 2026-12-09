@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 
 from pydantic import Field, model_validator
 
-from kural.contracts.common import Bilingual, Strict
+from kural.contracts.common import Bilingual, Multilingual, Strict
 
 
 class Risk(StrEnum):
@@ -248,7 +248,28 @@ class ExampleUtterances(Strict):
     en: list[str] = Field(default_factory=list)
 
 
+SkillLang = Literal["ta", "en", "ml", "te", "kn"]
+_HANDLE = r"^[a-z0-9][a-z0-9_-]{0,39}$"
+_BASE_LANGS: list[SkillLang] = ["ta", "en"]
+
+
+class FormSection(Strict):
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")
+    title: Multilingual
+    # Slot names, asked in this order (v2 form copilot).
+    fields: list[str] = Field(min_length=1)
+
+
+class FormSpec(Strict):
+    sections: list[FormSection] = Field(min_length=1)
+    # The helper must also approve the whole submission (default on for long or
+    # sensitive forms; see docs/form-copilot.md).
+    guardian_required: bool = True
+
+
 class Skill(Strict):
+    # 1 = v1 skill (every v2 field takes its default); 2 = may use v2 fields.
+    schema_version: Literal[1, 2] = 1
     id: str = Field(pattern=r"^[a-z][a-z0-9_]{2,63}$")
     version: int = Field(ge=1)
     title: Bilingual
@@ -261,8 +282,66 @@ class Skill(Strict):
     slots: dict[str, SlotSpec] = Field(default_factory=dict)
     steps: list[Step] = Field(min_length=1)
     extract: dict[str, ExtractSpec] = Field(default_factory=dict)
-    speak: Bilingual
-    on_failure: Bilingual
+    speak: Multilingual
+    on_failure: Multilingual
+    # ---- v2 (schema_version 2) ----
+    # Languages this skill's text is reviewed for. Tamil and English always.
+    languages: list[SkillLang] = Field(default_factory=lambda: _BASE_LANGS.copy())
+    # Extracts that are due dates, offered as reminders (v2 Phase 6).
+    reminder_hints: list[str] = Field(default_factory=list)
+    # Forge handles (never names, emails or phone numbers).
+    contributors: list[str] = Field(default_factory=list)
+    reviewers: list[str] = Field(default_factory=list)
+    # Fixture pages under skills/fixtures/, run by the Forge sandbox before review.
+    test_fixtures: list[str] = Field(default_factory=list)
+    form: FormSpec | None = None
+    # The explore run this skill was drafted from (v2 Phase 9), if any.
+    explore_origin: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    )
+
+    @model_validator(mode="after")
+    def _v2_rules(self) -> Skill:
+        v2_used = (
+            self.languages != ["ta", "en"]
+            or self.reminder_hints
+            or self.contributors
+            or self.reviewers
+            or self.test_fixtures
+            or self.form is not None
+            or self.explore_origin is not None
+            or any(getattr(m, x) for m in (self.speak, self.on_failure) for x in ("ml", "te", "kn"))
+        )
+        if self.schema_version == 1 and v2_used:
+            raise ValueError("v2 fields need schema_version: 2")
+        if not {"ta", "en"} <= set(self.languages) or len(set(self.languages)) != len(
+            self.languages
+        ):
+            raise ValueError("languages must list ta and en, once each")
+        for lang in ("ml", "te", "kn"):
+            listed = lang in self.languages
+            for name, m in (("speak", self.speak), ("on_failure", self.on_failure)):
+                if listed and not getattr(m, lang):
+                    raise ValueError(f"{name}.{lang} is required when {lang} is listed")
+                if getattr(m, lang) and not listed:
+                    raise ValueError(f"{name}.{lang} given but {lang} is not in languages")
+        for h in self.reminder_hints:
+            if h not in self.extract or self.extract[h].type != "date":
+                raise ValueError(f"reminder_hints: '{h}' must name a date extract")
+        for handle in (*self.contributors, *self.reviewers):
+            if not re.fullmatch(_HANDLE, handle):
+                raise ValueError(f"'{handle}' is not a Forge handle")
+        for fx in self.test_fixtures:
+            if fx.startswith("/") or ".." in fx.split("/") or not fx.endswith(".html"):
+                raise ValueError(f"test fixture '{fx}' must be a relative .html path")
+        if self.form is not None:
+            seen: list[str] = [f for sec in self.form.sections for f in sec.fields]
+            if len(seen) != len(set(seen)):
+                raise ValueError("form: a field appears in more than one place")
+            unknown = [f for f in seen if f not in self.slots]
+            if unknown:
+                raise ValueError(f"form: unknown slots {unknown}")
+        return self
 
     @model_validator(mode="after")
     def _rules(self) -> Skill:
@@ -284,11 +363,19 @@ class Skill(Strict):
             if step.action == Action.EXTRACT and step.extract_as not in self.extract:
                 raise ValueError(f"step {step.id}: extract_as must name an extract")
         allowed_names = set(self.extract) | set(self.slots)
-        for tmpl in (self.speak.ta, self.speak.en):
+        speak_texts = [self.speak.ta, self.speak.en, self.speak.ml, self.speak.te, self.speak.kn]
+        for tmpl in (x for x in speak_texts if x):
             for f in template_fields(tmpl):
                 if f not in allowed_names:
                     raise ValueError(f"speak template references unknown name '{f}'")
-        for tmpl in (self.on_failure.ta, self.on_failure.en):
+        fail_texts = [
+            self.on_failure.ta,
+            self.on_failure.en,
+            self.on_failure.ml,
+            self.on_failure.te,
+            self.on_failure.kn,
+        ]
+        for tmpl in (x for x in fail_texts if x):
             if template_fields(tmpl):
                 raise ValueError("on_failure must be plain text")
         return self

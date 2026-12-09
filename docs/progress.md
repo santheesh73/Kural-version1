@@ -362,3 +362,42 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
 - **Docs**: new `docs/channels.md`; updates to architecture (components, channel flow and
   sequence diagrams), CLAUDE.md (secret path with its two entry points, channel rules),
   api.md, security controls 88–96 and the v2 plan (`store_secret` location).
+
+## v2 Phase 2 — Languages foundation (branch `claude/v2-phase2-*`)
+- **Catalogues**: `kural/core/translations/{ml,te,kn}.json` hold machine-drafted
+  messages, the read-back phrase, digit words, currency words and yes/no lists. Every
+  item is `pending_review`.
+- **Enforcement**: `kural/core/languages.py`:
+  - availability requires every critical item to be reviewed;
+  - `text()` refuses drafts;
+  - `confirm_words()` takes yes words only from available languages and no words from
+    all;
+  - script detection and whole-utterance language requests.
+- **Read-backs, numbers, confirm**:
+  - digit and "last four" phrases come from reviewed catalogues only;
+  - Malayalam/Telugu/Kannada numerals normalise to digits;
+  - the confirm matcher keeps Indic vowel signs and takes word sets (for the eval only).
+- **Conversation**: channel turns refuse unreviewed languages before the planner;
+  "speak in English/Tamil" switches and locks the language.
+- **API and PWA**:
+  - `GET /me/languages` and `PUT /me/lang` (409 for unreviewed);
+  - `MeView.lang` widened;
+  - Settings shows ml/te/kn as "coming soon".
+- **Skill schema v2**: `schema_version`, `languages`, multilingual `speak`/`on_failure`,
+  `reminder_hints`, `contributors`, `reviewers`, `test_fixtures`, `form`,
+  `explore_origin`. v1 skills load unchanged; `kural.skills.schema.upgrade_to_v2` handles
+  edits.
+- **Data**: migration `0008_languages` adds `skill_translations`, with a check constraint
+  so nobody reviews their own draft.
+- **Evals**: new `languages` suite, 303 lines: 0 false yes (shipped and as if approved),
+  100% script detection, gating and numerals. Each language has 37 items awaiting native
+  review.
+- **Tests**:
+  - `tests/unit/test_languages.py` (10);
+  - `tests/unit/test_skill_schema_v2.py` (11);
+  - an eval unit test;
+  - two integration tests.
+- **Docs**: new `docs/languages.md`; updates to CLAUDE.md (language review rule),
+  api.md and security controls 97–100.
+- **Not done (needs people)**: native review of ml/te/kn (D5). Until then the three
+  languages are visible but can't be used.

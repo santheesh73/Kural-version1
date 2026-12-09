@@ -259,3 +259,16 @@ def test_wilcoxon_exact_and_summary(tmp_path: Path) -> None:
     assert out["timing"]["1"]["median_difference_s"] == -60
     assert out["timing"]["1"]["p_two_sided"] == pytest.approx(0.0312, abs=1e-3)
     assert out["sus"]["mean"] == 75.0
+
+
+async def test_languages_suite_passes_and_manifests_are_balanced() -> None:
+    from evals.languages.suite import MIN_LINES, load, run_languages
+
+    for lang in ("ml", "te", "kn"):
+        rows = load(lang)
+        assert len(rows) >= MIN_LINES
+        assert {r["kind"] for r in rows} == {"task", "confirm", "number"}
+        assert len({r["id"] for r in rows}) == len(rows)
+    res = await run_languages()
+    assert res.passed, res.notes
+    assert res.metrics["false_yes_total"] == 0

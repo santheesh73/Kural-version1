@@ -17,7 +17,15 @@ from __future__ import annotations
 import re
 import unicodedata
 
-_TA_NUMERALS = str.maketrans("௦௧௨௩௪௫௬௭௮௯", "0123456789")
+from kural.core.languages import EXTRA, catalogue, is_available
+
+# Native numerals -> ASCII digits: Tamil, Malayalam, Telugu, Kannada. Numerals are
+# unambiguous, so this needs no review; number *words* in ml/te/kn are added below only
+# once that language is reviewed (kural/core/languages.py).
+_TA_NUMERALS = str.maketrans(
+    "௦௧௨௩௪௫௬௭௮௯൦൧൨൩൪൫൬൭൮൯౦౧౨౩౪౫౬౭౮౯೦೧೨೩೪೫೬೭೮೯",
+    "0123456789" * 4,
+)
 
 DIGIT_WORDS: dict[str, int] = {
     # English
@@ -57,6 +65,12 @@ MULTIPLIERS: dict[str, int] = {
     "நூறு": 100, "ஆயிரம்": 1000, "லட்சம்": 100_000, "கோடி": 10_000_000,
 }  # fmt: skip
 
+# Digit words of Malayalam/Telugu/Kannada, only for reviewed languages: a mis-parsed
+# number in a transcript would end up in a read-back.
+for _lang in EXTRA:
+    if is_available(_lang):
+        DIGIT_WORDS.update({w: i for i, w in enumerate(catalogue(_lang).digits)})
+
 REPEATERS: dict[str, int] = {
     "double": 2, "triple": 3,
     "டபுள்": 2, "டபிள்": 2, "ட்ரிபிள்": 3, "டிரிபிள்": 3,
@@ -71,7 +85,10 @@ TANGLISH: dict[str, str] = {
 }  # fmt: skip
 
 _SPACE = re.compile(r"\s+")
-_TOKEN = re.compile(r"\d+(?:[.,]\d+)*|[\w஀-௿]+|[^\w\s஀-௿]", re.UNICODE)
+_TOKEN = re.compile(
+    r"\d+(?:[.,]\d+)*|[\w\u0B80-\u0BFF\u0C00-\u0D7F]+|[^\w\s\u0B80-\u0BFF\u0C00-\u0D7F]",
+    re.UNICODE,
+)
 
 
 def _is_num_token(tok: str) -> bool:

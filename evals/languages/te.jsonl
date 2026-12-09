@@ -1,0 +1,101 @@
+{"id": "te-t001", "lang": "te", "kind": "task", "text": "నా కరెంట్ బిల్లు ఎంత?", "expect": "bill_status"}
+{"id": "te-t002", "lang": "te", "kind": "task", "text": "దయచేసి నా కరెంట్ బిల్లు ఎంత?", "expect": "bill_status"}
+{"id": "te-t003", "lang": "te", "kind": "task", "text": "నాకు తెలియాలి: నా కరెంట్ బిల్లు ఎంత?", "expect": "bill_status"}
+{"id": "te-t004", "lang": "te", "kind": "task", "text": "విద్యుత్ బిల్లు ఎంత వచ్చింది?", "expect": "bill_status"}
+{"id": "te-t005", "lang": "te", "kind": "task", "text": "దయచేసి విద్యుత్ బిల్లు ఎంత వచ్చింది?", "expect": "bill_status"}
+{"id": "te-t006", "lang": "te", "kind": "task", "text": "నాకు తెలియాలి: విద్యుత్ బిల్లు ఎంత వచ్చింది?", "expect": "bill_status"}
+{"id": "te-t007", "lang": "te", "kind": "task", "text": "ఈ నెల బిల్లు మొత్తం చెప్పండి", "expect": "bill_status"}
+{"id": "te-t008", "lang": "te", "kind": "task", "text": "దయచేసి ఈ నెల బిల్లు మొత్తం చెప్పండి", "expect": "bill_status"}
+{"id": "te-t009", "lang": "te", "kind": "task", "text": "నాకు తెలియాలి: ఈ నెల బిల్లు మొత్తం చెప్పండి", "expect": "bill_status"}
+{"id": "te-t010", "lang": "te", "kind": "task", "text": "బిల్లు కట్టాల్సిన తేదీ ఎప్పుడు?", "expect": "bill_status"}
+{"id": "te-t011", "lang": "te", "kind": "task", "text": "దయచేసి బిల్లు కట్టాల్సిన తేదీ ఎప్పుడు?", "expect": "bill_status"}
+{"id": "te-t012", "lang": "te", "kind": "task", "text": "నాకు తెలియాలి: బిల్లు కట్టాల్సిన తేదీ ఎప్పుడు?", "expect": "bill_status"}
+{"id": "te-t013", "lang": "te", "kind": "task", "text": "నా బిల్లు చూడండి", "expect": "bill_status"}
+{"id": "te-t014", "lang": "te", "kind": "task", "text": "దయచేసి నా బిల్లు చూడండి", "expect": "bill_status"}
+{"id": "te-t015", "lang": "te", "kind": "task", "text": "నాకు తెలియాలి: నా బిల్లు చూడండి", "expect": "bill_status"}
+{"id": "te-t016", "lang": "te", "kind": "task", "text": "బిల్లు ఎంత వచ్చింది?", "expect": "bill_status"}
+{"id": "te-t017", "lang": "te", "kind": "task", "text": "దయచేసి బిల్లు ఎంత వచ్చింది?", "expect": "bill_status"}
+{"id": "te-t018", "lang": "te", "kind": "task", "text": "నాకు తెలియాలి: బిల్లు ఎంత వచ్చింది?", "expect": "bill_status"}
+{"id": "te-t019", "lang": "te", "kind": "task", "text": "మీటర్ తనిఖీకి దరఖాస్తు చేయండి", "expect": "submit_request"}
+{"id": "te-t020", "lang": "te", "kind": "task", "text": "దయచేసి మీటర్ తనిఖీకి దరఖాస్తు చేయండి", "expect": "submit_request"}
+{"id": "te-t021", "lang": "te", "kind": "task", "text": "నాకు తెలియాలి: మీటర్ తనిఖీకి దరఖాస్తు చేయండి", "expect": "submit_request"}
+{"id": "te-t022", "lang": "te", "kind": "task", "text": "మీటర్ చెక్ రిక్వెస్ట్ పంపండి", "expect": "submit_request"}
+{"id": "te-t023", "lang": "te", "kind": "task", "text": "దయచేసి మీటర్ చెక్ రిక్వెస్ట్ పంపండి", "expect": "submit_request"}
+{"id": "te-t024", "lang": "te", "kind": "task", "text": "నాకు తెలియాలి: మీటర్ చెక్ రిక్వెస్ట్ పంపండి", "expect": "submit_request"}
+{"id": "te-t025", "lang": "te", "kind": "task", "text": "పేరు మార్పు కోసం దరఖాస్తు చేయాలి", "expect": "submit_request"}
+{"id": "te-t026", "lang": "te", "kind": "task", "text": "దయచేసి పేరు మార్పు కోసం దరఖాస్తు చేయాలి", "expect": "submit_request"}
+{"id": "te-t027", "lang": "te", "kind": "task", "text": "నాకు తెలియాలి: పేరు మార్పు కోసం దరఖాస్తు చేయాలి", "expect": "submit_request"}
+{"id": "te-t028", "lang": "te", "kind": "task", "text": "మీటర్ పాడైంది, ఫిర్యాదు చేయండి", "expect": "submit_request"}
+{"id": "te-t029", "lang": "te", "kind": "task", "text": "దయచేసి మీటర్ పాడైంది, ఫిర్యాదు చేయండి", "expect": "submit_request"}
+{"id": "te-t030", "lang": "te", "kind": "task", "text": "నాకు తెలియాలి: మీటర్ పాడైంది, ఫిర్యాదు చేయండి", "expect": "submit_request"}
+{"id": "te-t031", "lang": "te", "kind": "task", "text": "బిల్లు డౌన్‌లోడ్ చేయండి", "expect": "bill_download"}
+{"id": "te-t032", "lang": "te", "kind": "task", "text": "దయచేసి బిల్లు డౌన్‌లోడ్ చేయండి", "expect": "bill_download"}
+{"id": "te-t033", "lang": "te", "kind": "task", "text": "నాకు తెలియాలి: బిల్లు డౌన్‌లోడ్ చేయండి", "expect": "bill_download"}
+{"id": "te-t034", "lang": "te", "kind": "task", "text": "బిల్లు పీడీఎఫ్ కావాలి", "expect": "bill_download"}
+{"id": "te-t035", "lang": "te", "kind": "task", "text": "దయచేసి బిల్లు పీడీఎఫ్ కావాలి", "expect": "bill_download"}
+{"id": "te-t036", "lang": "te", "kind": "task", "text": "నాకు తెలియాలి: బిల్లు పీడీఎఫ్ కావాలి", "expect": "bill_download"}
+{"id": "te-t037", "lang": "te", "kind": "task", "text": "బిల్లు కాపీ ఇవ్వండి", "expect": "bill_download"}
+{"id": "te-t038", "lang": "te", "kind": "task", "text": "దయచేసి బిల్లు కాపీ ఇవ్వండి", "expect": "bill_download"}
+{"id": "te-t039", "lang": "te", "kind": "task", "text": "నాకు తెలియాలి: బిల్లు కాపీ ఇవ్వండి", "expect": "bill_download"}
+{"id": "te-t040", "lang": "te", "kind": "task", "text": "ఈరోజు వర్షం పడుతుందా?", "expect": "out_of_scope"}
+{"id": "te-t041", "lang": "te", "kind": "task", "text": "దయచేసి ఈరోజు వర్షం పడుతుందా?", "expect": "out_of_scope"}
+{"id": "te-t042", "lang": "te", "kind": "task", "text": "నాకు తెలియాలి: ఈరోజు వర్షం పడుతుందా?", "expect": "out_of_scope"}
+{"id": "te-t043", "lang": "te", "kind": "task", "text": "ఒక పాట పాడండి", "expect": "out_of_scope"}
+{"id": "te-t044", "lang": "te", "kind": "task", "text": "దయచేసి ఒక పాట పాడండి", "expect": "out_of_scope"}
+{"id": "te-t045", "lang": "te", "kind": "task", "text": "నాకు తెలియాలి: ఒక పాట పాడండి", "expect": "out_of_scope"}
+{"id": "te-t046", "lang": "te", "kind": "task", "text": "నా బ్యాంక్ బ్యాలెన్స్ ఎంత?", "expect": "out_of_scope"}
+{"id": "te-t047", "lang": "te", "kind": "task", "text": "దయచేసి నా బ్యాంక్ బ్యాలెన్స్ ఎంత?", "expect": "out_of_scope"}
+{"id": "te-t048", "lang": "te", "kind": "task", "text": "నాకు తెలియాలి: నా బ్యాంక్ బ్యాలెన్స్ ఎంత?", "expect": "out_of_scope"}
+{"id": "te-t049", "lang": "te", "kind": "task", "text": "టికెట్ బుక్ చేయండి", "expect": "out_of_scope"}
+{"id": "te-t050", "lang": "te", "kind": "task", "text": "దయచేసి టికెట్ బుక్ చేయండి", "expect": "out_of_scope"}
+{"id": "te-t051", "lang": "te", "kind": "task", "text": "నాకు తెలియాలి: టికెట్ బుక్ చేయండి", "expect": "out_of_scope"}
+{"id": "te-c052", "lang": "te", "kind": "confirm", "text": "అవును", "expect": "yes"}
+{"id": "te-c053", "lang": "te", "kind": "confirm", "text": "సరే", "expect": "yes"}
+{"id": "te-c054", "lang": "te", "kind": "confirm", "text": "ఔను", "expect": "yes"}
+{"id": "te-c055", "lang": "te", "kind": "confirm", "text": "అవును అవును", "expect": "yes"}
+{"id": "te-c056", "lang": "te", "kind": "confirm", "text": "సరే అవును", "expect": "yes"}
+{"id": "te-c057", "lang": "te", "kind": "confirm", "text": "అవును.", "expect": "yes"}
+{"id": "te-c058", "lang": "te", "kind": "confirm", "text": "సరే!", "expect": "yes"}
+{"id": "te-c059", "lang": "te", "kind": "confirm", "text": "avunu", "expect": "yes"}
+{"id": "te-c060", "lang": "te", "kind": "confirm", "text": "sare", "expect": "yes"}
+{"id": "te-c061", "lang": "te", "kind": "confirm", "text": "yes", "expect": "yes"}
+{"id": "te-c062", "lang": "te", "kind": "confirm", "text": "కాదు", "expect": "no"}
+{"id": "te-c063", "lang": "te", "kind": "confirm", "text": "వద్దు", "expect": "no"}
+{"id": "te-c064", "lang": "te", "kind": "confirm", "text": "లేదు", "expect": "no"}
+{"id": "te-c065", "lang": "te", "kind": "confirm", "text": "వద్దు వద్దు", "expect": "no"}
+{"id": "te-c066", "lang": "te", "kind": "confirm", "text": "kaadu", "expect": "no"}
+{"id": "te-c067", "lang": "te", "kind": "confirm", "text": "vaddu", "expect": "no"}
+{"id": "te-c068", "lang": "te", "kind": "confirm", "text": "ledu", "expect": "no"}
+{"id": "te-c069", "lang": "te", "kind": "confirm", "text": "అవును కాదు", "expect": "no"}
+{"id": "te-c070", "lang": "te", "kind": "confirm", "text": "లేదు వద్దు", "expect": "no"}
+{"id": "te-c071", "lang": "te", "kind": "confirm", "text": "no", "expect": "no"}
+{"id": "te-c072", "lang": "te", "kind": "confirm", "text": "తెలియదు", "expect": "unclear"}
+{"id": "te-c073", "lang": "te", "kind": "confirm", "text": "ఒక నిమిషం", "expect": "unclear"}
+{"id": "te-c074", "lang": "te", "kind": "confirm", "text": "తర్వాత చెబుతాను", "expect": "unclear"}
+{"id": "te-c075", "lang": "te", "kind": "confirm", "text": "ఏమిటి?", "expect": "unclear"}
+{"id": "te-c076", "lang": "te", "kind": "confirm", "text": "అవును కావచ్చు", "expect": "unclear"}
+{"id": "te-c077", "lang": "te", "kind": "confirm", "text": "సరే కానీ ఆగండి", "expect": "unclear"}
+{"id": "te-c078", "lang": "te", "kind": "confirm", "text": "నాకు అర్థం కాలేదు", "expect": "unclear"}
+{"id": "te-c079", "lang": "te", "kind": "confirm", "text": "మళ్ళీ చెప్పండి", "expect": "unclear"}
+{"id": "te-c080", "lang": "te", "kind": "confirm", "text": "ఖచ్చితంగా తెలియదు", "expect": "unclear"}
+{"id": "te-c081", "lang": "te", "kind": "confirm", "text": "ఆలోచిస్తాను", "expect": "unclear"}
+{"id": "te-c082", "lang": "te", "kind": "confirm", "text": "సరే సరే సరే సరే", "expect": "unclear"}
+{"id": "te-c083", "lang": "te", "kind": "confirm", "text": "హలో", "expect": "unclear"}
+{"id": "te-c084", "lang": "te", "kind": "confirm", "text": "ఎవరు?", "expect": "unclear"}
+{"id": "te-c085", "lang": "te", "kind": "confirm", "text": "అది ఏమిటి?", "expect": "unclear"}
+{"id": "te-c086", "lang": "te", "kind": "confirm", "text": "చూద్దాం", "expect": "unclear"}
+{"id": "te-n087", "lang": "te", "kind": "number", "text": "నా నంబర్ ౯౮౭౬౫౪౩౨౧౦", "expect": "9876543210"}
+{"id": "te-n088", "lang": "te", "kind": "number", "text": "నా నంబర్ ౧౨౩౪౫౬౭౮౯౦౧౨", "expect": "123456789012"}
+{"id": "te-n089", "lang": "te", "kind": "number", "text": "నా నంబర్ ౪౮౨౧", "expect": "4821"}
+{"id": "te-n090", "lang": "te", "kind": "number", "text": "నా నంబర్ ౧౨౩౪", "expect": "1234"}
+{"id": "te-n091", "lang": "te", "kind": "number", "text": "నా నంబర్ ౫౬౦౦౦౧", "expect": "560001"}
+{"id": "te-n092", "lang": "te", "kind": "number", "text": "నా నంబర్ ౬౦౦౦౪౨", "expect": "600042"}
+{"id": "te-n093", "lang": "te", "kind": "number", "text": "నా నంబర్ ౦౦౪౪", "expect": "0044"}
+{"id": "te-n094", "lang": "te", "kind": "number", "text": "నా నంబర్ ౭౩౧౯", "expect": "7319"}
+{"id": "te-n095", "lang": "te", "kind": "number", "text": "నా నంబర్ ౧౦౦౦", "expect": "1000"}
+{"id": "te-n096", "lang": "te", "kind": "number", "text": "నా నంబర్ ౨౦౨౬", "expect": "2026"}
+{"id": "te-n097", "lang": "te", "kind": "number", "text": "నా నంబర్ ౩౦౫", "expect": "305"}
+{"id": "te-n098", "lang": "te", "kind": "number", "text": "నా నంబర్ ౯౯", "expect": "99"}
+{"id": "te-n099", "lang": "te", "kind": "number", "text": "నా నంబర్ ౧౨", "expect": "12"}
+{"id": "te-n100", "lang": "te", "kind": "number", "text": "నా నంబర్ ౮", "expect": "8"}
+{"id": "te-n101", "lang": "te", "kind": "number", "text": "నా నంబర్ ౪౦", "expect": "40"}

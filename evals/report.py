@@ -59,6 +59,15 @@ def render_markdown(results: list[SuiteResult], stamp: str, sha: str | None) -> 
                 f"**{len(m['hits'])} hits**"
                 + (", stack layer passed" if m["stack"].get("passed") else "")
             )
+        elif r.suite == "languages":
+            per = m["per_language"]
+            head = (
+                f"{sum(x['lines'] for x in per.values())} lines (ml/te/kn): "
+                f"**{m['false_yes_total']} false yes**, "
+                f"{m['languages_available']}/3 available (rest await native review), "
+                "unreviewed tasks gated before the planner "
+                f"{_pct(100 * min(x['tasks_gated'] or 0 for x in per.values()))}"
+            )
         else:
             head = ""
         out.append(

@@ -31,6 +31,29 @@ export function Settings() {
             {l === "ta" ? "தமிழ்" : "English"}
           </label>
         ))}
+        {/* Malayalam, Telugu and Kannada are shown but can't be chosen until a native
+            speaker has reviewed every confirmation and read-back (docs/languages.md). */}
+        {(
+          [
+            ["ml", "മലയാളം"],
+            ["te", "తెలుగు"],
+            ["kn", "ಕನ್ನಡ"],
+          ] as const
+        ).map(([code, native]) => (
+          <label key={code} className="flex min-h-12 items-center gap-3 text-xl opacity-70">
+            <input
+              type="radio"
+              name="lang"
+              className="h-8 w-8"
+              disabled
+              aria-describedby={`soon-${code}`}
+            />
+            <span lang={code}>{native}</span>
+            <span id={`soon-${code}`} className="text-lg">
+              ({t("comingSoon", prefs.lang)})
+            </span>
+          </label>
+        ))}
       </fieldset>
       <label className="block space-y-2 text-xl">
         <span>

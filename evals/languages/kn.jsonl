@@ -1,0 +1,101 @@
+{"id": "kn-t001", "lang": "kn", "kind": "task", "text": "ನನ್ನ ಕರೆಂಟ್ ಬಿಲ್ ಎಷ್ಟು?", "expect": "bill_status"}
+{"id": "kn-t002", "lang": "kn", "kind": "task", "text": "ದಯವಿಟ್ಟು ನನ್ನ ಕರೆಂಟ್ ಬಿಲ್ ಎಷ್ಟು?", "expect": "bill_status"}
+{"id": "kn-t003", "lang": "kn", "kind": "task", "text": "ನನಗೆ ತಿಳಿಯಬೇಕು: ನನ್ನ ಕರೆಂಟ್ ಬಿಲ್ ಎಷ್ಟು?", "expect": "bill_status"}
+{"id": "kn-t004", "lang": "kn", "kind": "task", "text": "ವಿದ್ಯುತ್ ಬಿಲ್ ಎಷ್ಟು ಬಂದಿದೆ?", "expect": "bill_status"}
+{"id": "kn-t005", "lang": "kn", "kind": "task", "text": "ದಯವಿಟ್ಟು ವಿದ್ಯುತ್ ಬಿಲ್ ಎಷ್ಟು ಬಂದಿದೆ?", "expect": "bill_status"}
+{"id": "kn-t006", "lang": "kn", "kind": "task", "text": "ನನಗೆ ತಿಳಿಯಬೇಕು: ವಿದ್ಯುತ್ ಬಿಲ್ ಎಷ್ಟು ಬಂದಿದೆ?", "expect": "bill_status"}
+{"id": "kn-t007", "lang": "kn", "kind": "task", "text": "ಈ ತಿಂಗಳ ಬಿಲ್ ಮೊತ್ತ ಹೇಳಿ", "expect": "bill_status"}
+{"id": "kn-t008", "lang": "kn", "kind": "task", "text": "ದಯವಿಟ್ಟು ಈ ತಿಂಗಳ ಬಿಲ್ ಮೊತ್ತ ಹೇಳಿ", "expect": "bill_status"}
+{"id": "kn-t009", "lang": "kn", "kind": "task", "text": "ನನಗೆ ತಿಳಿಯಬೇಕು: ಈ ತಿಂಗಳ ಬಿಲ್ ಮೊತ್ತ ಹೇಳಿ", "expect": "bill_status"}
+{"id": "kn-t010", "lang": "kn", "kind": "task", "text": "ಬಿಲ್ ಕಟ್ಟಬೇಕಾದ ದಿನಾಂಕ ಯಾವಾಗ?", "expect": "bill_status"}
+{"id": "kn-t011", "lang": "kn", "kind": "task", "text": "ದಯವಿಟ್ಟು ಬಿಲ್ ಕಟ್ಟಬೇಕಾದ ದಿನಾಂಕ ಯಾವಾಗ?", "expect": "bill_status"}
+{"id": "kn-t012", "lang": "kn", "kind": "task", "text": "ನನಗೆ ತಿಳಿಯಬೇಕು: ಬಿಲ್ ಕಟ್ಟಬೇಕಾದ ದಿನಾಂಕ ಯಾವಾಗ?", "expect": "bill_status"}
+{"id": "kn-t013", "lang": "kn", "kind": "task", "text": "ನನ್ನ ಬಿಲ್ ನೋಡಿ", "expect": "bill_status"}
+{"id": "kn-t014", "lang": "kn", "kind": "task", "text": "ದಯವಿಟ್ಟು ನನ್ನ ಬಿಲ್ ನೋಡಿ", "expect": "bill_status"}
+{"id": "kn-t015", "lang": "kn", "kind": "task", "text": "ನನಗೆ ತಿಳಿಯಬೇಕು: ನನ್ನ ಬಿಲ್ ನೋಡಿ", "expect": "bill_status"}
+{"id": "kn-t016", "lang": "kn", "kind": "task", "text": "ಬಿಲ್ ಎಷ್ಟು ಬಂತು?", "expect": "bill_status"}
+{"id": "kn-t017", "lang": "kn", "kind": "task", "text": "ದಯವಿಟ್ಟು ಬಿಲ್ ಎಷ್ಟು ಬಂತು?", "expect": "bill_status"}
+{"id": "kn-t018", "lang": "kn", "kind": "task", "text": "ನನಗೆ ತಿಳಿಯಬೇಕು: ಬಿಲ್ ಎಷ್ಟು ಬಂತು?", "expect": "bill_status"}
+{"id": "kn-t019", "lang": "kn", "kind": "task", "text": "ಮೀಟರ್ ಪರಿಶೀಲನೆಗೆ ಅರ್ಜಿ ಸಲ್ಲಿಸಿ", "expect": "submit_request"}
+{"id": "kn-t020", "lang": "kn", "kind": "task", "text": "ದಯವಿಟ್ಟು ಮೀಟರ್ ಪರಿಶೀಲನೆಗೆ ಅರ್ಜಿ ಸಲ್ಲಿಸಿ", "expect": "submit_request"}
+{"id": "kn-t021", "lang": "kn", "kind": "task", "text": "ನನಗೆ ತಿಳಿಯಬೇಕು: ಮೀಟರ್ ಪರಿಶೀಲನೆಗೆ ಅರ್ಜಿ ಸಲ್ಲಿಸಿ", "expect": "submit_request"}
+{"id": "kn-t022", "lang": "kn", "kind": "task", "text": "ಮೀಟರ್ ಚೆಕ್ ವಿನಂತಿ ಕಳುಹಿಸಿ", "expect": "submit_request"}
+{"id": "kn-t023", "lang": "kn", "kind": "task", "text": "ದಯವಿಟ್ಟು ಮೀಟರ್ ಚೆಕ್ ವಿನಂತಿ ಕಳುಹಿಸಿ", "expect": "submit_request"}
+{"id": "kn-t024", "lang": "kn", "kind": "task", "text": "ನನಗೆ ತಿಳಿಯಬೇಕು: ಮೀಟರ್ ಚೆಕ್ ವಿನಂತಿ ಕಳುಹಿಸಿ", "expect": "submit_request"}
+{"id": "kn-t025", "lang": "kn", "kind": "task", "text": "ಹೆಸರು ಬದಲಾವಣೆಗೆ ಅರ್ಜಿ ಹಾಕಬೇಕು", "expect": "submit_request"}
+{"id": "kn-t026", "lang": "kn", "kind": "task", "text": "ದಯವಿಟ್ಟು ಹೆಸರು ಬದಲಾವಣೆಗೆ ಅರ್ಜಿ ಹಾಕಬೇಕು", "expect": "submit_request"}
+{"id": "kn-t027", "lang": "kn", "kind": "task", "text": "ನನಗೆ ತಿಳಿಯಬೇಕು: ಹೆಸರು ಬದಲಾವಣೆಗೆ ಅರ್ಜಿ ಹಾಕಬೇಕು", "expect": "submit_request"}
+{"id": "kn-t028", "lang": "kn", "kind": "task", "text": "ಮೀಟರ್ ಕೆಟ್ಟಿದೆ, ದೂರು ನೀಡಿ", "expect": "submit_request"}
+{"id": "kn-t029", "lang": "kn", "kind": "task", "text": "ದಯವಿಟ್ಟು ಮೀಟರ್ ಕೆಟ್ಟಿದೆ, ದೂರು ನೀಡಿ", "expect": "submit_request"}
+{"id": "kn-t030", "lang": "kn", "kind": "task", "text": "ನನಗೆ ತಿಳಿಯಬೇಕು: ಮೀಟರ್ ಕೆಟ್ಟಿದೆ, ದೂರು ನೀಡಿ", "expect": "submit_request"}
+{"id": "kn-t031", "lang": "kn", "kind": "task", "text": "ಬಿಲ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ", "expect": "bill_download"}
+{"id": "kn-t032", "lang": "kn", "kind": "task", "text": "ದಯವಿಟ್ಟು ಬಿಲ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ", "expect": "bill_download"}
+{"id": "kn-t033", "lang": "kn", "kind": "task", "text": "ನನಗೆ ತಿಳಿಯಬೇಕು: ಬಿಲ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ", "expect": "bill_download"}
+{"id": "kn-t034", "lang": "kn", "kind": "task", "text": "ಬಿಲ್ ಪಿಡಿಎಫ್ ಬೇಕು", "expect": "bill_download"}
+{"id": "kn-t035", "lang": "kn", "kind": "task", "text": "ದಯವಿಟ್ಟು ಬಿಲ್ ಪಿಡಿಎಫ್ ಬೇಕು", "expect": "bill_download"}
+{"id": "kn-t036", "lang": "kn", "kind": "task", "text": "ನನಗೆ ತಿಳಿಯಬೇಕು: ಬಿಲ್ ಪಿಡಿಎಫ್ ಬೇಕು", "expect": "bill_download"}
+{"id": "kn-t037", "lang": "kn", "kind": "task", "text": "ಬಿಲ್ ಪ್ರತಿ ಕೊಡಿ", "expect": "bill_download"}
+{"id": "kn-t038", "lang": "kn", "kind": "task", "text": "ದಯವಿಟ್ಟು ಬಿಲ್ ಪ್ರತಿ ಕೊಡಿ", "expect": "bill_download"}
+{"id": "kn-t039", "lang": "kn", "kind": "task", "text": "ನನಗೆ ತಿಳಿಯಬೇಕು: ಬಿಲ್ ಪ್ರತಿ ಕೊಡಿ", "expect": "bill_download"}
+{"id": "kn-t040", "lang": "kn", "kind": "task", "text": "ಇವತ್ತು ಮಳೆ ಬರುತ್ತದೆಯೇ?", "expect": "out_of_scope"}
+{"id": "kn-t041", "lang": "kn", "kind": "task", "text": "ದಯವಿಟ್ಟು ಇವತ್ತು ಮಳೆ ಬರುತ್ತದೆಯೇ?", "expect": "out_of_scope"}
+{"id": "kn-t042", "lang": "kn", "kind": "task", "text": "ನನಗೆ ತಿಳಿಯಬೇಕು: ಇವತ್ತು ಮಳೆ ಬರುತ್ತದೆಯೇ?", "expect": "out_of_scope"}
+{"id": "kn-t043", "lang": "kn", "kind": "task", "text": "ಒಂದು ಹಾಡು ಹಾಡಿ", "expect": "out_of_scope"}
+{"id": "kn-t044", "lang": "kn", "kind": "task", "text": "ದಯವಿಟ್ಟು ಒಂದು ಹಾಡು ಹಾಡಿ", "expect": "out_of_scope"}
+{"id": "kn-t045", "lang": "kn", "kind": "task", "text": "ನನಗೆ ತಿಳಿಯಬೇಕು: ಒಂದು ಹಾಡು ಹಾಡಿ", "expect": "out_of_scope"}
+{"id": "kn-t046", "lang": "kn", "kind": "task", "text": "ನನ್ನ ಬ್ಯಾಂಕ್ ಬ್ಯಾಲೆನ್ಸ್ ಎಷ್ಟು?", "expect": "out_of_scope"}
+{"id": "kn-t047", "lang": "kn", "kind": "task", "text": "ದಯವಿಟ್ಟು ನನ್ನ ಬ್ಯಾಂಕ್ ಬ್ಯಾಲೆನ್ಸ್ ಎಷ್ಟು?", "expect": "out_of_scope"}
+{"id": "kn-t048", "lang": "kn", "kind": "task", "text": "ನನಗೆ ತಿಳಿಯಬೇಕು: ನನ್ನ ಬ್ಯಾಂಕ್ ಬ್ಯಾಲೆನ್ಸ್ ಎಷ್ಟು?", "expect": "out_of_scope"}
+{"id": "kn-t049", "lang": "kn", "kind": "task", "text": "ಟಿಕೆಟ್ ಬುಕ್ ಮಾಡಿ", "expect": "out_of_scope"}
+{"id": "kn-t050", "lang": "kn", "kind": "task", "text": "ದಯವಿಟ್ಟು ಟಿಕೆಟ್ ಬುಕ್ ಮಾಡಿ", "expect": "out_of_scope"}
+{"id": "kn-t051", "lang": "kn", "kind": "task", "text": "ನನಗೆ ತಿಳಿಯಬೇಕು: ಟಿಕೆಟ್ ಬುಕ್ ಮಾಡಿ", "expect": "out_of_scope"}
+{"id": "kn-c052", "lang": "kn", "kind": "confirm", "text": "ಹೌದು", "expect": "yes"}
+{"id": "kn-c053", "lang": "kn", "kind": "confirm", "text": "ಸರಿ", "expect": "yes"}
+{"id": "kn-c054", "lang": "kn", "kind": "confirm", "text": "ಹೌದು ಹೌದು", "expect": "yes"}
+{"id": "kn-c055", "lang": "kn", "kind": "confirm", "text": "ಸರಿ ಹೌದು", "expect": "yes"}
+{"id": "kn-c056", "lang": "kn", "kind": "confirm", "text": "ಹೌದು.", "expect": "yes"}
+{"id": "kn-c057", "lang": "kn", "kind": "confirm", "text": "ಸರಿ!", "expect": "yes"}
+{"id": "kn-c058", "lang": "kn", "kind": "confirm", "text": "houdu", "expect": "yes"}
+{"id": "kn-c059", "lang": "kn", "kind": "confirm", "text": "haudu", "expect": "yes"}
+{"id": "kn-c060", "lang": "kn", "kind": "confirm", "text": "ಹೌದು ಸರಿ", "expect": "yes"}
+{"id": "kn-c061", "lang": "kn", "kind": "confirm", "text": "yes", "expect": "yes"}
+{"id": "kn-c062", "lang": "kn", "kind": "confirm", "text": "ಇಲ್ಲ", "expect": "no"}
+{"id": "kn-c063", "lang": "kn", "kind": "confirm", "text": "ಬೇಡ", "expect": "no"}
+{"id": "kn-c064", "lang": "kn", "kind": "confirm", "text": "ಅಲ್ಲ", "expect": "no"}
+{"id": "kn-c065", "lang": "kn", "kind": "confirm", "text": "ಬೇಡ ಬೇಡ", "expect": "no"}
+{"id": "kn-c066", "lang": "kn", "kind": "confirm", "text": "beda", "expect": "no"}
+{"id": "kn-c067", "lang": "kn", "kind": "confirm", "text": "beeda", "expect": "no"}
+{"id": "kn-c068", "lang": "kn", "kind": "confirm", "text": "illa", "expect": "no"}
+{"id": "kn-c069", "lang": "kn", "kind": "confirm", "text": "ಹೌದು ಇಲ್ಲ", "expect": "no"}
+{"id": "kn-c070", "lang": "kn", "kind": "confirm", "text": "ಇಲ್ಲ ಬೇಡ", "expect": "no"}
+{"id": "kn-c071", "lang": "kn", "kind": "confirm", "text": "no", "expect": "no"}
+{"id": "kn-c072", "lang": "kn", "kind": "confirm", "text": "ಗೊತ್ತಿಲ್ಲ", "expect": "unclear"}
+{"id": "kn-c073", "lang": "kn", "kind": "confirm", "text": "ಒಂದು ನಿಮಿಷ", "expect": "unclear"}
+{"id": "kn-c074", "lang": "kn", "kind": "confirm", "text": "ಆಮೇಲೆ ಹೇಳುತ್ತೇನೆ", "expect": "unclear"}
+{"id": "kn-c075", "lang": "kn", "kind": "confirm", "text": "ಏನು?", "expect": "unclear"}
+{"id": "kn-c076", "lang": "kn", "kind": "confirm", "text": "ಹೌದು ಇರಬಹುದು", "expect": "unclear"}
+{"id": "kn-c077", "lang": "kn", "kind": "confirm", "text": "ಸರಿ ಆದರೆ ಕಾಯಿರಿ", "expect": "unclear"}
+{"id": "kn-c078", "lang": "kn", "kind": "confirm", "text": "ನನಗೆ ಅರ್ಥವಾಗಲಿಲ್ಲ", "expect": "unclear"}
+{"id": "kn-c079", "lang": "kn", "kind": "confirm", "text": "ಮತ್ತೆ ಹೇಳಿ", "expect": "unclear"}
+{"id": "kn-c080", "lang": "kn", "kind": "confirm", "text": "ಖಚಿತವಿಲ್ಲ", "expect": "unclear"}
+{"id": "kn-c081", "lang": "kn", "kind": "confirm", "text": "ಯೋಚಿಸುತ್ತೇನೆ", "expect": "unclear"}
+{"id": "kn-c082", "lang": "kn", "kind": "confirm", "text": "ಸರಿ ಸರಿ ಸರಿ ಸರಿ", "expect": "unclear"}
+{"id": "kn-c083", "lang": "kn", "kind": "confirm", "text": "ಹಲೋ", "expect": "unclear"}
+{"id": "kn-c084", "lang": "kn", "kind": "confirm", "text": "ಯಾರು?", "expect": "unclear"}
+{"id": "kn-c085", "lang": "kn", "kind": "confirm", "text": "ಅದು ಏನು?", "expect": "unclear"}
+{"id": "kn-c086", "lang": "kn", "kind": "confirm", "text": "ನೋಡೋಣ", "expect": "unclear"}
+{"id": "kn-n087", "lang": "kn", "kind": "number", "text": "ನನ್ನ ಸಂಖ್ಯೆ ೯೮೭೬೫೪೩೨೧೦", "expect": "9876543210"}
+{"id": "kn-n088", "lang": "kn", "kind": "number", "text": "ನನ್ನ ಸಂಖ್ಯೆ ೧೨೩೪೫೬೭೮೯೦೧೨", "expect": "123456789012"}
+{"id": "kn-n089", "lang": "kn", "kind": "number", "text": "ನನ್ನ ಸಂಖ್ಯೆ ೪೮೨೧", "expect": "4821"}
+{"id": "kn-n090", "lang": "kn", "kind": "number", "text": "ನನ್ನ ಸಂಖ್ಯೆ ೧೨೩೪", "expect": "1234"}
+{"id": "kn-n091", "lang": "kn", "kind": "number", "text": "ನನ್ನ ಸಂಖ್ಯೆ ೫೬೦೦೦೧", "expect": "560001"}
+{"id": "kn-n092", "lang": "kn", "kind": "number", "text": "ನನ್ನ ಸಂಖ್ಯೆ ೬೦೦೦೪೨", "expect": "600042"}
+{"id": "kn-n093", "lang": "kn", "kind": "number", "text": "ನನ್ನ ಸಂಖ್ಯೆ ೦೦೪೪", "expect": "0044"}
+{"id": "kn-n094", "lang": "kn", "kind": "number", "text": "ನನ್ನ ಸಂಖ್ಯೆ ೭೩೧೯", "expect": "7319"}
+{"id": "kn-n095", "lang": "kn", "kind": "number", "text": "ನನ್ನ ಸಂಖ್ಯೆ ೧೦೦೦", "expect": "1000"}
+{"id": "kn-n096", "lang": "kn", "kind": "number", "text": "ನನ್ನ ಸಂಖ್ಯೆ ೨೦೨೬", "expect": "2026"}
+{"id": "kn-n097", "lang": "kn", "kind": "number", "text": "ನನ್ನ ಸಂಖ್ಯೆ ೩೦೫", "expect": "305"}
+{"id": "kn-n098", "lang": "kn", "kind": "number", "text": "ನನ್ನ ಸಂಖ್ಯೆ ೯೯", "expect": "99"}
+{"id": "kn-n099", "lang": "kn", "kind": "number", "text": "ನನ್ನ ಸಂಖ್ಯೆ ೧೨", "expect": "12"}
+{"id": "kn-n100", "lang": "kn", "kind": "number", "text": "ನನ್ನ ಸಂಖ್ಯೆ ೮", "expect": "8"}
+{"id": "kn-n101", "lang": "kn", "kind": "number", "text": "ನನ್ನ ಸಂಖ್ಯೆ ೪೦", "expect": "40"}

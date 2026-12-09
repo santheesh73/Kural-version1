@@ -68,7 +68,7 @@ class ReauthResult(Strict):
 class MeView(Strict):
     id: str
     display_name: str
-    lang: Literal["ta", "en"]
+    lang: Literal["ta", "en", "ml", "te", "kn"]
     is_admin: bool
     has_otp_phone: bool
     consent_granted: bool
@@ -121,3 +121,16 @@ class CancelResult(Strict):
     status: Literal["cancelled", "cancelling", "succeeded", "blocked", "failed"]
     cancelled: bool
     say: Bilingual | None = None
+
+
+class LanguageInfo(Strict):
+    code: Literal["ta", "en", "ml", "te", "kn"]
+    name: Bilingual
+    native: str
+    # False until every confirmation and read-back string is reviewed by a native
+    # speaker; the PWA shows it as "coming soon" and it can't be chosen.
+    available: bool
+
+
+class SetLanguageRequest(Strict):
+    lang: Literal["ta", "en", "ml", "te", "kn"]

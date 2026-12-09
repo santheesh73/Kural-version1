@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from pydantic import BaseModel
 
+from kural.contracts.account import LanguageInfo
 from kural.contracts.channel import Capabilities, ChannelIdentity, ChannelMessage
 from kural.contracts.events import RunEvent
 from kural.contracts.planner import PlannerProposal
@@ -25,6 +26,7 @@ from kural.contracts.skill import Skill
 MODELS: list[type[BaseModel]] = [
     Skill,
     Capabilities,
+    LanguageInfo,
     ChannelIdentity,
     ChannelMessage,
     PlannerProposal,

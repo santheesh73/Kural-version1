@@ -147,6 +147,13 @@ export interface HelperVerify {
   push?: Record<string, unknown> | null;
 }
 
+export interface LanguageInfo {
+  code: "ta" | "en" | "ml" | "te" | "kn";
+  name: Bilingual;
+  native: string;
+  available: boolean;
+}
+
 export interface LinkBody {
   token: string;
   kind?: "approve" | "secret";
@@ -180,7 +187,7 @@ export interface LoginResult {
 export interface MeView {
   id: string;
   display_name: string;
-  lang: "ta" | "en";
+  lang: "ta" | "en" | "ml" | "te" | "kn";
   is_admin: boolean;
   has_otp_phone: boolean;
   consent_granted: boolean;
@@ -251,6 +258,10 @@ export interface ScamCheck {
 
 export interface SecretRequest {
   value: string;
+}
+
+export interface SetLanguageRequest {
+  lang: "ta" | "en" | "ml" | "te" | "kn";
 }
 
 export interface SetProfileValue {
@@ -504,6 +515,10 @@ export function createClient(f: Fetcher) {
     /** POST /me/devices/{device_id}/revoke */
     revokeDevice: (device_id: string) =>
       f<void>("POST", `/me/devices/${encodeURIComponent(String(device_id))}/revoke`),
+    /** PUT /me/lang */
+    setLanguage: (body: SetLanguageRequest) => f<void>("PUT", `/me/lang`, body),
+    /** GET /me/languages */
+    listLanguages: () => f<Array<LanguageInfo>>("GET", `/me/languages`),
     /** PUT /me/otp-phone */
     setOtpPhone: (body: OtpSendRequest) => f<Accepted>("PUT", `/me/otp-phone`, body),
     /** GET /me/profile */
