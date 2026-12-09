@@ -27,8 +27,24 @@ from tests.integration.test_slice import _audit_rows, _redis_dump, _redis_get, _
 
 pytestmark = pytest.mark.integration
 
-CANARY_CHAT = "8406"  # what a user might type in chat while a PIN is asked for
-CANARY_DTMF = "7319"
+# What a user might type in chat while a PIN is asked for, and a keypad PIN. Long enough
+# that they can't turn up by chance inside hashes or UUIDs in a database dump.
+CANARY_CHAT = "Wq8chatPIN31"
+CANARY_DTMF = "731958204617"
+
+
+@pytest.fixture(scope="module")
+def auth(client: Any) -> dict[str, str]:
+    """Its own user: runs are rate limited per user, and the v1 tests share theirs."""
+    from scripts.seed import PRACTICE_PROFILE
+
+    tok = client.post("/auth/dev-login", json={"display_name": "channels"}).json()
+    h = {"Authorization": f"Bearer {tok['access_token']}"}
+    assert client.post("/me/consent", headers=h, json={"version": "v1"}).status_code == 200
+    for field, value in PRACTICE_PROFILE.items():
+        r = client.put(f"/me/profile/{field}", headers=h, json={"value": value})
+        assert r.status_code in (200, 204), r.text
+    return h
 
 
 def _ref() -> str:
