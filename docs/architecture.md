@@ -39,6 +39,9 @@ flowchart LR
 | Receipts | `kural/receipts` | receipt model + "what did you do?" replay built from recorded actions. |
 | Guardian | `kural/guardian` | pairing, signed helper links, Web Push + WhatsApp delivery (see `docs/guardian.md`). |
 | Repair / Forge / publishing | `kural/repair`, `kural/forge`, `kural/skills/publishing.py`, `kural/executor/probe.py` | locator proposals from masked snapshots, fresh-context re-check, recordings → drafts, two-person review with server-side signing (see `docs/skill-forge.md`). |
+| Auth | `kural/auth` | passkeys (WebAuthn), OTP fallback, rotating refresh-token families, device binding, re-auth window. |
+| Profile / consent | `kural/profile`, `kural/consent` | encrypted saved values (last 4 out only); versioned consent; erasure job. |
+| Evals | `evals/` | injection pages, drift fuzzer, dialect set, latency, leak scan, user-study kit; never imported by product code (see `docs/evals.md`). |
 | Voice | `kural/voice` | STT/TTS interfaces, fakes, Sarvam + voice-local adapters, fallback chain, transcript normaliser, number speech, local commands (see `docs/voice.md`). API-only: the worker never handles audio. |
 
 ## Data flows
@@ -88,12 +91,22 @@ into the page → reference dropped. Never logged (registered with the redaction
 backstop), never in events, DB, receipts or planner input.
 
 ### Guardian approval (irreversible)
-Executor requires `["user","guardian"]` tokens. After the user's yes, the API calls the
-`GuardianNotifier` (fake in v1). In dev, `POST /dev/guardian/{run}/{step}/approve` stands
-in for the guardian app and mints the `guardian` token. Missing either → blocked.
+Executor requires `["user","guardian"]` tokens. After the user's yes, the API's guardian
+service sends the paired helper a signed, single-use, 5-minute link by Web Push (or
+WhatsApp template; the fake outbox in dev/test, `GET /dev/guardian/outbox`). The helper
+sees the masked values and taps approve or deny; only approve mints the `guardian`
+token. Missing either token → `run.blocked`. See `docs/guardian.md`.
+
+### CAPTCHA handoff
+An expected `captcha` step pauses the run and stores only the challenge picture (and the
+site's own audio version) encrypted for minutes; the PWA or the helper's link shows it
+through 5-minute signed links. A person's answer travels the secret path. An unexpected
+challenge, or no answer, ends the run (`handoff.required` / `captcha_unanswered`).
+Kural never solves one. See `docs/live-skills.md`.
 
 ### Step failure
 Post-condition or action failure → repair queue row with a masked accessibility snapshot
 (proposal, fresh-context re-check for read skills, human review; never auto-publish —
 see `docs/skill-forge.md`). Write step → `run.blocked`. Read step → `step.failed` + a clear spoken
-message ("the website has changed…").
+message ("the website has changed…"). Once a write step has been carried out, any later
+failure says instead that the request may have been sent and to check the receipt.

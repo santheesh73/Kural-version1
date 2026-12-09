@@ -53,7 +53,7 @@ class Device(Base):
     id: Mapped[uuid.UUID] = _pk()
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
     label: Mapped[str] = mapped_column(String(100))
-    # WebAuthn credential (TODO: real passkeys) — public material only.
+    # WebAuthn credential (passkey) — public material only.
     credential_id: Mapped[str | None] = mapped_column(String(512), unique=True)
     public_key: Mapped[str | None] = mapped_column(Text)
     sign_count: Mapped[int] = mapped_column(Integer, default=0)

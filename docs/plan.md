@@ -1,5 +1,9 @@
 # Kural v1 — Build plan
 
+> **Historical.** v1 is complete (phases 1–11, PRs #1–#13). The "needs …" notes in the
+> baseline table below were the state before v1 and are all done; see `docs/progress.md`.
+> v2 is planned in `docs/v2-plan.md`.
+
 Source: "Kural v1 — Complete Kickoff Master Prompt". This plan maps that prompt onto
 the foundation already merged (PR #1) and the open gaps branch, then lists risks and the
 questions that need the developer's answer before the affected phase starts.

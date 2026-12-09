@@ -317,3 +317,20 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
   - updated: threat model (new rows plus a residual-risk review), security controls
     80–87, accessibility audit, skill format, README (status, docs index, v2 roadmap),
     CLAUDE.md, plan.
+
+# Kural v2
+
+## v2 Phase 0 — Baseline audit and v1 gap fixes (branch `claude/stoic-lovelace-7sgqun`)
+- **Baseline** (`docs/v2-baseline.md`): every v1 test, E2E and eval re-run on `main`
+  `aec31a7`, all green. The v1 guarantees are listed with where each is proven.
+- **Doc–code audit**: a mechanical check of every test name, path, `make` target, API route
+  and setting cited in the docs. Fixed: missing endpoints in `docs/api.md`, a stale
+  guardian flow and missing components in `docs/architecture.md`, the `{placeholder}`
+  locator missing from CLAUDE.md and the authoring guide, 19 settings missing from
+  `.env.example`, and stale "skeleton"/"TODO" wording. `docs/plan.md` is now marked
+  historical.
+- **Plan** (`docs/v2-plan.md`): 12 phases, migrations `0007`–`0013`, risks, and nine
+  decisions where the v2 prompt conflicts with a v1 guarantee or can't be met without you
+  (explore mode, document summaries, WhatsApp PIN, DTMF secrets, translation review,
+  credentials, template approval, local-mode hardware, practice payments). Each has a
+  proposed default.

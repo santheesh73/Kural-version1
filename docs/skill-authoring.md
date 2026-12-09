@@ -21,6 +21,7 @@ in [`live-skills.md`](live-skills.md).
 - Find controls the way a screen reader does:
   - `{role, name}` for buttons, links and status areas;
   - `{label}` for form fields;
+  - `{placeholder}` for a field whose only name is its placeholder text;
   - `{text}` only for visible text with no better handle.
 
   **Never use CSS or XPath.** If a control has no accessible name, the site has an
