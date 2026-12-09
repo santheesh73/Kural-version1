@@ -1,4 +1,4 @@
-"""Consent versioning and the deletion-job skeleton.
+"""Consent versioning and deletion requests (the erasure itself: ``kural.consent.deletion``).
 
 Consent is per-version: when the notice changes, CURRENT_VERSION is bumped and every
 user must grant again before any run starts. Withdrawal is immediate.

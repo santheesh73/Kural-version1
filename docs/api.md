@@ -52,6 +52,30 @@ CAPTCHA handoff (`docs/live-skills.md`):
   `POST /helper/links/view` then returns `challenge: {image?, audio?}` as the same kind of
   signed links (picture and audio only, nothing personal).
 
+## Receipts and files
+
+| Endpoint | Notes |
+|---|---|
+| `GET /receipts` | the user's latest 50 receipts (decrypted; masked values only) |
+| `GET /receipts/{run_id}/replay` | "what did you do?": the receipt's actions as plain bilingual sentences |
+| `GET /files/{id}?u&exp&sig` | a download or CAPTCHA medium through a 5-minute signed link; `no-store`; files expire after 15 minutes |
+
+## Voice — see `docs/voice.md`
+
+| Endpoint | Notes |
+|---|---|
+| `WS /voice/stream` | bearer token in the subprotocol (`kural.bearer, <token>`), never the URL; binary audio frames in, transcripts/commands out; caps, quotas, 120 s idle timeout |
+| `POST /voice/tts {text, lang, rate?, spell_out?}` | WAV, numbers rewritten for listening, 500-character cap, per-user quota, `no-store` |
+
+## Other
+
+| Endpoint | Notes |
+|---|---|
+| `POST /scam-check {url}` | lookalike-domain check against a built-in list of official domains (`kural/guard/scam_shield.py`); returns a verdict, reasons and a bilingual warning (signed in) |
+| `GET /healthz` | liveness: always `{status: ok}` |
+| `GET /readyz` | readiness: `db`, `redis`, `proxy`, `keys_loaded`, `skills_verified` (every published skill re-verified against its signature and the proxy ACL); `503` if any is false |
+| `POST /auth/dev-login` | dev/test only (`404` in prod); its tokens can't be refreshed and are refused outside dev |
+
 ## Helper (guardian) — see `docs/guardian.md`
 
 | Side | Endpoint | Notes |

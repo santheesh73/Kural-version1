@@ -47,7 +47,7 @@ Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if neede
 ## Security do / don't
 - **Never** log, emit, store or send to the planner/LLM a secret or full PII. Use
   `last4`/`masked_value`. Redaction (`kural/core/redaction.py`) is a backstop, not a licence.
-- **Never** add CSS/XPath locators. Locators are `{role,name}`, `{label}` or `{text}`.
+- **Never** add CSS/XPath locators. Locators are `{role,name}`, `{label}`, `{placeholder}` or `{text}`.
 - **Never** let page text reach the planner; extracted text only goes through typed parsers.
 - **Never** let the planner import side-effectful modules; never "fix up" invalid proposals.
 - **Every new write/irreversible step needs token tests** (no token, wrong values, replay,

@@ -8,7 +8,8 @@ confirmation, enforced cryptographically — not by trusting an LLM.
 
 Three guarantees:
 1. **Never acts without you** — write steps need a single-use token bound to the exact values.
-2. **Never stuck alone** — a paired Guardian can approve risky steps (skeleton in v1).
+2. **Never stuck alone** — a paired helper (guardian) approves risky steps and can help with
+   secrets and website puzzles.
 3. **Always verifiable** — every run leaves a receipt and a hash-chained audit trail.
 
 > Status: v1 complete (phases 0–11). Automated end to end against a local **practice
@@ -57,6 +58,7 @@ REST + WebSocket. See [docs/architecture.md](docs/architecture.md),
 | Skills | [format](docs/skill-format.md), [authoring](docs/skill-authoring.md), [Forge, review and repair](docs/skill-forge.md), [live skills](docs/live-skills.md) |
 | People | [accessibility](docs/accessibility.md), [guardian](docs/guardian.md), [user-study kit](evals/user_study/README.md) |
 | Quality | [evals and latest results](docs/evals.md), [progress](docs/progress.md) |
+| v2 | [baseline audit](docs/v2-baseline.md), [plan and decisions](docs/v2-plan.md) |
 
 ## Before real users
 1. One real TNPDCL lookup to finish its result page; real university/college targets.
@@ -65,7 +67,13 @@ REST + WebSocket. See [docs/architecture.md](docs/architecture.md),
 3. An OTP channel, a published privacy notice and a grievance contact.
 4. TalkBack/NVDA checks and the user study.
 
-## Roadmap (v2, in priority order)
+## v2 (in progress)
+v2 adds WhatsApp and phone-call channels, a document reader, reminders, a form
+copilot, a community Skill Forge, Malayalam/Telugu/Kannada, local-only mode, accessibility
+reports and a read-only explore mode. Baseline: [docs/v2-baseline.md](docs/v2-baseline.md);
+plan and open decisions: [docs/v2-plan.md](docs/v2-plan.md).
+
+## Roadmap ideas from v1
 1. **WhatsApp voice channel**: send a voice note, get the answer back, with the same
    planner, Guard and tokens.
 2. **IVR / phone call**: for people without a smartphone.
