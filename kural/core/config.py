@@ -125,6 +125,12 @@ class Settings(BaseSettings):
     phone_calls_per_number_per_hour: int = 10
     phone_global_daily_seconds: int = 200_000
     phone_silence_prompt_s: float = 10.0
+    # v2 document reader (docs/document-reader.md)
+    document_max_bytes: int = 5_000_000
+    document_max_pages: int = 10
+    document_timeout_s: float = 40.0
+    document_retention_days: int = 7
+    documents_per_hour: int = 20
     celery_eager: bool = False
 
     # Executor pacing / politeness.

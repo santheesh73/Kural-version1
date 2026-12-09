@@ -26,6 +26,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from kural.api.state import AppState
 from kural.channels import identity
 from kural.channels.base import ChannelAdapter, Lang
@@ -36,6 +38,8 @@ from kural.contracts.channel import Assurance, ChannelMessage
 from kural.contracts.common import Bilingual
 from kural.conversation import linking, session
 from kural.core.i18n import t
+from kural.documents import service as documents
+from kural.documents.sniff import DocumentRejectedError
 from kural.executor.channels import k_events
 
 log = logging.getLogger("kural.conversation.inbound")
@@ -106,6 +110,9 @@ async def whatsapp_message(st: AppState, adapter: WhatsAppAdapter, m: Inbound) -
             return
         state = await session.load(st, "whatsapp", ref_h)
         lang: Lang = state.lang if state else "ta"
+        if m.kind == "media":
+            # A photo or PDF goes to the document reader: read, explained, never acted on.
+            return await _document(st, s, adapter, m, ref_h, user_id, lang)
         msg = await _to_message(st, adapter, m, lang)
         if isinstance(msg, Bilingual):
             text = msg.ta if lang == "ta" else msg.en
@@ -129,9 +136,6 @@ async def _to_message(
         return msg(kind="text", text=m.text)
     if m.kind == "button":
         return msg(kind="button", button=m.button)
-    if m.kind == "media":
-        # Documents and photos arrive with the document reader (v2 Phase 5).
-        return t("channel.media_later")
     if m.kind != "audio" or m.media_id is None:
         return t("channel.unsupported")
     try:
@@ -150,6 +154,34 @@ async def _to_message(
     return msg(
         kind="audio", text=heard.text[:500], confidence=heard.confidence, language=heard.lang
     )
+
+
+async def _document(
+    st: AppState,
+    s: AsyncSession,
+    adapter: WhatsAppAdapter,
+    m: Inbound,
+    ref_h: str,
+    user_id: uuid.UUID,
+    lang: Lang,
+) -> None:
+    h = msg_hash(m.msg_id)
+    await session.log_message(st, s, adapter, ref_h, user_id, "in", "media", None, h)
+    try:
+        if m.media_id is None:
+            raise DocumentRejectedError("no_media")
+        data = await adapter.fetch_media(m.media_id, st.settings.document_max_bytes)
+        view = await documents.process(st, s, user_id, data, "whatsapp_media")
+        del data
+    except (DocumentRejectedError, media.MediaError) as e:
+        log.warning("whatsapp document refused: %s", e)  # a reason code, never content
+        text = t("document.refused")
+        await adapter.send_text(m.wa_id, text.ta if lang == "ta" else text.en, lang)
+        return
+    await session.tell_document(
+        st, s, adapter, m.wa_id, ref_h, user_id, view.explanation, view.document.id
+    )
+    await s.commit()
 
 
 def follow_soon(

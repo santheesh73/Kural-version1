@@ -471,3 +471,44 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
   token / stream secret and `PHONE_PUBLIC_BASE_URL`; confirming the provider keeps DTMF
   out of recordings before turning on `PHONE_DTMF_SECRETS`; Meta approval of
   `kural_pin_locked`; WER on real 8 kHz speech (needs consented recordings).
+
+## v2 Phase 5 — Document reader
+
+- **Pipeline** (`kural/documents/`): magic-byte sniffing (PDF, PNG, JPEG, WebP), 5 MB and
+  10-page caps, a 40 MP pixel cap, and parsing in a `python -I` child with CPU, memory,
+  no-file-write, fd and time limits. Digital PDFs: pdfplumber words with boxes; scanned
+  pages and photos: Tesseract `tam+eng`, using its own line ids so tilted lines stay whole.
+- **Fields** (`fields.py`): values next to known labels, typed (amount, date, id, score,
+  result) with page and box; a repeated label with another value is a conflict; doc type
+  (letter, bill, result, notice, other).
+- **Explanation** (`explain.py`): templates only (D2), Tamil and English, amounts and
+  dates in words, ids as last 4, "I'm not sure" below 0.80 confidence, conflicts said as
+  such with a helper check offered; `check_grounded` refuses any ungrounded number.
+- **Storage**: the file is never kept; encrypted fields for 7 days (`documents`,
+  `document_facts`, migration `0010`); purge task; "delete my data" covers them.
+- **API**: `POST /documents`, `POST /documents/from-run-file`, `GET /documents`,
+  `GET/DELETE /documents/{id}`; a body cap sized for uploads; 20 per user per hour.
+  `/readyz` now reports `features` (whatsapp, phone, ocr) without gating on them.
+- **WhatsApp**: photos and PDFs are explained in the chat; "delete that document".
+- **PWA**: Documents screen: choose a file or take a photo; the photo is checked for
+  darkness, blur and cut-off edges and the fix is said aloud; tap a value to hear where
+  it is on the page; recent documents, hear again, delete.
+- **Practice documents** (`scripts/make_practice_documents.py`): a bill, a result with a
+  planted conflicting "Result: FAIL", and a scanned letter; each carries planted
+  instructions.
+- **Evals**: new `documents` suite: field recall on the practice set and on blurred,
+  tilted, low-contrast and small photos; wrong values said as certain (bar 0); planted
+  text said (bar 0); spliced ungrounded numbers caught (36/36).
+- **Found by the tests and evals, fixed**: facts could be inserted before their document
+  row (no ORM relationship, so the flush order was free; FK violation on every upload);
+  on a 3° tilted photo, line grouping by height split "Last date to pay: 20/12/2026" so
+  the due date was read as the letter's date, said as certain; an OCR-split date
+  ("02/12/20 26") was missed.
+- **Tests**: `tests/unit/test_documents.py` (17), `tests/integration/test_documents.py`
+  (9), 4 PWA screen tests + axe in both languages, 5 photo-guidance tests.
+- **Docs**: document-reader.md (new), api.md, channels.md, CLAUDE.md, security controls
+  117–122, threat model (malicious documents, OCR misreads), privacy and consent,
+  v2-plan.md (as built), README, evals.md.
+- **Not done (needs the developer)**: cloud OCR (Sarvam Vision) needs a key and an
+  opt-in like D2; OCR quality on real photos of real bills is unmeasured (needs consented
+  samples, never in git).

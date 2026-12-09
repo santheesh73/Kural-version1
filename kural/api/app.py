@@ -13,6 +13,7 @@ from kural.api.routers import (
     auth,
     channels,
     dev_channels,
+    documents,
     files,
     guardian,
     health,
@@ -55,7 +56,11 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
     )
     if state is not None:
         app.state.kural = state
-    app.add_middleware(HardeningMiddleware, max_bytes=settings.max_request_bytes)
+    # Document uploads (base64 JSON) get their own cap; every other body keeps the small one.
+    upload_max = settings.document_max_bytes * 4 // 3 + 4096
+    app.add_middleware(
+        HardeningMiddleware, max_bytes=settings.max_request_bytes, upload_max_bytes=upload_max
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -92,6 +97,7 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
         dev_channels.router,
         channels.router,
         phone.router,
+        documents.router,
     ):
         app.include_router(r)
     return app

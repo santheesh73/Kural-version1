@@ -20,7 +20,7 @@ Guard, bound to the exact values typed (`values_hash`). Irreversible steps need 
 
 ## Layout
 `kural/{core,contracts,db,api,auth,voice,planner,guard,crypto,audit,skills,executor,
-repair,guardian,receipts}`, `skills/` (YAML; `.sig` generated per-developer, gitignored; `skills/live/` = review-only
+repair,guardian,receipts,conversation,channels,documents}`, `skills/` (YAML; `.sig` generated per-developer, gitignored; `skills/live/` = review-only
 live skills, templates, fixtures),
 `practice_site/` (fake bill site with a hidden prompt-injection string), `apps/pwa`,
 `apps/admin`, `e2e/`, `evals/` (injection pages, drift fuzzer, dialect set, latency, leak
@@ -49,6 +49,11 @@ Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if neede
   `last4`/`masked_value`. Redaction (`kural/core/redaction.py`) is a backstop, not a licence.
 - **Never** add CSS/XPath locators. Locators are `{role,name}`, `{label}`, `{placeholder}` or `{text}`.
 - **Never** let page text reach the planner; extracted text only goes through typed parsers.
+- Documents (`kural/documents`) are untrusted data: never to the planner or any model,
+  never start a run, reminder or message. Speak only labelled, typed fields by template;
+  every spoken number must pass `check_grounded`; low confidence is "not sure", a
+  repeated label with another value is a conflict. Parse only in the limited child
+  (`_child.py`); never store the file; ids leave the server as last 4.
 - **Never** let the planner import side-effectful modules; never "fix up" invalid proposals.
 - **Every new write/irreversible step needs token tests** (no token, wrong values, replay,
   and guardian where irreversible) — copy the patterns in `tests/unit/test_engine.py`.

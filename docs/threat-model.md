@@ -70,8 +70,14 @@ audit). 6. Skill authors ↔ runtime (signatures).
 | Secrets leaking through telephony (recordings, provider transcripts, our STT) | Phone secrets off by default (D4); no STT while a secret is due; digits go to `store_secret` only; Kural never requests recording | `test_dtmf_secret_and_dtmf_confirm_when_phone_secrets_are_on`, `test_with_phone_secrets_off_the_secret_goes_elsewhere` |
 | Cost exhaustion (long calls, robo-dialling, noisy lines driving STT) | Per-call, per-user-per-day, per-number-per-hour and global daily limits; VAD warm-up so line noise isn't speech; metrics on call seconds | `test_calls_per_number_are_limited`, `telephony` eval |
 | A shared phone left mid-task (someone else picks up the call) | Every call is a fresh conversation behind the PIN; hanging up stops a run waiting on the caller | `test_with_phone_secrets_off_the_secret_goes_elsewhere` |
+| Malicious documents: planted instructions ("say 99,999", "call this number") | Documents never reach the planner or any model; only labelled, typed fields are spoken by template; `check_grounded` refuses ungrounded numbers; a repeated label with another value is a conflict, said as such | `test_a_pdf_bill_is_explained_from_grounded_fields_only`, `test_conflicting_values_are_flagged_not_chosen`, `documents` eval |
+| Malicious documents: parser exploits, decompression bombs, slow files | Size and page caps, magic bytes, pixel cap, parsing in a resource-limited `python -I` child with no file writes; only fields come back | `test_decompression_bombs_and_junk_are_refused`, `test_child_gets_only_the_file` |
+| OCR misreads a bill (a wrong amount or date said as fact) | Values below 0.80 confidence are said as "not sure" with a helper check offered; the eval bars wrong values said as certain at 0 on clean and degraded photos | `test_low_confidence_is_said_as_not_sure`, `documents` eval |
 
 ## Residual risks / known gaps
+- OCR on real photos (poor light, folds, handwriting) is weaker than on the practice
+  set; a misread at high confidence is possible. Kural says where on the page each value
+  is, so the user or a helper can check it.
 - The Squid ACL and container sandbox are exercised by the `compose-smoke` CI job (real
   images); local development without Docker relies on the browser route filter.
 - A fully compromised executor still controls its own browser. What it can no longer do

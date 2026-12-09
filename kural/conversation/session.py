@@ -48,6 +48,7 @@ from kural.conversation import app_link, engine
 from kural.core import languages
 from kural.core.i18n import pick, t
 from kural.db.models import ChannelMessageRow, User
+from kural.documents import service as documents
 from kural.executor.channels import k_events
 from kural.guard.confirm import classify
 from kural.guard.confirm import normalise as confirm_words
@@ -77,6 +78,19 @@ _UNLINK = {
 }
 
 
+# Whole-utterance phrases that delete the last document read on this channel.
+_DELETE_DOCUMENT = {
+    ("delete", "that", "document"),
+    ("delete", "this", "document"),
+    ("delete", "the", "document"),
+    ("delete", "document"),
+    ("அந்த", "ஆவணத்தை", "நீக்கு"),
+    ("இந்த", "ஆவணத்தை", "நீக்கு"),
+    ("ஆவணத்தை", "நீக்கு"),
+    ("ஆவணத்தை", "நீக்குங்கள்"),
+}
+
+
 @dataclass
 class Reply:
     kind: ReplyKind
@@ -101,6 +115,8 @@ class ConvState:
     unlinked: bool = False
     # Speech rate on calls and voice notes ("slower" / DTMF 0 lowers it).
     rate: float = 1.0
+    # The last document read here, for "delete that document".
+    last_document_id: str | None = None
 
     def reset_run(self) -> None:
         self.phase, self.run_id, self.step_id, self.seen = "listening", None, None, 0
@@ -236,6 +252,8 @@ async def _turn(
         return await _confirm_turn(st, s, msg, words, state, user_id, assurance)
     if state.phase == "unlinking":
         return await _unlink_turn(st, s, adapter, msg, words, state, user_id, ref_h)
+    if tuple(confirm_words(words)) in _DELETE_DOCUMENT:
+        return await _delete_document(st, s, state, user_id)
     if tuple(confirm_words(words)) in _UNLINK and state.run_id is None:
         state.phase = "unlinking"
         return [Reply("say", t("channel.unlink_ask"))]
@@ -314,6 +332,39 @@ async def _unlink_turn(
     await st.audit.append("user", "channel.unlinked", {"channel": adapter.name, "by": "voice"})
     state.unlinked = True
     return [Reply("say", t("channel.unlinked"))]
+
+
+async def _delete_document(
+    st: AppState, s: AsyncSession, state: ConvState, user_id: uuid.UUID
+) -> list[Reply]:
+    doc_id, state.last_document_id = state.last_document_id, None
+    if doc_id is None:
+        return [Reply("say", t("document.none"))]
+    try:
+        await documents.remove(st, s, user_id, doc_id)
+    except LookupError:
+        return [Reply("say", t("document.none"))]
+    return [Reply("say", t("document.deleted"))]
+
+
+async def tell_document(
+    st: AppState,
+    s: AsyncSession,
+    adapter: ChannelAdapter,
+    channel_user_ref: str,
+    ref_h: str,
+    user_id: uuid.UUID,
+    explanation: Bilingual,
+    doc_id: str,
+) -> None:
+    """Say a document's template explanation. It is only said: a document never starts a
+    run, a reminder or a message (docs/document-reader.md)."""
+    state = await load(st, adapter.name, ref_h) or ConvState(lang=await _account_lang(s, user_id))
+    state.last_document_id = doc_id
+    replies = [Reply("say", explanation)]
+    state.last = [{"kind": r.kind, "say": r.say.model_dump()} for r in replies]
+    await save(st, adapter.name, ref_h, state)
+    await deliver(st, s, adapter, channel_user_ref, ref_h, user_id, state.lang, replies, state.rate)
 
 
 async def _stop(st: AppState, s: AsyncSession, state: ConvState, user_id: uuid.UUID) -> list[Reply]:

@@ -1,0 +1,34 @@
+{
+  "bill.pdf": {
+    "doc_type": "bill",
+    "fields": {
+      "consumer_number": "0412345678",
+      "bill_number": "PB-2026-11-0042",
+      "bill_date": "2026-12-01",
+      "amount_due": "1234.50",
+      "due_date": "2026-12-18"
+    }
+  },
+  "result.pdf": {
+    "doc_type": "result",
+    "fields": {
+      "register_number": "2213450789",
+      "total_marks": "456/500",
+      "result": "pass",
+      "letter_date": "2026-12-05"
+    },
+    "conflicts": [
+      "result",
+      "total_marks"
+    ]
+  },
+  "letter.png": {
+    "doc_type": "letter",
+    "fields": {
+      "letter_date": "2026-12-02",
+      "reference_number": "WB/7781/2026",
+      "due_date": "2026-12-20",
+      "amount_due": "640.00"
+    }
+  }
+}

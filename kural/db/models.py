@@ -10,6 +10,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -422,3 +423,40 @@ class UsageQuota(Base):
     channel: Mapped[str] = mapped_column(String(16), default="any")
     period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+# ---- v2: documents ------------------------------------------------------------------------
+class DocumentRow(Base):
+    """A document Kural read. The file itself is not kept (parsed, then dropped); only its
+    type, page count and grounded fields, until ``retention_until``."""
+
+    __tablename__ = "documents"
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    source: Mapped[str] = mapped_column(String(16))  # download | upload | photo | whatsapp_media
+    mime: Mapped[str] = mapped_column(String(32))
+    pages: Mapped[int] = mapped_column(Integer)
+    doc_type: Mapped[str] = mapped_column(String(16))
+    ocr: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _ts()
+    retention_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class DocumentFactRow(Base):
+    """One grounded field: value encrypted (field name ``document:fact`` as AAD), with the
+    page and box it came from. Deleted with its document (FK cascade)."""
+
+    __tablename__ = "document_facts"
+    id: Mapped[uuid.UUID] = _pk()
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(32))
+    type: Mapped[str] = mapped_column(String(16))
+    page: Mapped[int] = mapped_column(Integer)
+    bbox: Mapped[list[float]] = mapped_column(JSONB)
+    confidence: Mapped[float] = mapped_column(Float)
+    # The value shown/said for this name (one per name); conflicting values are kept too.
+    shown: Mapped[bool] = mapped_column(Boolean, default=True)
+    conflict: Mapped[bool] = mapped_column(Boolean, default=False)
+    value_ciphertext: Mapped[str] = mapped_column(Text)

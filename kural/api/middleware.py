@@ -27,20 +27,25 @@ SECURITY_HEADERS = {
 
 
 class HardeningMiddleware(BaseHTTPMiddleware):
-    def __init__(self, app: object, max_bytes: int) -> None:
+    # Routes that take a document upload (base64 JSON) and so need a larger body.
+    UPLOAD_PATHS = frozenset({"/documents"})
+
+    def __init__(self, app: object, max_bytes: int, upload_max_bytes: int | None = None) -> None:
         super().__init__(app)  # type: ignore[arg-type]
         self.max_bytes = max_bytes
+        self.upload_max_bytes = upload_max_bytes or max_bytes
 
     async def dispatch(
         self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         request_id_var.set(str(new_id()))
         if request.method in ("POST", "PUT", "PATCH"):
+            cap = self.upload_max_bytes if request.url.path in self.UPLOAD_PATHS else self.max_bytes
             cl = request.headers.get("content-length")
-            if cl and int(cl) > self.max_bytes:
+            if cl and int(cl) > cap:
                 return JSONResponse({"detail": "request too large"}, status_code=413)
             body = await request.body()
-            if len(body) > self.max_bytes:
+            if len(body) > cap:
                 return JSONResponse({"detail": "request too large"}, status_code=413)
             ctype = request.headers.get("content-type", "")
             # Telephony providers post forms; those routes verify a signature first.

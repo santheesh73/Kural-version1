@@ -16,7 +16,10 @@ ENV PATH="/app/.venv/bin:$PATH"
 FROM base AS api
 # ffmpeg: WhatsApp voice notes (OGG/Opus <-> WAV), run sandboxed with rlimits and a
 # timeout (kural/channels/whatsapp/media.py). Media is decoded in memory, never stored.
+# tesseract (Tamil + English): OCR for photographed documents, run only inside the
+# limited parsing child (kural/documents/_child.py); the file is never stored.
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+    tesseract-ocr tesseract-ocr-tam tesseract-ocr-eng \
     && rm -rf /var/lib/apt/lists/*
 USER kural
 EXPOSE 8000

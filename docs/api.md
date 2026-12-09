@@ -79,13 +79,23 @@ CAPTCHA handoff (`docs/live-skills.md`):
 | `WS /voice/stream` | bearer token in the subprotocol (`kural.bearer, <token>`), never the URL; binary audio frames in, transcripts/commands out; caps, quotas, 120 s idle timeout |
 | `POST /voice/tts {text, lang, rate?, spell_out?}` | WAV, numbers rewritten for listening, 500-character cap, per-user quota, `no-store` |
 
+## Documents — see `docs/document-reader.md`
+
+| Endpoint | Notes |
+|---|---|
+| `POST /documents {content_b64, source: upload\|photo}` | a PDF or photo (≤ 5 MB, ≤ 10 pages, PDF/PNG/JPEG/WebP by magic bytes); parsed in a limited child process; returns the template explanation and grounded fields (ids masked to last 4). `422 {detail: <reason code>}` if refused, `413` over the body cap, `429` over 20 per hour |
+| `POST /documents/from-run-file {file_id}` | the same for a file a skill run downloaded; owner only and before it expires, else `404` |
+| `GET /documents` | summaries only (type, pages, dates), newest first |
+| `GET /documents/{id}` | the explanation and fields again; another user's id is `404` |
+| `DELETE /documents/{id}` | deletes the document and its facts (`204`) |
+
 ## Other
 
 | Endpoint | Notes |
 |---|---|
 | `POST /scam-check {url}` | lookalike-domain check against a built-in list of official domains (`kural/guard/scam_shield.py`); returns a verdict, reasons and a bilingual warning (signed in) |
 | `GET /healthz` | liveness: always `{status: ok}` |
-| `GET /readyz` | readiness: `db`, `redis`, `proxy`, `keys_loaded`, `skills_verified` (every published skill re-verified against its signature and the proxy ACL); `503` if any is false |
+| `GET /readyz` | readiness: `db`, `redis`, `proxy`, `keys_loaded`, `skills_verified` (every published skill re-verified against its signature and the proxy ACL); `503` if any is false. Also `features` (`whatsapp`, `phone`, `ocr`): on/off only, never gating |
 | `POST /auth/dev-login` | dev/test only (`404` in prod); its tokens can't be refreshed and are refused outside dev |
 | `POST /dev/channels/{whatsapp,phone}/link {ref}` | dev/test only: link a fake channel address to the signed-in user (stands in for the Phase 3 link-code flow) |
 | `POST /dev/channels/{whatsapp,phone}/message {ref, kind, text?, button?, dtmf?, confidence?, language?, assurance}` | dev/test only: one inbound message through `conversation.session`; returns what the fake channel sent |

@@ -58,7 +58,7 @@ REST + WebSocket. See [docs/architecture.md](docs/architecture.md),
 | Skills | [format](docs/skill-format.md), [authoring](docs/skill-authoring.md), [Forge, review and repair](docs/skill-forge.md), [live skills](docs/live-skills.md) |
 | People | [accessibility](docs/accessibility.md), [guardian](docs/guardian.md), [user-study kit](evals/user_study/README.md) |
 | Quality | [evals and latest results](docs/evals.md), [progress](docs/progress.md) |
-| v2 | [baseline audit](docs/v2-baseline.md), [plan and decisions](docs/v2-plan.md) |
+| v2 | [baseline audit](docs/v2-baseline.md), [plan and decisions](docs/v2-plan.md), [channels](docs/channels.md), [languages](docs/languages.md), [document reader](docs/document-reader.md) |
 
 ## Before real users
 1. One real TNPDCL lookup to finish its result page; real university/college targets.
@@ -72,9 +72,12 @@ v2 adds WhatsApp and phone-call channels, a document reader, reminders, a form
 copilot, a community Skill Forge, Malayalam/Telugu/Kannada, local-only mode, accessibility
 reports and a read-only explore mode. Baseline: [docs/v2-baseline.md](docs/v2-baseline.md);
 plan and open decisions: [docs/v2-plan.md](docs/v2-plan.md). Built so far: one
-conversation engine for every channel ([docs/channels.md](docs/channels.md)) and the
-language foundation, with Malayalam, Telugu and Kannada blocked until native review
-([docs/languages.md](docs/languages.md)).
+conversation engine for every channel, WhatsApp (text, voice notes, buttons) and phone
+calls with a keypad PIN ([docs/channels.md](docs/channels.md)); the language foundation,
+with Malayalam, Telugu and Kannada blocked until native review
+([docs/languages.md](docs/languages.md)); and the document reader, which reads out
+bills, results and letters from grounded fields only
+([docs/document-reader.md](docs/document-reader.md)).
 
 ## Roadmap ideas from v1
 1. **WhatsApp voice channel**: send a voice note, get the answer back, with the same

@@ -29,6 +29,8 @@ dependencies = [
   "tldextract>=5.4.0",
   "webauthn>=3.0.1",
   "argon2-cffi>=23.1",
+  "pdfplumber>=0.11",
+  "pillow>=11",
 ]
 
 [dependency-groups]
@@ -168,6 +170,18 @@ name = "Auth never touches the browser, planner or token minting"
 type = "forbidden"
 source_modules = ["kural.auth"]
 forbidden_modules = ["kural.executor", "kural.planner", "kural.guard.minting", "playwright"]
+
+[[tool.importlinter.contracts]]
+name = "Documents only read: no runs, planner, tokens, browser, channels or LLM"
+type = "forbidden"
+source_modules = ["kural.documents"]
+# Why: a document is untrusted input; reading it must never start, steer or confirm
+# anything. Typed parsers (kural.executor.extractors) are shared; the step engine is not.
+forbidden_modules = [
+  "kural.planner", "kural.guard.minting", "kural.conversation", "kural.channels",
+  "kural.executor.engine", "kural.executor.runner", "kural.executor.driver",
+  "kural.executor.tasks", "kural.llm", "playwright",
+]
 
 [[tool.importlinter.contracts]]
 name = "Voice is speech I/O only: no browser, planner, tokens, DB or profile"

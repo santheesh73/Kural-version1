@@ -117,6 +117,12 @@ I'll build unless you say otherwise. Nothing here blocks Phases 0–2.
 - Migration `0009_documents`. Practice documents: bill, result, scanned letter, each
   with embedded injection text. Evals: field precision/recall; the validator catches
   100% of injected ungrounded numbers.
+- *As built*: migration `0010_documents` (0009 went to channel links). Parsing runs in a
+  limited child process of the API (same limits, answered in one request) rather than a
+  separate queue. OCR is Tesseract `tam+eng` only: ml/te/kn models come with their
+  native review (D5). `pymupdf` and the Sarvam Vision adapter are not used: pdfplumber
+  covers digital PDFs, and cloud OCR would send photos of bills to a third party, so it
+  waits for a key (D6) and an opt-in like D2.
 
 ### Phase 6 — Reminders
 - `kural/reminders/`: proposals only from `reminder_hints` extracts and document facts,
