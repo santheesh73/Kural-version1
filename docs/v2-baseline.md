@@ -15,7 +15,7 @@ Chromium from Playwright, offline fakes for speech, LLM and WhatsApp.
 | Unit (Python) | **498 passed** |
 | Frontend | eslint, prettier, tsc clean; vitest **PWA 59, admin 11 passed** |
 | Integration (Postgres + Redis + Chromium + worker) | **80 passed**, 1 skipped (`test_squid_proxy_denies_non_allowlisted_host` needs the Squid container; no Docker here — it runs in CI) |
-| E2E (Playwright drives the PWA) | @@E2E@@ |
+| E2E (Playwright drives the PWA) | **8 passed** (read, write with PIN + confirm, guardian, Stop, passkey, keyboard-only, axe in Tamil and English) |
 | Evals (`make eval`, recorded to `eval_runs`) | @@EVAL@@ |
 | CI on `main` | python, frontend, integration-and-e2e (with evals), compose-smoke, gitleaks: all green |
 
