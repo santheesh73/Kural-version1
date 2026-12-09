@@ -10,6 +10,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -124,7 +125,7 @@ class SkillRow(Base):
     version: Mapped[int] = mapped_column(Integer, primary_key=True)
     yaml: Mapped[str] = mapped_column(Text)
     signature: Mapped[str] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(16), default="draft")
+    status: Mapped[str] = mapped_column(String(16), default="draft", index=True)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Two-person publishing: the reviewer must differ from the author (enforced in the
     # publish service; solo-dev override is dev-only and audited).
@@ -198,7 +199,7 @@ class RepairQueue(Base):
     step_id: Mapped[str] = mapped_column(String(64))
     run_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("runs.id"))
     reason: Mapped[str] = mapped_column(String(200))
-    status: Mapped[str] = mapped_column(String(16), default="open")
+    status: Mapped[str] = mapped_column(String(16), default="open", index=True)
     created_at: Mapped[datetime] = _ts()
     # Locators are schema-validated JSON ({role,name}|{label}|{text}|{placeholder}).
     old_locator: Mapped[dict[str, str] | None] = mapped_column(JSONB)
@@ -257,7 +258,7 @@ class GuardianRequest(Base):
     link_hash: Mapped[str] = mapped_column(String(64), unique=True)
     # approve (approve/deny one step) | secret (type one secret for the user)
     kind: Mapped[str] = mapped_column(String(16), default="approve")
-    status: Mapped[str] = mapped_column(String(16), default="pending")
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
     created_at: Mapped[datetime] = _ts()
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -311,3 +312,75 @@ class RunFile(Base):
     ciphertext: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = _ts()
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+# ---- v2: channels ------------------------------------------------------------------------
+class ChannelIdentityRow(Base):
+    """A WhatsApp number or phone line linked to an account. Only an HMAC of the channel
+    address is stored (``kural.channels.identity.ref_hash``): a lookup key, never the
+    number. A phone number alone is not identity: linking needs a passkey session (or an
+    assisted onboarding), and phone callers still need their PIN for personal data."""
+
+    __tablename__ = "channel_identities"
+    # One active account per channel address: a number can't be linked to two people.
+    __table_args__ = (
+        Index(
+            "uq_channel_identities_active",
+            "channel",
+            "channel_ref_hash",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
+        ),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    channel: Mapped[str] = mapped_column(String(16))  # whatsapp | phone
+    channel_ref_hash: Mapped[str] = mapped_column(String(64))
+    verification_method: Mapped[str] = mapped_column(String(24))  # link_code | guardian_assisted
+    status: Mapped[str] = mapped_column(String(12), default="active")  # active | revoked
+    verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _ts()
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PhonePin(Base):
+    """Phone-channel PIN (Argon2id hash only), with brute-force counters."""
+
+    __tablename__ = "phone_pins"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    pin_hash: Mapped[str] = mapped_column(Text)
+    failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = _ts()
+
+
+class ChannelMessageRow(Base):
+    """Metadata of a channel message, never its words: what came in or went out, when,
+    on which channel. Media lives encrypted under ``content_ref`` with the same TTL."""
+
+    __tablename__ = "channel_messages"
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
+    channel: Mapped[str] = mapped_column(String(16))
+    channel_ref_hash: Mapped[str] = mapped_column(String(64))
+    direction: Mapped[str] = mapped_column(String(3))  # in | out
+    kind: Mapped[str] = mapped_column(String(8))  # audio | text | dtmf | media | button
+    language: Mapped[str | None] = mapped_column(String(2))
+    content_ref: Mapped[str | None] = mapped_column(String(128))
+    # HMAC of the provider's message id: replayed webhooks are dropped (idempotency).
+    provider_msg_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    received_at: Mapped[datetime] = _ts()
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class UsageQuota(Base):
+    """Per-user (or global, user_id NULL) usage counters for cost and abuse limits."""
+
+    __tablename__ = "usage_quotas"
+    __table_args__ = (UniqueConstraint("user_id", "scope", "channel", "period_start"),)
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
+    scope: Mapped[str] = mapped_column(String(32))  # stt_seconds | tts_chars | call_minutes …
+    channel: Mapped[str] = mapped_column(String(16), default="any")
+    period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used: Mapped[int] = mapped_column(BigInteger, default=0)

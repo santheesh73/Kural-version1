@@ -97,6 +97,27 @@ forbidden_modules = [
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
+name = "Channels only translate I/O: no planning, minting, browser or run control"
+type = "forbidden"
+source_modules = ["kural.channels"]
+forbidden_modules = [
+  "kural.conversation", "kural.api", "kural.planner", "kural.dialog", "kural.llm",
+  "kural.executor", "kural.guard", "kural.crypto.signing", "kural.skills.publishing",
+  "playwright",
+]
+
+[[tool.importlinter.contracts]]
+name = "The conversation engine never mints directly, signs, or drives a browser"
+type = "forbidden"
+source_modules = ["kural.conversation"]
+forbidden_modules = [
+  "kural.guard.minting", "kural.crypto.signing", "kural.skills.publishing", "playwright",
+  "kural.executor.engine", "kural.executor.driver", "kural.executor.runner",
+]
+# AppState (kural.api.state) holds the Guard's minter; the engine only calls it.
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
 name = "Executor never imports planner"
 type = "forbidden"
 source_modules = ["kural.executor"]

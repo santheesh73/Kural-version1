@@ -42,6 +42,8 @@ flowchart LR
 | Auth | `kural/auth` | passkeys (WebAuthn), OTP fallback, rotating refresh-token families, device binding, re-auth window. |
 | Profile / consent | `kural/profile`, `kural/consent` | encrypted saved values (last 4 out only); versioned consent; erasure job. |
 | Evals | `evals/` | injection pages, drift fuzzer, dialect set, latency, leak scan, user-study kit; never imported by product code (see `docs/evals.md`). |
+| Conversation | `kural/conversation` | Channel-agnostic engine (v1 run logic: start, confirm, secret, cancel, Guard read-back) and the per-address turn state for non-PWA channels (see `docs/channels.md`). |
+| Channels | `kural/channels` | Adapter protocol, identity hashing, fake WhatsApp/phone channels; I/O only (import contract). |
 | Voice | `kural/voice` | STT/TTS interfaces, fakes, Sarvam + voice-local adapters, fallback chain, transcript normaliser, number speech, local commands (see `docs/voice.md`). API-only: the worker never handles audio. |
 
 ## Data flows
@@ -85,10 +87,46 @@ sequenceDiagram
 bad signature, wrong values, replay → `run.blocked`, audited.
 
 ### Secret entry
-`secret.required` → PWA secure field → `POST /runs/{id}/steps/{step}/secret` (only
+`secret.required` → PWA secure field → `POST /runs/{id}/steps/{step}/secret`, or on a
+phone call at PIN assurance the keypad digits (v2) → `engine.store_secret` (only
 accepted while that step is pending) → Redis key with 30 s TTL → executor `GETDEL` → typed
 into the page → reference dropped. Never logged (registered with the redaction filter as a
 backstop), never in events, DB, receipts or planner input.
+
+### Channels (v2)
+Every channel shares the Conversation Engine; a channel only translates I/O. Details and
+rules: [channels.md](channels.md).
+
+```mermaid
+flowchart LR
+    PWA[PWA REST + WS] --> ENG
+    WA[WhatsApp webhook<br/>Phase 3] --> GW
+    PH[Phone webhook + media<br/>Phase 4] --> GW
+    FK[Fake channel<br/>dev / tests] --> GW
+    GW[Channel adapter<br/>verify, parse] --> ID{linked?<br/>ref_hash}
+    ID -- no --> NL[say: not linked]
+    ID -- yes --> SES[conversation.session<br/>turn state, assurance]
+    SES --> ENG[conversation.engine]
+    ENG --> DLG[Dialog + Planner]
+    ENG --> GRD[Guard: matcher, read-back, mint]
+    ENG --> SEC[store_secret → Redis 30 s]
+    ENG --> Q[Celery → Executor]
+    Q -- events --> SES
+```
+
+```mermaid
+sequenceDiagram
+    participant U as User (WhatsApp)
+    participant S as session
+    participant E as engine / Guard
+    participant X as Executor
+    X->>S: confirm.required (step)
+    S->>E: with_guard_readback
+    S-->>U: Guard read-back + "confirm in the app or with your helper"
+    U->>S: [Yes] button
+    S-->>U: "confirm in the app or with your helper" (no token: channel assurance)
+    Note over U,E: On a phone call after the PIN, DTMF 1 → "yes" → engine.confirm → token
+```
 
 ### Guardian approval (irreversible)
 Executor requires `["user","guardian"]` tokens. After the user's yes, the API's guardian

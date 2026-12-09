@@ -93,6 +93,10 @@ class Settings(BaseSettings):
     token_ttl_s: int = 60
     secret_ttl_s: int = 30
     receipt_retention_days: int = 90
+    # v2 channels: message metadata (never words) is kept this long; the conversation
+    # state for one channel address (dialog, run, phase) expires after this idle time.
+    channel_message_retention_days: int = 30
+    channel_conversation_ttl_s: int = 3600
     celery_eager: bool = False
 
     # Executor pacing / politeness.
