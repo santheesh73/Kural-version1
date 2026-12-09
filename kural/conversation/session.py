@@ -1,0 +1,396 @@
+"""A conversation on a non-PWA channel (WhatsApp, phone): turn state and rendering.
+
+The PWA keeps its own client-side state and calls ``kural.conversation.engine`` over
+HTTP. Other channels are stateless message streams, so this module keeps the turn state
+per channel address (encrypted in Redis) and moves it through:
+
+    listening → clarifying → running → confirming | secret | guardian → running → listening
+
+Everything that decides still happens in the engine; this module only chooses which
+engine call a message is, and how run events are said back. The rules it adds are the
+per-channel ones from docs/v2-plan.md:
+
+* Buttons and DTMF ``1``/``2`` become the words "yes"/"no" and go through the same
+  deterministic matcher and Guard token flow as a spoken answer. They are never a
+  shortcut to a token.
+* ``assurance == "channel"`` (only the channel address is known, e.g. a linked WhatsApp
+  number) can't confirm a write: the read-back is said, and the user is sent to the PWA
+  or their helper to confirm (D3).
+* A secret is taken only from a channel's secure input (phone DTMF) at ``pin``/
+  ``session`` assurance. Anything typed or said while a secret is pending is dropped,
+  never echoed, logged or stored, and the user is told to use the PWA or their helper.
+* Signed file and CAPTCHA links are never sent over a channel: they are bearer links,
+  and chat history outlives their 5-minute life on a shared phone.
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from dataclasses import asdict, dataclass, field
+from datetime import timedelta
+from typing import Any, Literal
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from kural.api.state import AppState
+from kural.channels.base import ChannelAdapter, Lang
+from kural.contracts.channel import Assurance, ChannelMessage
+from kural.contracts.common import Bilingual
+from kural.contracts.run import ConfirmRequest, StartRunRequest
+from kural.conversation import engine
+from kural.core.i18n import pick, t
+from kural.db.models import ChannelMessageRow
+from kural.executor.channels import k_events
+from kural.voice.commands import detect
+
+Phase = Literal["listening", "clarifying", "running", "confirming", "secret", "guardian"]
+ReplyKind = Literal["say", "confirm", "secret"]
+
+# DTMF keys on a phone call (docs/channels.md). 1/2 answer a yes/no question; * repeats.
+_DTMF_WORDS = {"1": "yes", "2": "no"}
+_DTMF_COMMANDS = {"*": "repeat", "0": "slower"}
+
+
+@dataclass
+class Reply:
+    kind: ReplyKind
+    say: Bilingual
+
+
+@dataclass
+class ConvState:
+    lang: Lang = "ta"
+    phase: Phase = "listening"
+    dialog_id: str | None = None
+    run_id: str | None = None
+    step_id: str | None = None
+    # How many of the run's events have already been said on this channel.
+    seen: int = 0
+    # The last thing said, for "repeat" (Guard read-backs are masked; never a secret).
+    last: list[dict[str, Any]] = field(default_factory=list)
+
+    def reset_run(self) -> None:
+        self.phase, self.run_id, self.step_id, self.seen = "listening", None, None, 0
+
+
+def _key(channel: str, ref_h: str) -> str:
+    return f"conv:{channel}:{ref_h}"
+
+
+async def load(st: AppState, channel: str, ref_h: str) -> ConvState | None:
+    raw = await st.redis.get(_key(channel, ref_h))
+    if not raw:
+        return None
+    data = json.loads(
+        st.cipher.decrypt("conv_state", raw.decode() if isinstance(raw, bytes) else raw)
+    )
+    return ConvState(**data)
+
+
+async def save(st: AppState, channel: str, ref_h: str, state: ConvState) -> None:
+    # Encrypted like v1 dialog state: it holds the dialog id and run id for this address.
+    blob = st.cipher.encrypt("conv_state", json.dumps(asdict(state)))
+    await st.redis.set(_key(channel, ref_h), blob, ex=st.settings.channel_conversation_ttl_s)
+
+
+async def log_message(
+    st: AppState,
+    s: AsyncSession,
+    adapter: ChannelAdapter,
+    ref_h: str,
+    user_id: uuid.UUID | None,
+    direction: Literal["in", "out"],
+    kind: str,
+    language: str | None,
+    provider_msg_hash: str | None = None,
+) -> None:
+    """Metadata only: never the words, digits or media of a message."""
+    now = st.clock.now()
+    s.add(
+        ChannelMessageRow(
+            user_id=user_id,
+            channel=adapter.name,
+            channel_ref_hash=ref_h,
+            direction=direction,
+            kind=kind,
+            language=language,
+            provider_msg_hash=provider_msg_hash,
+            received_at=now,
+            expires_at=now + timedelta(days=st.settings.channel_message_retention_days),
+        )
+    )
+
+
+def _words(msg: ChannelMessage, phase: Phase) -> str:
+    if msg.kind == "button" and msg.button is not None:
+        return msg.button
+    if msg.kind == "dtmf" and msg.dtmf is not None:
+        if phase == "confirming":
+            return _DTMF_WORDS.get(msg.dtmf, msg.dtmf)
+        return _DTMF_COMMANDS.get(msg.dtmf, "")
+    return (msg.text or "").strip()
+
+
+async def handle(
+    st: AppState,
+    s: AsyncSession,
+    adapter: ChannelAdapter,
+    msg: ChannelMessage,
+    ref_h: str,
+    user_id: uuid.UUID,
+    assurance: Assurance,
+) -> list[Reply]:
+    """One inbound message from a linked user. Returns what to say (also delivered)."""
+    # Malayalam, Telugu and Kannada arrive with the languages phase; Tamil until then.
+    state = await load(st, adapter.name, ref_h) or ConvState(
+        lang="en" if msg.language == "en" else "ta"
+    )
+    # Only the kind and language are logged: in a secret phase the words are a secret.
+    await log_message(st, s, adapter, ref_h, user_id, "in", msg.kind, msg.language)
+    replies = await _turn(st, s, adapter, msg, state, user_id, assurance)
+    if state.run_id is not None:
+        replies += await sync_state(st, s, adapter, state, user_id, assurance)
+    if replies:
+        state.last = [{"kind": r.kind, "say": r.say.model_dump()} for r in replies]
+    await save(st, adapter.name, ref_h, state)
+    await s.commit()
+    await deliver(st, s, adapter, msg.channel_user_ref, ref_h, user_id, state.lang, replies)
+    return replies
+
+
+async def _turn(
+    st: AppState,
+    s: AsyncSession,
+    adapter: ChannelAdapter,
+    msg: ChannelMessage,
+    state: ConvState,
+    user_id: uuid.UUID,
+    assurance: Assurance,
+) -> list[Reply]:
+    if state.phase == "secret":
+        if msg.kind in ("text", "audio") and detect(msg.text or "") == "stop":
+            return await _stop(st, s, state, user_id)
+        return await _secret_turn(st, adapter, msg, state, assurance)
+    words = _words(msg, state.phase)
+    command = detect(words) if words else None
+    if command in ("repeat", "slower"):
+        # Speaking rate per channel arrives with the phone channel; repeat for now.
+        return [Reply(r["kind"], Bilingual(**r["say"])) for r in state.last]
+    if command == "stop" and state.run_id is not None:
+        return await _stop(st, s, state, user_id)
+    if state.phase == "confirming" and state.run_id and state.step_id:
+        return await _confirm_turn(st, s, msg, words, state, user_id, assurance)
+    if state.run_id is not None:
+        # A run is going and isn't waiting for this person: nothing new starts.
+        return [Reply("say", t("channel.still_working"))]
+    if not words:
+        return []
+    try:
+        resp = await engine.start(
+            st,
+            s,
+            user_id,
+            StartRunRequest(
+                utterance=words,
+                lang=state.lang,
+                dialog_id=state.dialog_id,
+                confidence=msg.confidence,
+            ),
+        )
+    except engine.ConversationError:
+        state.dialog_id, state.phase = None, "listening"
+        return [Reply("say", t("error.generic"))]
+    if resp.status == "needs_input":
+        state.dialog_id, state.phase = resp.dialog_id, "clarifying"
+    elif resp.status == "started" and resp.run_id:
+        state.dialog_id, state.run_id, state.phase, state.seen = None, resp.run_id, "running", 0
+    else:
+        state.dialog_id, state.phase = None, "listening"
+    return [Reply("say", resp.say)] if resp.say else []
+
+
+async def _stop(st: AppState, s: AsyncSession, state: ConvState, user_id: uuid.UUID) -> list[Reply]:
+    assert state.run_id is not None
+    res = await engine.cancel(st, s, user_id, state.run_id)
+    if res.status != "cancelling":
+        state.reset_run()
+    return [Reply("say", res.say)] if res.say else []
+
+
+async def _confirm_turn(
+    st: AppState,
+    s: AsyncSession,
+    msg: ChannelMessage,
+    words: str,
+    state: ConvState,
+    user_id: uuid.UUID,
+    assurance: Assurance,
+) -> list[Reply]:
+    assert state.run_id is not None and state.step_id is not None
+    if assurance == "channel":
+        # Knowing the number is not knowing the person (SIM swap, a borrowed phone):
+        # a write is confirmed only in the PWA or by the helper (docs/v2-plan.md D3).
+        return [Reply("say", t("channel.confirm_elsewhere"))]
+    body = ConfirmRequest(
+        utterance=words,
+        confidence=msg.confidence,
+        silence=not words,
+        spoken=msg.kind == "audio",
+    )
+    try:
+        res = await engine.confirm(st, s, user_id, state.run_id, state.step_id, body)
+    except engine.ConversationError:
+        state.phase = "running"
+        return [Reply("say", t("error.generic"))]
+    status = res.get("status")
+    if status == "awaiting_guardian":
+        state.phase = "guardian"
+    elif status in ("token_issued", "declined"):
+        # The executor carries on (or stops) and says so through its events.
+        state.phase, state.step_id = "running", None
+    say = res.get("say")
+    return [Reply("say", say)] if isinstance(say, Bilingual) else []
+
+
+async def _secret_turn(
+    st: AppState,
+    adapter: ChannelAdapter,
+    msg: ChannelMessage,
+    state: ConvState,
+    assurance: Assurance,
+) -> list[Reply]:
+    assert state.run_id is not None and state.step_id is not None
+    secure = (
+        msg.kind == "dtmf"
+        and adapter.capabilities.secure_input
+        and assurance != "channel"
+        and msg.dtmf is not None
+    )
+    if not secure:
+        # Typed or spoken in chat: drop it unread. It is not echoed, stored or logged;
+        # chat history and transcripts are not a secure path.
+        return [Reply("say", t("channel.secret_elsewhere"))]
+    assert msg.dtmf is not None
+    try:
+        await engine.pending(st, state.run_id, state.step_id, "secret")
+    except engine.ConversationError:
+        state.phase = "running"
+        return []
+    # The single secret path: Redis (30 s TTL) -> executor GETDEL -> typed.
+    await engine.store_secret(st, state.run_id, state.step_id, msg.dtmf.rstrip("#"), "user")
+    state.phase, state.step_id = "running", None
+    return []
+
+
+async def sync(
+    st: AppState,
+    s: AsyncSession,
+    adapter: ChannelAdapter,
+    channel_user_ref: str,
+    ref_h: str,
+    user_id: uuid.UUID,
+    assurance: Assurance,
+) -> list[Reply]:
+    """Say any new run events on this channel (called when the executor emits)."""
+    state = await load(st, adapter.name, ref_h)
+    if state is None or state.run_id is None:
+        return []
+    replies = await sync_state(st, s, adapter, state, user_id, assurance)
+    if replies:
+        state.last = [{"kind": r.kind, "say": r.say.model_dump()} for r in replies]
+    await save(st, adapter.name, ref_h, state)
+    await s.commit()
+    await deliver(st, s, adapter, channel_user_ref, ref_h, user_id, state.lang, replies)
+    return replies
+
+
+async def sync_state(
+    st: AppState,
+    s: AsyncSession,
+    adapter: ChannelAdapter,
+    state: ConvState,
+    user_id: uuid.UUID,
+    assurance: Assurance,
+) -> list[Reply]:
+    assert state.run_id is not None
+    run = await engine.own_run(s, state.run_id, user_id)
+    raws = await st.redis.lrange(k_events(state.run_id), state.seen, -1)
+    out: list[Reply] = []
+    for raw in raws:
+        state.seen += 1
+        ev = await engine.with_guard_readback(st, s, run, json.loads(raw))
+        out += _render(ev, state, adapter, assurance)
+        if state.run_id is None:
+            break
+    return out
+
+
+def _bi(v: Any) -> Bilingual | None:
+    return Bilingual(**v) if isinstance(v, dict) and "ta" in v and "en" in v else None
+
+
+def _render(
+    ev: dict[str, Any], state: ConvState, adapter: ChannelAdapter, assurance: Assurance
+) -> list[Reply]:
+    kind = ev.get("type")
+    said = _bi(ev.get("speak")) or _bi(ev.get("say"))
+    if kind == "progress.say" and said:
+        return [Reply("say", said)]
+    if kind == "confirm.required":
+        state.phase, state.step_id = "confirming", ev.get("step_id")
+        read_back = _bi(ev.get("read_back"))
+        if read_back is None:
+            return []
+        if assurance == "channel":
+            return [Reply("say", read_back), Reply("say", t("channel.confirm_elsewhere"))]
+        return [Reply("confirm", read_back)]
+    if kind == "secret.required":
+        state.phase, state.step_id = "secret", ev.get("step_id")
+        label = _bi(ev.get("label")) or t("channel.secret_elsewhere")
+        if adapter.capabilities.secure_input and assurance != "channel":
+            return [Reply("secret", label)]
+        return [Reply("say", t("channel.secret_elsewhere"))]
+    if kind == "captcha.required":
+        # Never the signed challenge links: they are bearer links (module docstring).
+        return [Reply("say", t("channel.picture_elsewhere"))]
+    if kind == "download.ready":
+        return [Reply("say", t("channel.file_in_app"))]
+    if kind == "guardian.pending":
+        state.phase = "guardian"
+        return [Reply("say", t("guardian.waiting"))]
+    if kind == "guardian.result":
+        state.phase = "running"
+        return [Reply("say", said)] if said else []
+    if kind in ("result.ready", "handoff.required", "clarify.required") and said:
+        return [Reply("say", said)]
+    if kind in ("run.finished", "run.blocked", "run.cancelled"):
+        state.reset_run()
+        return [Reply("say", said)] if said else []
+    return []
+
+
+async def deliver(
+    st: AppState,
+    s: AsyncSession,
+    adapter: ChannelAdapter,
+    channel_user_ref: str,
+    ref_h: str,
+    user_id: uuid.UUID,
+    lang: Lang,
+    replies: list[Reply],
+) -> None:
+    for r in replies:
+        text = pick(r.say, lang)
+        if r.kind == "confirm":
+            await adapter.request_confirmation(channel_user_ref, text, lang)
+        elif r.kind == "secret":
+            await adapter.request_secret(channel_user_ref, text, lang)
+        else:
+            await adapter.send_text(channel_user_ref, text, lang)
+        if adapter.capabilities.audio_out and st.tts is not None:
+            speech = await st.tts.synthesize(text, lang)
+            await adapter.send_audio(channel_user_ref, speech.audio, speech.content_type)
+        await log_message(st, s, adapter, ref_h, user_id, "out", "text", lang)
+    if replies:
+        await s.commit()

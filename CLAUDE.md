@@ -54,8 +54,13 @@ Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if neede
   and guardian where irreversible) — copy the patterns in `tests/unit/test_engine.py`.
 - New hosts in a skill must be in the generated proxy ACL (`make gen-acl`) or it won't load.
 - Confirmation is the deterministic matcher in `kural/guard/confirm.py` — never an LLM.
-- Secrets: client → `POST /runs/{id}/steps/{step}/secret` → Redis (30 s TTL) → executor
-  GETDEL → typed. No other path.
+- Secrets: client → `POST /runs/{id}/steps/{step}/secret` (or, on a phone call at PIN
+  assurance, DTMF digits) → `kural.conversation.engine.store_secret` → Redis (30 s TTL) →
+  executor GETDEL → typed. No other path. Never take a secret from chat text or speech.
+- Channels (`kural/channels`) only translate I/O; decisions live in `kural/conversation`.
+  Buttons/DTMF are inputs to the deterministic matcher, never a shortcut to a token. A
+  channel that only knows the number (`assurance="channel"`) never confirms a write.
+  Never send signed (bearer) links over WhatsApp/phone. Log channel metadata only.
 - Skills changed in the admin app are signed only by `kural.skills.publishing` (API),
   after review by a *different* admin; never sign from the worker, repair or forge.
 - Repair/Forge input (drift snapshots, recordings) is untrusted page data: masked at

@@ -180,6 +180,53 @@ MESSAGES: dict[str, Bilingual] = {
         ta="அனுமதி திரும்பப் பெறப்பட்டது. நீங்கள் மீண்டும் அனுமதிக்கும் வரை எதுவும் இயங்காது.",
         en="Permission withdrawn. Nothing will run until you allow it again.",
     ),
+    # ---- v2 channels (WhatsApp, phone): what Kural says instead of doing something a
+    # channel can't do safely.
+    "channel.confirm_elsewhere": Bilingual(
+        ta=(
+            "இதைச் சமர்ப்பிக்க, குரல் செயலியில் அல்லது உங்கள் உதவியாளர் மூலம் "
+            "உறுதிப்படுத்துங்கள். இங்கே 'ஆம்' சொன்னால் போதாது."
+        ),
+        en=(
+            "To submit this, please confirm in the Kural app or through your helper. "
+            "A yes here isn't enough."
+        ),
+    ),
+    "channel.secret_elsewhere": Bilingual(
+        ta=(
+            "ரகசிய எண்களை இங்கே அனுப்ப வேண்டாம். குரல் செயலியில் பாதுகாப்பாக உள்ளிடுங்கள், "
+            "அல்லது உங்கள் உதவியாளரிடம் கேளுங்கள்."
+        ),
+        en=(
+            "Please don't send secret numbers here. Enter it safely in the Kural app, or "
+            "ask your helper."
+        ),
+    ),
+    "channel.picture_elsewhere": Bilingual(
+        ta=(
+            "இணையதளம் ஒரு படப் புதிரைக் காட்டுகிறது. குரல் செயலியில் அல்லது "
+            "உங்கள் உதவியாளர் மூலம் பதில் சொல்லுங்கள்."
+        ),
+        en=(
+            "The website is showing a picture puzzle. Please answer it in the Kural app "
+            "or through your helper."
+        ),
+    ),
+    "channel.file_in_app": Bilingual(
+        ta="உங்கள் கோப்பு தயார். குரல் செயலியில் திறக்கலாம்.",
+        en="Your file is ready. You can open it in the Kural app.",
+    ),
+    "channel.still_working": Bilingual(
+        ta="இன்னும் வேலை செய்கிறேன். 'நிறுத்து' என்று சொன்னால் நிறுத்துகிறேன்.",
+        en="I'm still working on it. Say 'stop' to stop.",
+    ),
+    "channel.not_linked": Bilingual(
+        ta="இந்த எண் குரல் கணக்குடன் இணைக்கப்படவில்லை. குரல் செயலியின் 'இணைப்புகள்' பகுதியில் இணைக்கலாம்.",
+        en=(
+            "This number isn't linked to a Kural account. You can link it under Channels "
+            "in the Kural app."
+        ),
+    ),
     "error.generic": Bilingual(ta="மன்னிக்கவும், ஏதோ தவறு நடந்தது.", en="Sorry, something went wrong."),
 }
 

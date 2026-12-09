@@ -299,6 +299,10 @@ def test_delete_account_erases_and_tombstones(fresh: Any) -> None:
     h = _bearer(login["access_token"])
     fresh.put("/me/profile/consumer_number", headers=h, json={"value": "123456789012"})
     fresh.post("/me/consent", headers=h, json={"version": "v1"})
+    # v2: a linked WhatsApp number with message metadata must go too.
+    wa = f"erase-{uuid.uuid4().hex[:10]}"
+    assert fresh.post("/dev/channels/whatsapp/link", headers=h, json={"ref": wa}).status_code == 204
+    fresh.post("/dev/channels/whatsapp/message", json={"ref": wa, "text": "hello"})
     assert fresh.post("/me/delete", headers=h, json={}).status_code == 422  # explicit only
     r = fresh.post("/me/delete", headers=h, json={"confirm": True})
     assert r.status_code == 202, r.text
@@ -322,9 +326,22 @@ def test_delete_account_erases_and_tombstones(fresh: Any) -> None:
             "SELECT display_name, deleted_at, login_phone_hash FROM users WHERE id=%s", (uid,)
         ).fetchone()
         assert name == "deleted" and deleted is not None and phash is None
-        for table in ("profiles", "sessions", "devices", "consents", "webauthn_credentials"):
+        for table in (
+            "profiles",
+            "sessions",
+            "devices",
+            "consents",
+            "webauthn_credentials",
+            "channel_identities",
+            "channel_messages",
+            "phone_pins",
+            "usage_quotas",
+        ):
             (n,) = db.execute(f"SELECT count(*) FROM {table} WHERE user_id=%s", (uid,)).fetchone()
             assert n == 0, table
+    # The WhatsApp number no longer reaches the account.
+    sent = fresh.post("/dev/channels/whatsapp/message", json={"ref": wa, "text": "hi"}).json()
+    assert "isn't linked" in sent["sent"][0]["text"]
     # The phone can no longer sign in.
     assert fresh.post("/auth/otp/request", json={"phone": phone}).status_code == 202
     assert "+91" + phone in fresh.app.state.kural.otp_sender.sent  # old code from login

@@ -75,6 +75,9 @@ CAPTCHA handoff (`docs/live-skills.md`):
 | `GET /healthz` | liveness: always `{status: ok}` |
 | `GET /readyz` | readiness: `db`, `redis`, `proxy`, `keys_loaded`, `skills_verified` (every published skill re-verified against its signature and the proxy ACL); `503` if any is false |
 | `POST /auth/dev-login` | dev/test only (`404` in prod); its tokens can't be refreshed and are refused outside dev |
+| `POST /dev/channels/{whatsapp,phone}/link {ref}` | dev/test only: link a fake channel address to the signed-in user (stands in for the Phase 3 link-code flow) |
+| `POST /dev/channels/{whatsapp,phone}/message {ref, kind, text?, button?, dtmf?, confidence?, language?, assurance}` | dev/test only: one inbound message through `conversation.session`; returns what the fake channel sent |
+| `POST /dev/channels/{whatsapp,phone}/sync {ref, assurance}` | dev/test only: say any new run events on the fake channel (see `docs/channels.md`) |
 
 ## Helper (guardian) — see `docs/guardian.md`
 

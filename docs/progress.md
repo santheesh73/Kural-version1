@@ -320,7 +320,7 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
 
 # Kural v2
 
-## v2 Phase 0 — Baseline audit and v1 gap fixes (branch `claude/stoic-lovelace-7sgqun`)
+## v2 Phase 0 — Baseline audit and v1 gap fixes (branch `claude/v2-phase0-*`)
 - **Baseline** (`docs/v2-baseline.md`): every v1 test, E2E and eval re-run on `main`
   `aec31a7`, all green. The v1 guarantees are listed with where each is proven.
 - **Doc–code audit**: a mechanical check of every test name, path, `make` target, API route
@@ -334,3 +334,31 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
   (explore mode, document summaries, WhatsApp PIN, DTMF secrets, translation review,
   credentials, template approval, local-mode hardware, practice payments). Each has a
   proposed default.
+
+## v2 Phase 1 — Conversation Engine and channel abstraction (branch `claude/v2-phase1-*`)
+- **Engine**: v1's run logic (start, confirm, secret, helper-for-secret, cancel, Guard
+  read-back) moved unchanged from `kural/api/routers/runs.py` into
+  `kural/conversation/engine.py`. The router is now a thin HTTP adapter mapping
+  `ConversationError` to the same status codes. The PWA's behaviour is unchanged: all
+  v1 unit, integration and E2E tests pass without edits.
+- **Channels**:
+  - `kural/channels`: the `ChannelAdapter` protocol, a fake channel
+    (`whatsapp_like`/`phone_like`), PWA capabilities, and identity hashing (`ref_hash`,
+    `resolve`, `link`).
+  - `kural/conversation/session.py`: encrypted per-address turn state, the per-channel
+    rules (buttons/DTMF as words, no write confirmation at `channel` assurance, secrets
+    only via DTMF at PIN assurance, no bearer links, metadata-only logging).
+  - Dev-only `/dev/channels/*` endpoints drive it in tests.
+- **Data**: migration `0007_channels` adds `channel_identities` (partial unique index on
+  the active address), `phone_pins`, `channel_messages` and `usage_quotas`. Account
+  erasure and the retention job cover them. v1 gap fixed: three status columns were
+  indexed in migrations but not declared in the models.
+- **Contracts**: `kural/contracts/channel.py`; two new import-linter contracts (15 in all).
+- **Tests**:
+  - `tests/unit/test_channels.py` (12);
+  - `tests/integration/test_channels.py` (7 per-channel guarantee tests);
+  - `tests/integration/test_migrations.py`;
+  - the account-deletion test now covers channel tables.
+- **Docs**: new `docs/channels.md`; updates to architecture (components, channel flow and
+  sequence diagrams), CLAUDE.md (secret path with its two entry points, channel rules),
+  api.md, security controls 88–96 and the v2 plan (`store_secret` location).

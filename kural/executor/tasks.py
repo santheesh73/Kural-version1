@@ -30,7 +30,7 @@ from kural.core.observability import RUN_SECONDS, RUNS, setup_tracing
 from kural.core.redaction import sensitive_values
 from kural.crypto.fields import FieldCipher
 from kural.crypto.keyring import KeyRing
-from kural.db.models import ReceiptRow, Run, RunFile, RunStep
+from kural.db.models import ChannelMessageRow, ReceiptRow, Run, RunFile, RunStep
 from kural.db.session import sessionmaker
 from kural.executor.channels import RedisChannels
 from kural.executor.drift import record_drift
@@ -320,16 +320,21 @@ async def _persist(run_id: str, skill: Skill, result: RunResult, cipher: FieldCi
 
 
 async def purge_expired() -> dict[str, int]:
-    """Delete receipts and run files (downloads, screenshots) past their expiry."""
+    """Delete receipts, run files (downloads, screenshots) and channel message metadata
+    past their expiry."""
     from sqlalchemy import delete
 
     now = datetime.now(UTC)
     async with sessionmaker()() as s, s.begin():
         files = await s.execute(delete(RunFile).where(RunFile.expires_at < now))
         receipts = await s.execute(delete(ReceiptRow).where(ReceiptRow.expires_at < now))
+        messages = await s.execute(
+            delete(ChannelMessageRow).where(ChannelMessageRow.expires_at < now)
+        )
     return {
         "run_files": int(files.rowcount or 0),  # type: ignore[attr-defined]  # CursorResult
         "receipts": int(receipts.rowcount or 0),  # type: ignore[attr-defined]
+        "channel_messages": int(messages.rowcount or 0),  # type: ignore[attr-defined]
     }
 
 

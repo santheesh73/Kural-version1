@@ -51,7 +51,9 @@ I'll build unless you say otherwise. Nothing here blocks Phases 0–2.
 - The PWA adapter maps the existing REST/WS API onto the engine. **The PWA's behaviour
   must not change**: the existing E2E, integration and unit tests are the proof.
 - Contracts: `ChannelMessage`, `ChannelIdentity`, `Capabilities`; regenerate TS types.
-- `kural/guard/secrets.py` `store_secret()` (D4), used by `POST …/secret`.
+- `store_secret()` (D4) in `kural/conversation/engine.py`, used by `POST …/secret` and
+  by the phone channel's DTMF secret path. (Built there rather than in `kural/guard`, so
+  the guard package stays free of Redis run-channel keys.)
 - Migration `0007_channels`: `channel_identities`, `phone_pins`, `channel_messages`
   (metadata plus encrypted content refs with TTL), `usage_quotas`.
 - Guarantee tests run through the fake channel.

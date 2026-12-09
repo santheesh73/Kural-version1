@@ -99,6 +99,30 @@ export interface DraftIn {
   yaml: string;
 }
 
+export interface FakeIn {
+  ref: string;
+  kind?: "text" | "audio" | "button" | "dtmf";
+  text?: string | null;
+  button?: "yes" | "no" | null;
+  dtmf?: string | null;
+  confidence?: number | null;
+  language?: "ta" | "en" | null;
+  assurance?: "session" | "pin" | "channel";
+}
+
+export interface FakeLink {
+  ref: string;
+}
+
+export interface FakeOut {
+  sent: Array<Record<string, string>>;
+}
+
+export interface FakeSync {
+  ref: string;
+  assurance?: "session" | "pin" | "channel";
+}
+
 export interface GuardianView {
   id: string;
   status: "pending" | "helper_verified" | "active";
@@ -417,6 +441,15 @@ export function createClient(f: Fetcher) {
       f<ReauthResult>("POST", `/auth/reauth/verify`, body),
     /** POST /auth/refresh */
     refresh: () => f<LoginResult>("POST", `/auth/refresh`),
+    /** POST /dev/channels/{channel}/link */
+    fakeLink: (channel: "whatsapp" | "phone", body: FakeLink) =>
+      f<void>("POST", `/dev/channels/${encodeURIComponent(String(channel))}/link`, body),
+    /** POST /dev/channels/{channel}/message */
+    fakeMessage: (channel: "whatsapp" | "phone", body: FakeIn) =>
+      f<FakeOut>("POST", `/dev/channels/${encodeURIComponent(String(channel))}/message`, body),
+    /** POST /dev/channels/{channel}/sync */
+    fakeSync: (channel: "whatsapp" | "phone", body: FakeSync) =>
+      f<FakeOut>("POST", `/dev/channels/${encodeURIComponent(String(channel))}/sync`, body),
     /** GET /dev/guardian/outbox */
     devOutbox: () => f<Array<Record<string, unknown>>>("GET", `/dev/guardian/outbox`),
     /** GET /files/{file_id} */

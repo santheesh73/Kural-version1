@@ -8,9 +8,40 @@ export interface Bilingual {
   en: string;
 }
 
+export interface Capabilities {
+  audio_in: boolean;
+  audio_out: boolean;
+  dtmf: boolean;
+  rich_buttons: boolean;
+  secure_input: boolean;
+}
+
 export interface CaptchaSpec {
   image?: Locator | null;
   audio?: Locator | null;
+}
+
+export interface ChannelIdentity {
+  user_id: string;
+  channel: "pwa" | "whatsapp" | "phone";
+  channel_ref_hash: string;
+  verified_at: string;
+  verification_method: "link_code" | "guardian_assisted";
+  status: "active" | "revoked";
+}
+
+export interface ChannelMessage {
+  channel: "pwa" | "whatsapp" | "phone";
+  channel_user_ref: string;
+  direction?: "in" | "out";
+  kind: "audio" | "text" | "dtmf" | "media" | "button";
+  text?: string | null;
+  button?: "yes" | "no" | null;
+  dtmf?: string | null;
+  content_ref?: string | null;
+  language?: "ta" | "en" | "ml" | "te" | "kn" | null;
+  confidence?: number | null;
+  received_at: string;
 }
 
 export interface ConfirmRequest {
