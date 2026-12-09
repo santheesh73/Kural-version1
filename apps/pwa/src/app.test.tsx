@@ -17,6 +17,59 @@ const axe = configureAxe({ rules: { "color-contrast": { enabled: false } } });
 
 let emit: (e: RunEvent) => void = () => {};
 
+const docView = vi.hoisted(() => ({
+  document: {
+    id: "d1",
+    user_id: "u1",
+    source: "upload",
+    mime: "application/pdf",
+    pages: 1,
+    language: null,
+    doc_type: "bill",
+    created_at: "2026-12-05T10:00:00Z",
+    retention_until: "2026-12-12T10:00:00Z",
+  },
+  explanation: {
+    ta: "இது ஒரு பில். செலுத்த வேண்டிய தொகை ₹1,234.50.",
+    en: "This is a bill. Amount due ₹1,234.50.",
+  },
+  facts: {
+    doc_type: "bill",
+    fields: [
+      {
+        name: "amount_due",
+        label: { ta: "செலுத்த வேண்டிய தொகை", en: "Amount due" },
+        type: "amount",
+        value: "1234.50",
+        spoken: {
+          ta: "ஆயிரத்து இருநூற்று முப்பத்து நான்கு ரூபாய் ஐம்பது பைசா",
+          en: "1,234 rupees 50 paise",
+        },
+        page: 1,
+        bbox: [0.1, 0.2, 0.3, 0.25],
+        where: { ta: "பக்கம் 1, மேல் இடது", en: "page 1, top left" },
+        confidence: 1,
+        unsure: false,
+        conflict: false,
+      },
+      {
+        name: "consumer_number",
+        label: { ta: "நுகர்வோர் எண்", en: "Consumer number" },
+        type: "id",
+        value: "••••3456",
+        spoken: { ta: "கடைசி நான்கு இலக்கங்கள் 3 4 5 6", en: "ending 3 4 5 6" },
+        page: 1,
+        bbox: [0.1, 0.3, 0.3, 0.35],
+        where: { ta: "பக்கம் 1, மேல் இடது", en: "page 1, top left" },
+        confidence: 0.6,
+        unsure: true,
+        conflict: false,
+      },
+    ],
+  },
+  unsure: true,
+}));
+
 // Auth state the App sees; each test can flip it (signed out, no consent, ...).
 const auth = vi.hoisted(() => ({
   state: {
@@ -147,6 +200,22 @@ vi.mock("./lib/api", () => ({
   setPhonePin: vi.fn(async (pin: string) => {
     if (pin === "1111") throw new Error("422");
   }),
+  listDocuments: vi.fn(async () => [
+    {
+      id: "d1",
+      source: "upload",
+      doc_type: "bill",
+      pages: 1,
+      created_at: "2026-12-05T10:00:00Z",
+      retention_until: "2026-12-12T10:00:00Z",
+    },
+  ]),
+  uploadDocument: vi.fn(async (b64: string) => {
+    if (b64.length < 4) throw new Error("422");
+    return docView;
+  }),
+  getDocument: vi.fn(async () => docView),
+  deleteDocument: vi.fn(async () => undefined),
   continueInApp: vi.fn(async (link: string) => {
     if (link === "expired-link-id-000") throw new Error("404");
     return { run_id: "r9" };
@@ -187,6 +256,7 @@ describe("accessibility: axe on every screen", () => {
     ["/helper/secret", /••••9012/],
     ["/privacy", /computer/],
     ["/channels", /3 2 1 0/],
+    ["/documents", /Hear again|மீண்டும் கேள்/],
   ];
   for (const [path, ready] of screens) {
     for (const lang of ["ta", "en"] as const) {
@@ -485,6 +555,56 @@ describe("channels (v2)", () => {
     window.history.replaceState(null, "", "/continue#l=expired-link-id-000");
     wrap(<App />, "/continue");
     expect(await screen.findByText(/has expired or isn't yours/)).toBeInTheDocument();
+  });
+});
+
+describe("documents (v2)", () => {
+  it("uploads a PDF, reads out the grounded explanation, and marks unsure fields", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    const user = userEvent.setup();
+    const api = await import("./lib/api");
+    wrap(<App />, "/documents");
+    const input = (await screen.findByLabelText("Choose a file")) as HTMLInputElement;
+    await user.upload(input, new File(["%PDF-1.7 test"], "bill.pdf", { type: "application/pdf" }));
+    await waitFor(() => expect(api.uploadDocument).toHaveBeenCalled());
+    expect(vi.mocked(api.uploadDocument).mock.calls.at(-1)?.[1]).toBe("upload");
+    // Shown in the result card and said through the live region.
+    expect(await screen.findAllByText("This is a bill. Amount due ₹1,234.50.")).toHaveLength(2);
+    expect(
+      screen.getByRole("button", { name: /Consumer number: ••••3456 \(not sure\)/ }),
+    ).toBeInTheDocument();
+    // Ids reach the screen masked only.
+    expect(document.body.innerHTML).not.toMatch(/\d{5,}/);
+  });
+
+  it("tapping a value says where on the page it came from", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    const user = userEvent.setup();
+    wrap(<App />, "/documents");
+    await user.click(await screen.findByRole("button", { name: "Hear again" }));
+    await user.click(await screen.findByRole("button", { name: /Amount due: 1234.50/ }));
+    expect(
+      await screen.findByText("Amount due: 1,234 rupees 50 paise. page 1, top left."),
+    ).toBeInTheDocument();
+  });
+
+  it("deletes a document and says so", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    const user = userEvent.setup();
+    const api = await import("./lib/api");
+    wrap(<App />, "/documents");
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(api.deleteDocument).toHaveBeenCalledWith("d1"));
+    expect(await screen.findByText("Document deleted.")).toBeInTheDocument();
+  });
+
+  it("a refused file is said plainly", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    const user = userEvent.setup();
+    wrap(<App />, "/documents");
+    const input = (await screen.findByLabelText("Choose a file")) as HTMLInputElement;
+    await user.upload(input, new File([""], "empty.pdf", { type: "application/pdf" }));
+    expect(await screen.findByText(/couldn't read that/)).toBeInTheDocument();
   });
 });
 

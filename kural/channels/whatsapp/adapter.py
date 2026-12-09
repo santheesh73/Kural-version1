@@ -196,6 +196,10 @@ class WhatsAppAdapter:
             self._http(), self.base_url, self.token, media_id, self.media_max_bytes
         )
 
+    async def fetch_media(self, media_id: str, max_bytes: int) -> bytes:
+        """A photo or PDF for the document reader (its own, larger cap)."""
+        return await media.download(self._http(), self.base_url, self.token, media_id, max_bytes)
+
 
 def msg_hash(msg_id: str) -> str:
     """Provider message ids are stored only hashed (they identify a conversation)."""

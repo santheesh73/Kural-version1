@@ -111,6 +111,57 @@ export interface DeviceInfo {
   passkeys: number;
 }
 
+export interface Document {
+  id: string;
+  user_id: string;
+  source: "download" | "upload" | "photo" | "whatsapp_media";
+  mime: string;
+  pages: number;
+  language?: "ta" | "en" | null;
+  doc_type: "bill" | "result" | "notice" | "letter" | "other";
+  created_at: string;
+  retention_until: string;
+}
+
+export interface DocumentFacts {
+  doc_type: "bill" | "result" | "notice" | "letter" | "other";
+  fields: Array<DocumentField>;
+}
+
+export interface DocumentField {
+  name: string;
+  label: Bilingual;
+  type: "amount" | "date" | "id" | "score" | "result";
+  value: string;
+  spoken: Bilingual;
+  page: number;
+  bbox: Array<unknown>;
+  where: Bilingual;
+  confidence: number;
+  unsure: boolean;
+  conflict: boolean;
+}
+
+export interface DocumentFromRunFile {
+  file_id: string;
+}
+
+export interface DocumentSummary {
+  id: string;
+  source: "download" | "upload" | "photo" | "whatsapp_media";
+  doc_type: "bill" | "result" | "notice" | "letter" | "other";
+  pages: number;
+  created_at: string;
+  retention_until: string;
+}
+
+export interface DocumentView {
+  document: Document;
+  explanation: Bilingual;
+  facts: DocumentFacts;
+  unsure: boolean;
+}
+
 export interface DraftIn {
   yaml: string;
 }
@@ -327,6 +378,11 @@ export interface TtsRequest {
   spell_out?: boolean;
 }
 
+export interface UploadDocument {
+  content_b64: string;
+  source?: "upload" | "photo";
+}
+
 export interface UserPatch {
   is_admin: boolean;
 }
@@ -505,6 +561,19 @@ export function createClient(f: Fetcher) {
       f<FakeOut>("POST", `/dev/channels/${encodeURIComponent(String(channel))}/sync`, body),
     /** GET /dev/guardian/outbox */
     devOutbox: () => f<Array<Record<string, unknown>>>("GET", `/dev/guardian/outbox`),
+    /** GET /documents */
+    listDocuments: () => f<Array<DocumentSummary>>("GET", `/documents`),
+    /** POST /documents */
+    upload: (body: UploadDocument) => f<DocumentView>("POST", `/documents`, body),
+    /** POST /documents/from-run-file */
+    fromRunFile: (body: DocumentFromRunFile) =>
+      f<DocumentView>("POST", `/documents/from-run-file`, body),
+    /** DELETE /documents/{doc_id} */
+    deleteDocument: (doc_id: string) =>
+      f<void>("DELETE", `/documents/${encodeURIComponent(String(doc_id))}`),
+    /** GET /documents/{doc_id} */
+    getDocument: (doc_id: string) =>
+      f<DocumentView>("GET", `/documents/${encodeURIComponent(String(doc_id))}`),
     /** GET /files/{file_id} */
     getFile: (file_id: string, query: { u?: string; exp?: number; sig?: string } = {}) =>
       f<unknown>("GET", `/files/${encodeURIComponent(String(file_id))}` + qs(query)),

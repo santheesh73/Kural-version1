@@ -1,4 +1,4 @@
-import { createClient, type StartRunResponse } from "../generated/api";
+import { createClient, type DocumentView, type StartRunResponse } from "../generated/api";
 import type { Bilingual, Receipt, RunEvent } from "../generated/contracts";
 import { accessToken, authHeaders, refresh, setAccess } from "./session";
 import * as webauthn from "./webauthn";
@@ -157,6 +157,13 @@ export const unlinkChannel = (id: string) => client.unlink(id);
 export const continueInApp = (link: string) => client.continueInApp({ link });
 export const phonePinStatus = () => client.pinStatus();
 export const setPhonePin = (pin: string) => client.setPin({ pin });
+// ------------------------------------------------------------------ documents (v2)
+export type { DocumentView };
+export const listDocuments = () => client.listDocuments();
+export const uploadDocument = (content_b64: string, source: "upload" | "photo") =>
+  client.upload({ content_b64, source });
+export const getDocument = (id: string) => client.getDocument(id);
+export const deleteDocument = (id: string) => client.deleteDocument(id);
 export const deleteAccount = () => client.deleteAccount({ confirm: true });
 // ------------------------------------------------------------------ helper (guardian)
 

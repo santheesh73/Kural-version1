@@ -264,9 +264,19 @@ MESSAGES: dict[str, Bilingual] = {
         ta="சரி, இணைப்பு அப்படியே உள்ளது.",
         en="Okay, the link stays as it is.",
     ),
-    "channel.media_later": Bilingual(
-        ta="படங்களையும் ஆவணங்களையும் இன்னும் படிக்க முடியாது. குரல் செய்தி அல்லது எழுத்தில் சொல்லுங்கள்.",
-        en="I can't read pictures or documents yet. Please send a voice note or text.",
+    "document.refused": Bilingual(
+        ta=(
+            "இந்தக் கோப்பைப் படிக்க முடியவில்லை. PDF அல்லது தெளிவான புகைப்படம் "
+            "அனுப்புங்கள், 5 MB-க்குள், 10 பக்கங்களுக்குள்."
+        ),
+        en=(
+            "I couldn't read this file. Please send a PDF or a clear photo, "
+            "under 5 MB and 10 pages."
+        ),
+    ),
+    "document.deleted": Bilingual(ta="அந்த ஆவணத்தை நீக்கிவிட்டேன்.", en="I've deleted that document."),
+    "document.none": Bilingual(
+        ta="நீக்க வேண்டிய ஆவணம் எதுவும் இல்லை.", en="There's no document to delete."
     ),
     "channel.unsupported": Bilingual(
         ta="மன்னிக்கவும், இதைப் புரிந்துகொள்ள முடியவில்லை. குரல் செய்தி அல்லது எழுத்தில் சொல்லுங்கள்.",

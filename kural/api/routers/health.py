@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 import socket
 from urllib.parse import urlparse
 
@@ -53,4 +54,13 @@ async def readyz(st: AppState = Depends(get_state)) -> JSONResponse:
     checks["proxy"] = _proxy_ok(st.settings.proxy_url)
     checks["keys_loaded"] = st.minter is not None
     ok = all(checks.values())
-    return JSONResponse({"ready": ok, "checks": checks}, status_code=200 if ok else 503)
+    # Optional features: reported, never gating (a missing OCR engine only stops photos;
+    # PDFs and every run still work). Names and on/off only, never configuration values.
+    features = {
+        "whatsapp": st.whatsapp is not None,
+        "phone": st.phone is not None,
+        "ocr": shutil.which("tesseract") is not None,
+    }
+    return JSONResponse(
+        {"ready": ok, "checks": checks, "features": features}, status_code=200 if ok else 503
+    )

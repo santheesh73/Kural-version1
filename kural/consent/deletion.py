@@ -22,6 +22,7 @@ from kural.db.models import (
     Consent,
     DeletionJob,
     Device,
+    DocumentRow,
     Guardian,
     GuardianRequest,
     OtpAttempt,
@@ -70,6 +71,8 @@ async def erase_user(s: AsyncSession, job_id: uuid.UUID, now: datetime) -> dict[
     await rm("phone_pins", delete(PhonePin).where(PhonePin.user_id == uid))
     await rm("channel_messages", delete(ChannelMessageRow).where(ChannelMessageRow.user_id == uid))
     await rm("usage_quotas", delete(UsageQuota).where(UsageQuota.user_id == uid))
+    # Document facts go with their documents (FK ON DELETE CASCADE).
+    await rm("documents", delete(DocumentRow).where(DocumentRow.user_id == uid))
     if user is not None and user.login_phone_hash:
         await rm("otp", delete(OtpAttempt).where(OtpAttempt.contact_hash == user.login_phone_hash))
     await rm(

@@ -381,7 +381,11 @@ def test_api_hardening(client, auth) -> None:
         "/runs", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"}
     )
     assert "access-control-allow-origin" not in bad.headers
-    assert client.get("/readyz").json()["ready"] is True
+    ready = client.get("/readyz").json()
+    assert ready["ready"] is True
+    # Optional features are on/off flags only: no configuration values leak.
+    assert set(ready["features"]) == {"whatsapp", "phone", "ocr"}
+    assert all(isinstance(v, bool) for v in ready["features"].values())
 
 
 async def _redis_get(key: str) -> str:

@@ -16,7 +16,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with: { python-version: "3.12" }
       - run: uv sync --frozen
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg tesseract-ocr tesseract-ocr-tam
       - name: lint
         run: |
           uv run ruff check .
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: uv sync --frozen && pnpm install --frozen-lockfile
-      - run: sudo apt-get update && sudo apt-get install -y postgresql-client ffmpeg
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client ffmpeg tesseract-ocr tesseract-ocr-tam
       - run: uv run playwright install --with-deps chromium
       - name: keys, signed skills, proxy ACL (ephemeral, CI-only)
         run: |
@@ -82,7 +82,7 @@ jobs:
           uv run python scripts/seed.py
           pnpm --filter @kural/e2e exec playwright install chromium
           pnpm --filter @kural/e2e test
-      - name: evals (injection, drift, dialect, latency, leak, languages, telephony) -> eval_runs
+      - name: evals (injection, drift, dialect, latency, leak, languages, telephony, documents) -> eval_runs
         env:
           DATABASE_URL: postgresql+asyncpg://kural:kural@localhost:5432/kural
         run: uv run python -m evals --record

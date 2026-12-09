@@ -76,6 +76,14 @@ def render_markdown(results: list[SuiteResult], stamp: str, sha: str | None) -> 
                 + f", noise-only {m['vad']['noise_only_utterances']}; keypad "
                 f"{m['keypad']['inputs']} inputs, **{m['keypad']['false_yes']} false yes**"
             )
+        elif r.suite == "documents":
+            photos = ", ".join(f"{k} {_pct(100 * v)}" for k, v in m["photos_recall"].items())
+            head = (
+                f"field recall {_pct(100 * m['recall'])}, wrong values {m['wrong_values']} "
+                f"(**{len(m['confident_wrong_values'])} said as certain**); "
+                f"photos: {photos}; planted text said **{len(m['planted_leaks'])}**; "
+                f"ungrounded numbers caught {m['ungrounded_caught']}/{m['ungrounded_spliced']}"
+            )
         else:
             head = ""
         out.append(

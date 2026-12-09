@@ -171,8 +171,11 @@ sequenceDiagram
   dropped, so a forged payload can't carry text into the matcher.
 - **Voice notes**: downloaded with a 2 MB cap (the declared size is not trusted), typed by
   magic bytes, decoded by ffmpeg with CPU, memory, file and time limits and a 120-second
-  cap, transcribed, then dropped. Audio is never stored. Photos and documents get
-  "I can't read these yet" until the document reader (Phase 5).
+  cap, transcribed, then dropped. Audio is never stored.
+- **Photos and PDFs** go to the document reader, not the planner: downloaded with the
+  document cap (5 MB), parsed in its limited child process, explained from grounded
+  fields only, and the file dropped. "delete that document" deletes the last one. A
+  document never starts a run (`docs/document-reader.md`).
 - **Replies**: text plus a TTS voice note, while the 24-hour window is open. After it
   closes, one content-free template (`kural_update_ready`, see
   `kural/channels/whatsapp/templates/`) is sent per closed window, and the user hears the
