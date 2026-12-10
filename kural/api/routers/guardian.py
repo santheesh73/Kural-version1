@@ -25,7 +25,7 @@ from kural.api.deps import (
     get_state,
     recently_authenticated,
 )
-from kural.api.guard_service import guard_helper_view, hashes_match
+from kural.api.guard_service import guard_helper_view, guard_scope, hashes_match
 from kural.api.routers.files import challenge_urls
 from kural.api.state import AppState
 from kural.contracts.common import Bilingual
@@ -358,6 +358,7 @@ async def decide(
     # or nothing (values changed / executor disagrees → refuse, run stops).
     try:
         vh, _ = await guard_helper_view(st, s, link.run, step_id, rec)
+        scope = await guard_scope(st, s, link.run, step_id, rec)
     except Exception as e:
         raise NO from e
     if not (hashes_match(vh, link.req.values_hash) and hashes_match(vh, rec.get("values_hash"))):
@@ -374,6 +375,7 @@ async def decide(
         skill_version=rec["skill_version"],
         values_hash=vh,
         kind="guardian",
+        scope=scope,
     )
     await st.redis.set(k_token(run_id, step_id, "guardian"), tok, ex=st.settings.token_ttl_s)
     await st.audit.append(

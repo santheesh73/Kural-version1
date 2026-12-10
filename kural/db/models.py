@@ -532,3 +532,26 @@ class SafeWordRow(Base):
     word_hash: Mapped[str] = mapped_column(String(64))
     word_ciphertext: Mapped[str] = mapped_column(Text)
     set_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+# ---- v2: form copilot ---------------------------------------------------------------------
+class FormSessionRow(Base):
+    """A form being filled one question at a time (docs/form-copilot.md). The answers
+    live only in ``draft_ciphertext`` (encrypted); attachments are never stored here
+    (they wait in Redis, encrypted, for at most a day). The row expires with the draft."""
+
+    __tablename__ = "form_sessions"
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    skill_id: Mapped[str] = mapped_column(String(64))
+    skill_version: Mapped[int] = mapped_column(Integer)
+    lang: Mapped[str] = mapped_column(String(2))
+    draft_ciphertext: Mapped[str] = mapped_column(Text)
+    # open -> submitted (a run was started) | cancelled | expired
+    status: Mapped[str] = mapped_column(String(16), default="open", index=True)
+    answered: Mapped[int] = mapped_column(Integer, default=0)
+    total: Mapped[int] = mapped_column(Integer)
+    run_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("runs.id"))
+    created_at: Mapped[datetime] = _ts()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

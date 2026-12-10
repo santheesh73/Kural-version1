@@ -21,6 +21,9 @@ class CatalogEntry:
     description: Bilingual | None = None
     examples: tuple[str, ...] = ()
     slots: dict[str, SlotSpec] = field(default_factory=dict)
+    # A v2 form skill: the copilot asks every field itself (the planner's slot guesses
+    # are dropped, so nothing personal is taken from the first utterance).
+    form: bool = False
 
     @property
     def title_en(self) -> str:

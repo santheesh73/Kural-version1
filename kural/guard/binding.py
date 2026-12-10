@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from kural.contracts.common import Bilingual
 from kural.contracts.skill import Skill, template_fields
 from kural.guard.readback import build_readback
-from kural.guard.values import values_hash
+from kural.guard.values import bound_hash
 
 
 def bound_slots(skill: Skill, step_id: str) -> list[str]:
@@ -32,4 +32,4 @@ def bound_slots(skill: Skill, step_id: str) -> list[str]:
 
 def binding(skill: Skill, step_id: str, values: Mapping[str, str]) -> tuple[str, Bilingual]:
     vals = {k: values[k] for k in bound_slots(skill, step_id)}
-    return values_hash(skill.id, step_id, vals), build_readback(skill, step_id, vals)
+    return bound_hash(skill, step_id, vals), build_readback(skill, step_id, vals)

@@ -77,6 +77,10 @@ stateDiagram-v2
     running --> reminding: run.finished with a due date (Phase 6)
     listening --> reminding: document read with a due date
     reminding --> listening: yes (reminder created) / no
+    listening --> form: planner picked a form skill (Phase 7)
+    form --> form: answer / back / skip / change / photo (WhatsApp)
+    form --> listening: "stop" (draft saved) / file needed on a call
+    form --> running: "ready" (run created; read-back at the submit step)
 ```
 
 ## Rules the session enforces
@@ -107,7 +111,14 @@ stateDiagram-v2
    out, a yes (word, Yes button or keypad `1`) through the same matcher creates one
    reminder; on WhatsApp it also turns WhatsApp reminders on for that number (D11).
    "Stop reminders" cancels them all. Reminders themselves never start a turn or a run.
-9. **"Unlink this number"** (a fixed list of phrases in Tamil and English) asks a yes/no
+9. **Forms** (Phase 7, `docs/form-copilot.md`): while a form is open, each message is
+   an answer to its current question; "back", "skip", "change …", "review" and "ready"
+   are fixed whole-utterance commands. A WhatsApp photo or PDF sent then is the form's
+   attachment (not a document to read). "stop" saves the draft. "ready" only creates the
+   run: the submit is confirmed like any write, so on WhatsApp (`channel` assurance) it
+   goes to the app or the helper. A call can't carry a file: the draft waits for the app
+   or WhatsApp.
+10. **"Unlink this number"** (a fixed list of phrases in Tamil and English) asks a yes/no
    question through the same deterministic matcher, then revokes the link. It needs no
    token: unlinking only removes access.
 

@@ -28,7 +28,9 @@ class StartRunRequest(Strict):
         return self
 
 
-StartStatus = Literal["started", "needs_input", "no_match", "cancelled", "consent_required", "busy"]
+StartStatus = Literal[
+    "started", "needs_input", "no_match", "cancelled", "consent_required", "busy", "form"
+]
 
 
 class StartRunResponse(Strict):
@@ -41,6 +43,8 @@ class StartRunResponse(Strict):
     # profile_offer and confirm_skill).
     expect: Literal["slot", "profile_offer", "confirm_skill", "rephrase"] | None = None
     say: Bilingual | None = None
+    # status "form": the form copilot's session (docs/form-copilot.md).
+    form_id: str | None = None
 
 
 class ConfirmRequest(Strict):

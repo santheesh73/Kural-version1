@@ -51,6 +51,7 @@ from kural.core.i18n import pick, t
 from kural.db.models import ChannelMessageRow, User
 from kural.documents import service as documents
 from kural.executor.channels import k_events
+from kural.forms import service as forms
 from kural.guard.confirm import classify
 from kural.guard.confirm import normalise as confirm_words
 from kural.reminders import service as reminders
@@ -66,6 +67,7 @@ Phase = Literal[
     "guardian",
     "unlinking",
     "reminding",
+    "form",
 ]
 ReplyKind = Literal["say", "confirm", "secret"]
 
@@ -143,6 +145,8 @@ class ConvState:
     # A reminder offer waiting for yes/no: {"kind", "id", "field"}. The date is read
     # again from the source on yes, never kept here.
     offer: dict[str, str] | None = None
+    # The form being filled on this channel (its answers live in the encrypted draft).
+    form_id: str | None = None
 
     def reset_run(self) -> None:
         self.phase, self.run_id, self.step_id, self.seen = "listening", None, None, 0
@@ -274,6 +278,8 @@ async def _turn(
         return [Reply(r["kind"], Bilingual(**r["say"])) for r in state.last]
     if command == "stop" and state.run_id is not None:
         return await _stop(st, s, state, user_id)
+    if state.phase == "form" and state.form_id is not None:
+        return await _form_turn(st, s, adapter, words, command, state, user_id)
     if state.phase == "confirming" and state.run_id and state.step_id:
         return await _confirm_turn(st, s, msg, words, state, user_id, assurance)
     if state.phase == "unlinking":
@@ -315,6 +321,10 @@ async def _turn(
         return [Reply("say", t("error.generic"))]
     if resp.status == "needs_input":
         state.dialog_id, state.phase = resp.dialog_id, "clarifying"
+    elif resp.status == "form" and resp.form_id:
+        state.dialog_id, state.form_id, state.phase = None, resp.form_id, "form"
+        if adapter.name == "phone" and resp.say is not None:
+            return await _form_said(st, s, adapter, state, user_id, resp.form_id)
     elif resp.status == "started" and resp.run_id:
         state.dialog_id, state.run_id, state.phase, state.seen = None, resp.run_id, "running", 0
     else:
@@ -479,6 +489,115 @@ async def tell_document(
     state.last = [{"kind": r.kind, "say": r.say.model_dump()} for r in replies]
     await save(st, adapter.name, ref_h, state)
     await deliver(st, s, adapter, channel_user_ref, ref_h, user_id, state.lang, replies, state.rate)
+
+
+def _leave_form(state: ConvState) -> None:
+    state.form_id, state.phase = None, "listening"
+
+
+async def _form_said(
+    st: AppState,
+    s: AsyncSession,
+    adapter: ChannelAdapter,
+    state: ConvState,
+    user_id: uuid.UUID,
+    form_id: str,
+) -> list[Reply]:
+    """The current question of a form (after it started or resumed on this channel)."""
+    try:
+        view = await forms.get(st, s, user_id, form_id)
+    except forms.FormError:
+        _leave_form(state)
+        return [Reply("say", t("form.expired"))]
+    return _form_replies(adapter, state, view.event, view.say)
+
+
+def _form_replies(
+    adapter: ChannelAdapter, state: ConvState, event: str | None, say: Bilingual | None
+) -> list[Reply]:
+    replies = [Reply("say", say)] if say is not None else []
+    if event == "need_file" and adapter.name == "phone":
+        # A call can't carry a file: the draft waits for the app or WhatsApp.
+        _leave_form(state)
+        replies.append(Reply("say", t("form.attach_elsewhere")))
+    return replies
+
+
+async def _form_turn(
+    st: AppState,
+    s: AsyncSession,
+    adapter: ChannelAdapter,
+    words: str,
+    command: str | None,
+    state: ConvState,
+    user_id: uuid.UUID,
+) -> list[Reply]:
+    """One answer to the form copilot. Commands come from fixed word lists; "ready"
+    only creates the run: nothing is sent until the Guard's whole-form read-back is
+    confirmed through the same token flow as every write (docs/form-copilot.md)."""
+    assert state.form_id is not None
+    if command == "stop":
+        # Stopping a form keeps the draft: it can be carried on later, on any channel.
+        _leave_form(state)
+        days = str(st.settings.form_draft_days)
+        saved = t("form.saved")
+        return [
+            Reply(
+                "say",
+                Bilingual(ta=saved.ta.format(days=days), en=saved.en.format(days=days)),
+            )
+        ]
+    if not words:
+        return await _form_said(st, s, adapter, state, user_id, state.form_id)
+    try:
+        view = await forms.say(st, s, user_id, state.form_id, words)
+    except forms.FormError:
+        _leave_form(state)
+        return [Reply("say", t("form.expired"))]
+    if view.event != "ready":
+        return _form_replies(adapter, state, view.event, view.say)
+    try:
+        run_id = await engine.submit_form(st, s, user_id, state.form_id)
+    except engine.ConversationError as e:
+        if e.detail in ("file_missing", "form_incomplete"):
+            said = await _form_said(st, s, adapter, state, user_id, state.form_id)
+            lead = t("form.file_missing") if e.detail == "file_missing" else t("form.retry")
+            return [Reply("say", lead), *said]
+        _leave_form(state)
+        return [Reply("say", t("error.generic"))]
+    state.form_id = None
+    state.run_id, state.phase, state.seen = run_id, "running", 0
+    return [Reply("say", view.say)] if view.say else []
+
+
+async def attach_to_form(
+    st: AppState,
+    s: AsyncSession,
+    adapter: ChannelAdapter,
+    channel_user_ref: str,
+    ref_h: str,
+    user_id: uuid.UUID,
+    data: bytes,
+) -> bool:
+    """A photo or PDF sent while a form is open on this channel is that form's
+    attachment (scanned; never read out, never sent to a model). False: no open form."""
+    state = await load(st, adapter.name, ref_h)
+    if state is None or state.phase != "form" or state.form_id is None:
+        return False
+    try:
+        view = await forms.attach(st, s, user_id, state.form_id, data)
+        replies = _form_replies(adapter, state, view.event, view.say)
+    except forms.FormError as e:
+        if e.code == "no_such_form" or e.code.startswith("form_"):
+            _leave_form(state)
+            replies = [Reply("say", t("form.expired"))]
+        else:
+            replies = [Reply("say", t("form.file_refused"))]
+    state.last = [{"kind": r.kind, "say": r.say.model_dump()} for r in replies]
+    await save(st, adapter.name, ref_h, state)
+    await s.commit()
+    await deliver(st, s, adapter, channel_user_ref, ref_h, user_id, state.lang, replies, state.rate)
+    return True
 
 
 async def _stop(st: AppState, s: AsyncSession, state: ConvState, user_id: uuid.UUID) -> list[Reply]:

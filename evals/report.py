@@ -92,6 +92,13 @@ def render_markdown(results: list[SuiteResult], stamp: str, sha: str | None) -> 
                 f"{m['messages']} messages: **{m['message_problems']}** with a link, a number or "
                 f"no safe word; action imports {len(m['action_imports'])}"
             )
+        elif r.suite == "forms":
+            head = (
+                f"{m['swap_cases']} changed answer sets: **{m['swap_missed']} kept the same "
+                f"form token hash**; read-back leaks **{m['readback_leaks']}**; "
+                f"{m['hostile_answers']} hostile answers: **{m['hostile_problems']}** stored "
+                f"or sent early; action imports {len(m['action_imports'])}"
+            )
         else:
             head = ""
         out.append(

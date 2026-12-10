@@ -184,6 +184,24 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
+# The form copilot only gathers answers: the run is created by the conversation engine,
+# the token is minted only by the Guard after the whole-form read-back.
+name = "Forms only gather answers: no runs, planner, tokens, browser, channels or LLM"
+type = "forbidden"
+source_modules = ["kural.forms"]
+forbidden_modules = [
+    "kural.executor",
+    "kural.planner",
+    "kural.guard.minting",
+    "kural.conversation",
+    "kural.channels",
+    "kural.api",
+    "kural.llm",
+    "playwright",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
 # A reminder only says what is due and offers to look it up: it never starts a run,
 # plans, mints a token, drives a browser or takes part in a conversation turn.
 name = "Reminders never act: no runs, planner, tokens, browser or conversation"

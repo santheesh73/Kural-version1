@@ -17,6 +17,7 @@ from kural.api.routers import (
     dev_channels,
     documents,
     files,
+    forms,
     guardian,
     health,
     me,
@@ -110,6 +111,7 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
         channels.router,
         phone.router,
         documents.router,
+        forms.router,
         reminders.router,
     ):
         app.include_router(r)

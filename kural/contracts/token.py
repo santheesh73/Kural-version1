@@ -19,3 +19,7 @@ class TokenPayload(Strict):
     iat: int
     exp: int
     kind: Literal["user", "guardian"]
+    # v2: "form" = the one token for a whole form submission (values_hash covers every
+    # field in form order). Bound like every other claim: a step token can't stand in for
+    # a form token or the other way round.
+    scope: Literal["step", "form"] = "step"

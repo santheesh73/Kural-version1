@@ -131,6 +131,11 @@ class Settings(BaseSettings):
     document_timeout_s: float = 40.0
     document_retention_days: int = 7
     documents_per_hour: int = 20
+    # v2 form copilot (docs/form-copilot.md): drafts (encrypted answers) expire after
+    # FORM_DRAFT_DAYS; an attachment waits in Redis (encrypted) for FORM_ATTACHMENT_HOURS.
+    form_draft_days: int = 7
+    form_attachment_hours: int = 24
+    forms_per_hour: int = 30
     # v2 reminders (docs/reminders.md). Times are IST; quiet hours are the defaults a
     # user can change. A reminder is sent at most this many times before it is failed.
     reminder_hour_ist: int = 10

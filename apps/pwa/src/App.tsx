@@ -17,6 +17,7 @@ import { Privacy } from "./screens/Privacy";
 import { Profile } from "./screens/Profile";
 import { Receipts } from "./screens/Receipts";
 import { Reminders } from "./screens/Reminders";
+import { Form, Forms } from "./screens/Form";
 import { Run } from "./screens/Run";
 import { Settings } from "./screens/Settings";
 import { Welcome } from "./screens/Welcome";
@@ -27,6 +28,7 @@ const NAV: [string, Key][] = [
   ["/practice", "practice"],
   ["/profile", "profile"],
   ["/guardian", "guardian"],
+  ["/forms", "forms"],
   ["/documents", "documents"],
   ["/reminders", "reminders"],
   ["/channels", "channels"],
@@ -201,6 +203,22 @@ export function App() {
               element={
                 <Gate>
                   <Continue />
+                </Gate>
+              }
+            />
+            <Route
+              path="/forms"
+              element={
+                <Gate>
+                  <Forms />
+                </Gate>
+              }
+            />
+            <Route
+              path="/form/:id"
+              element={
+                <Gate>
+                  <Form />
                 </Gate>
               }
             />

@@ -80,6 +80,11 @@ class FakeDriver:
     async def select(self, loc, value, timeout_ms):
         self.calls.append(("select", loc, value))
 
+    async def upload(self, loc, data, kind, timeout_ms):
+        import hashlib
+
+        self.calls.append(("upload", loc, hashlib.sha256(data).hexdigest()))
+
     async def click(self, loc, timeout_ms):
         self.calls.append(("click", loc, None))
         if self.captcha_after_click:

@@ -1,6 +1,8 @@
 import {
   createClient,
   type DocumentView,
+  type FormDraft,
+  type FormView,
   type ReminderOffer,
   type ReminderSettings,
   type ReminderSettingsView,
@@ -172,6 +174,23 @@ export const uploadDocument = (content_b64: string, source: "upload" | "photo") 
   client.upload({ content_b64, source });
 export const getDocument = (id: string) => client.getDocument(id);
 export const deleteDocument = (id: string) => client.deleteDocument(id);
+
+// ------------------------------------------------------------------ form copilot (v2)
+// Answers are checked by the signed skill's rules on the server. "Fill the form" only
+// creates a run: nothing is sent until the Guard has read the whole form back.
+export type { FormDraft, FormView };
+export const listForms = () => client.listDrafts();
+export const startForm = (skill_id: string, lang: "ta" | "en") =>
+  client.startForm({ skill_id, lang });
+export const getForm = (id: string) => client.getForm(id);
+export const answerForm = (id: string, value: string) => client.answer(id, { value });
+export const sayToForm = (id: string, value: string) => client.say(id, { value });
+export const formBack = (id: string) => client.back(id);
+export const formSkip = (id: string) => client.skip(id);
+export const formChange = (id: string, field: string) => client.change(id, { field });
+export const formAttach = (id: string, content_b64: string) => client.attach(id, { content_b64 });
+export const submitForm = (id: string) => client.submit(id);
+export const discardForm = (id: string) => client.discard(id);
 
 // ------------------------------------------------------------------ reminders (v2)
 // The due date is never sent from here: the server reads it from the run's receipt or

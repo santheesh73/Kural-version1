@@ -396,6 +396,63 @@ MESSAGES: dict[str, Bilingual] = {
         ta="{name} இன்னும் தயாராகவில்லை. இப்போதைக்கு தமிழ் அல்லது ஆங்கிலத்தில் பேசலாம்.",
         en="{name} isn't ready yet. For now we can talk in Tamil or English.",
     ),
+    # ---- v2 form copilot (docs/form-copilot.md) --------------------------------------
+    "form.question": Bilingual(ta="கேள்வி {n} / {total}.", en="Question {n} of {total}."),
+    "form.heard": Bilingual(
+        ta="{label}: {value} என்று பதிவு செய்தேன்.", en="I have {label}: {value}."
+    ),
+    "form.retry": Bilingual(
+        ta="அது இந்தக் கேள்விக்குப் பொருந்தவில்லை.", en="That doesn't fit this question."
+    ),
+    "form.required": Bilingual(
+        ta="இந்தக் கேள்வி அவசியம்; தவிர்க்க முடியாது.",
+        en="This one is needed; it can't be skipped.",
+    ),
+    "form.skipped": Bilingual(ta="தவிர்த்தேன்.", en="Skipped."),
+    "form.first": Bilingual(ta="இது முதல் கேள்வி.", en="This is the first question."),
+    "form.done": Bilingual(
+        ta="அதுதான் கடைசிக் கேள்வி. 'தயார்' என்று சொன்னால் தளத்தில் படிவத்தை நிரப்புவேன்; "
+        "அனுப்பும் முன் எல்லாவற்றையும் படித்துக் காட்டி உங்கள் ஒப்புதலைக் கேட்பேன். "
+        "ஒரு பதிலை மாற்ற 'மாற்று' என்றும் அதன் பெயரையும் சொல்லுங்கள்.",
+        en="That was the last question. Say 'ready' and I'll fill in the form on the site; "
+        "before anything is sent I'll read it all back and ask for your yes. "
+        "To fix an answer, say 'change' and its name.",
+    ),
+    "form.which_field": Bilingual(
+        ta="எந்தப் பதிலை மாற்ற வேண்டும்? உதாரணமாக 'மாற்று கைபேசி எண்' என்று சொல்லுங்கள்.",
+        en="Which answer should I change? For example, say 'change mobile number'.",
+    ),
+    "form.attach": Bilingual(
+        ta="இதை ஆப்பில் இணைக்கலாம், அல்லது இங்கே படமாகவோ PDF ஆகவோ அனுப்பலாம்.",
+        en="You can attach it in the app, or send it here as a photo or PDF.",
+    ),
+    "form.attach_elsewhere": Bilingual(
+        ta="இதற்கு ஒரு கோப்பு தேவை. உங்கள் பதில்கள் சேமிக்கப்பட்டுள்ளன; Kural ஆப்பில் அல்லது "
+        "வாட்ஸ்அப்பில் இணைத்துத் தொடருங்கள்.",
+        en="This needs a file. Your answers are saved; attach it in the Kural app or on "
+        "WhatsApp and carry on there.",
+    ),
+    "form.file_refused": Bilingual(
+        ta="அந்தக் கோப்பை ஏற்க முடியவில்லை. 10 MB-க்குள் உள்ள PDF அல்லது படத்தை அனுப்புங்கள்.",
+        en="I can't use that file. Please send a PDF or a picture under 10 MB.",
+    ),
+    "form.file_missing": Bilingual(
+        ta="இணைத்த கோப்பு காலாவதியாகிவிட்டது. தயவுசெய்து மீண்டும் இணைக்கவும்.",
+        en="The attached file has expired. Please attach it again.",
+    ),
+    "form.resumed": Bilingual(
+        ta="சேமித்த விண்ணப்பம் உள்ளது: {total} கேள்விகளில் {n} பதில்கள். தொடரலாம்.",
+        en="You have a saved application with {n} of {total} answers. Let's carry on.",
+    ),
+    "form.saved": Bilingual(
+        ta="உங்கள் பதில்கள் {days} நாட்களுக்குச் சேமிக்கப்பட்டுள்ளன. தொடர, படிவத்தின் பெயரை மீண்டும் சொல்லுங்கள்.",
+        en="Your answers are saved for {days} days. To carry on, say the form's name again.",
+    ),
+    "form.discarded": Bilingual(ta="விண்ணப்பத்தை நீக்கினேன்.", en="I've deleted the application."),
+    "form.expired": Bilingual(ta="அந்த விண்ணப்பம் காலாவதியாகிவிட்டது.", en="That application has expired."),
+    "form.sent_to_site": Bilingual(
+        ta="இப்போது தளத்தில் படிவத்தை நிரப்புகிறேன்.", en="Filling in the form on the site now."
+    ),
     "error.generic": Bilingual(ta="மன்னிக்கவும், ஏதோ தவறு நடந்தது.", en="Sorry, something went wrong."),
 }
 

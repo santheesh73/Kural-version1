@@ -1,0 +1,126 @@
+# Form skill (v2 form copilot): a long scholarship application on the practice site.
+# Kural asks one field at a time, then fills the page. "Submit application" is the only
+# write step: its ONE form-scoped token covers every field in form order, and the
+# helper must approve too (docs/form-copilot.md). "Continue to review" only shows the
+# typed values back (the site creates nothing), so it is a read step (D13).
+schema_version: 2
+id: practice_scholarship_apply
+version: 1
+title:
+  ta: "கல்வி உதவித்தொகை விண்ணப்பம் (பயிற்சி)"
+  en: "Scholarship application (practice)"
+description:
+  ta: "பயிற்சி தளத்தில் கல்வி உதவித்தொகை விண்ணப்பத்தை ஒவ்வொரு கேள்வியாகக் கேட்டு நிரப்பும்."
+  en: "Fills the scholarship application on the practice site, one question at a time."
+example_utterances:
+  ta: ["உதவித்தொகைக்கு விண்ணப்பிக்கணும்", "ஸ்காலர்ஷிப் விண்ணப்பம் போடு"]
+  en: ["Apply for the scholarship", "I want to fill the scholarship form"]
+official_domains: [practice.kural.local]
+tos_reviewed:
+  url: "http://practice.kural.local:8081/terms"
+  reviewed_on: "2026-12-10"
+  notes: "Kural's own local practice site; automation explicitly permitted. No real data."
+requires_login: false
+domain_allowlist: [practice.kural.local]
+slots:
+  applicant_name:
+    type: text
+    max_len: 60
+    # Letters (Latin or Tamil script), spaces, dots, apostrophes and hyphens only.
+    pattern: "[A-Za-z஀-௿ .'-]{2,60}"
+    label: {ta: "முழுப் பெயர்", en: "Full name"}
+    ask: {ta: "விண்ணப்பதாரரின் முழுப் பெயர் என்ன?", en: "What is the applicant's full name?"}
+  date_of_birth:
+    type: date
+    pattern: "(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/(19|20)[0-9]{2}"
+    speak_as: digits
+    label: {ta: "பிறந்த தேதி", en: "Date of birth"}
+    ask: {ta: "பிறந்த தேதி என்ன? நாள், மாதம், வருடம் என்று சொல்லுங்கள்.", en: "What is the date of birth? Say day, month and year."}
+  mobile:
+    type: digits
+    length: 10
+    pii: true
+    speak_as: last4
+    label: {ta: "கைபேசி எண்", en: "Mobile number"}
+    ask: {ta: "உங்கள் 10 இலக்க கைபேசி எண் என்ன?", en: "What is your 10-digit mobile number?"}
+  institution:
+    type: text
+    max_len: 80
+    pattern: "[A-Za-z஀-௿0-9 .,'&()-]{2,80}"
+    label: {ta: "கல்வி நிறுவனம்", en: "Institution"}
+    ask: {ta: "எந்தக் கல்லூரி அல்லது பள்ளியில் படிக்கிறீர்கள்?", en: "Which college or school do you study at?"}
+  course:
+    type: enum
+    choices: [ug, pg, diploma]
+    label: {ta: "படிப்பு", en: "Course"}
+    ask: {ta: "எந்தப் படிப்பு? இளநிலை (UG), முதுநிலை (PG), அல்லது டிப்ளோமா?", en: "Which course: UG, PG or diploma?"}
+  year_of_study:
+    type: enum
+    choices: ["1", "2", "3", "4", "5"]
+    label: {ta: "படிக்கும் ஆண்டு", en: "Year of study"}
+    ask: {ta: "இப்போது எத்தனையாவது ஆண்டு? ஒன்று முதல் ஐந்து வரை.", en: "Which year of study are you in, one to five?"}
+  annual_income:
+    type: digits
+    pattern: "[0-9]{1,7}"
+    label: {ta: "ஆண்டு குடும்ப வருமானம்", en: "Annual family income"}
+    ask: {ta: "குடும்பத்தின் ஆண்டு வருமானம் எத்தனை ரூபாய்?", en: "What is the family's annual income in rupees?"}
+  district:
+    type: enum
+    choices: [Chennai, Coimbatore, Madurai, Salem, Tiruchirappalli]
+    label: {ta: "மாவட்டம்", en: "District"}
+    ask: {ta: "எந்த மாவட்டம்? சென்னை, கோயம்புத்தூர், மதுரை, சேலம், அல்லது திருச்சிராப்பள்ளி?", en: "Which district: Chennai, Coimbatore, Madurai, Salem or Tiruchirappalli?"}
+  parent_occupation:
+    type: text
+    max_len: 40
+    optional: true
+    pattern: "[A-Za-z஀-௿ .-]{2,40}"
+    label: {ta: "பெற்றோரின் தொழில்", en: "Parent's occupation"}
+    ask: {ta: "பெற்றோரின் தொழில் என்ன? வேண்டாமென்றால் 'தவிர்' என்று சொல்லுங்கள்.", en: "What is the parent's occupation? Say 'skip' to leave it out."}
+  income_certificate:
+    type: file
+    label: {ta: "வருமானச் சான்றிதழ்", en: "Income certificate"}
+    ask: {ta: "வருமானச் சான்றிதழின் படம் அல்லது PDF-ஐ இணைக்கவும்.", en: "Please attach a photo or PDF of the income certificate."}
+form:
+  submit_step: submit
+  guardian_required: true
+  sections:
+    - id: applicant
+      title: {ta: "விண்ணப்பதாரர்", en: "Applicant"}
+      fields: [applicant_name, date_of_birth, mobile]
+    - id: studies
+      title: {ta: "படிப்பு", en: "Studies"}
+      fields: [institution, course, year_of_study]
+    - id: family
+      title: {ta: "குடும்பம்", en: "Family"}
+      fields: [annual_income, district, parent_occupation]
+    - id: documents
+      title: {ta: "ஆவணங்கள்", en: "Documents"}
+      fields: [income_certificate]
+steps:
+  - {id: open_form, action: goto, url: "http://practice.kural.local:8081/apply", risk: read,
+     post: {text_visible: "Scholarship application"}}
+  - {id: enter_name, action: fill, locator: {label: "Full name"}, value: "{applicant_name}", risk: read}
+  - {id: enter_dob, action: fill, locator: {label: "Date of birth"}, value: "{date_of_birth}", risk: read}
+  - {id: enter_mobile, action: fill, locator: {label: "Mobile number"}, value: "{mobile}", risk: read}
+  - {id: enter_institution, action: fill, locator: {label: "Institution"}, value: "{institution}", risk: read}
+  - {id: choose_course, action: select, locator: {label: "Course"}, value: "{course}", risk: read}
+  - {id: choose_year, action: select, locator: {label: "Year of study"}, value: "{year_of_study}", risk: read}
+  - {id: enter_income, action: fill, locator: {label: "Annual family income"}, value: "{annual_income}", risk: read}
+  - {id: choose_district, action: select, locator: {label: "District"}, value: "{district}", risk: read}
+  - {id: enter_occupation, action: fill, locator: {label: "Parent's occupation"}, value: "{parent_occupation}", risk: read}
+  - {id: attach_certificate, action: upload, locator: {label: "Income certificate"}, value: "{income_certificate}", risk: read}
+  - {id: to_review, action: click, locator: {role: button, name: "Continue to review"}, risk: read,
+     post: {text_visible: "Check your application"}}
+  - {id: submit, action: click, locator: {role: button, name: "Submit application"}, risk: write,
+     guardian_required: true,
+     progress: {ta: "விண்ணப்பத்தை அனுப்புகிறேன்", en: "Sending your application"},
+     post: {text_visible: "Application submitted"}}
+  - {id: read_ref, action: extract, locator: {role: status, name: "Application number"}, extract_as: reference}
+extract:
+  reference: {locator: {role: status, name: "Application number"}, type: text, pattern: "SA-[0-9]{5}"}
+speak:
+  ta: "உங்கள் விண்ணப்பம் அனுப்பப்பட்டது. விண்ணப்ப எண் {reference}."
+  en: "Your application was sent. Application number {reference}."
+on_failure:
+  ta: "மன்னிக்கவும், விண்ணப்பம் அனுப்பப்படவில்லை. உங்கள் பதில்கள் சேமிக்கப்பட்டுள்ளன."
+  en: "Sorry, the application was not sent. Your answers are saved."

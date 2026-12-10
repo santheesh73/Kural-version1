@@ -103,6 +103,23 @@ CAPTCHA handoff (`docs/live-skills.md`):
 | `PUT /reminders/safe-word {word}` | needs a fresh passkey/OTP check; 1–3 words of letters, else `422` |
 | `PUT /reminders/push {subscription}`, `DELETE /reminders/push` | web push on or off for this phone; only known push services, else `422` |
 
+## Forms — see `docs/form-copilot.md`
+
+| Endpoint | Notes |
+|---|---|
+| `POST /forms {skill_id, lang}` | start a form skill, or carry on the user's open draft of it (a draft whose run failed or was declined is reopened for review). `404 no_such_form`, `403` without consent, `429` over `FORMS_PER_HOUR` |
+| `GET /forms` | the user's open drafts: title, answered / total, expiry |
+| `GET /forms/{id}` | the form: sections, fields (labels, questions, `value_masked` as in the Guard's read-back), the current question or the review, and what to say. Another user's is `404` |
+| `POST /forms/{id}/answer {value}` | a typed answer to the current question, checked by the signed skill's rules (always a value, never a command) |
+| `POST /forms/{id}/say {value}` | a spoken or chat answer: "back", "skip", "change mobile number", "ready" apply |
+| `POST /forms/{id}/back`, `/skip`, `/change {field}` | move between questions; skip only an optional field |
+| `POST /forms/{id}/attach {content_b64}` | a file for the file field: PDF/PNG/JPEG by its bytes, 10 MB, no active PDF content (`422` reason code); kept encrypted in Redis for `FORM_ATTACHMENT_HOURS` |
+| `POST /forms/{id}/submit` | every answer valid → a run is created (`{run_id, form}`). Nothing is sent until the Guard's whole-form read-back is confirmed (and the helper approves). `409 form_incomplete` / `file_missing` (that field is asked again), `409 form_submitted` |
+| `DELETE /forms/{id}` | discard: the answers and the file go now (`204`) |
+
+`POST /runs` answers `{status: "form", form_id, say}` when the planner picks a form
+skill: the copilot asks every field (the planner's slot guesses are dropped).
+
 ## Other
 
 | Endpoint | Notes |

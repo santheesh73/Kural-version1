@@ -74,6 +74,10 @@ class LLMPlanner:
 
 _RULES: list[tuple[tuple[str, ...], str]] = [
     # Order matters: more specific intents first.
+    (
+        ("scholarship", "ஸ்காலர்ஷிப்", "உதவித்தொகை", "udhavithogai"),
+        "practice_scholarship_apply",
+    ),
     (("download", "pdf", "copy", "டவுன்லோட்", "பதிவிறக்"), "practice_bill_download"),
     (("account", "login", "last pay", "கணக்கு", "கட்டினேன்"), "practice_login_status"),
     (("pay my", "pay the", "pay bill", "கட்டு", "செலுத்து"), "practice_pay_bill"),

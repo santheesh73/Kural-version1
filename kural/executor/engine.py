@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import logging
 import shutil
 import tempfile
@@ -44,7 +45,7 @@ from kural.executor.files import (
 from kural.guard.policy import check_host, check_runtime_url
 from kural.guard.readback import masked_value, spoken_value
 from kural.guard.tokens import Expected, NonceStore, TokenKind, required_kinds, verify_authorisation
-from kural.guard.values import values_hash
+from kural.guard.values import bound_hash, token_scope
 
 log = logging.getLogger("kural.executor")
 
@@ -92,6 +93,9 @@ class EngineConfig:
     # A CAPTCHA may need the helper (push → open link → type), so it waits longer than a
     # PIN; sites usually keep the form alive for a few minutes.
     captcha_timeout_s: float = 180
+    # v2 form copilot: fetches (once) the file the user attached for a file slot of THIS
+    # run, already decrypted. None = this worker serves no uploads.
+    file_source: Callable[[str], Awaitable[bytes | None]] | None = None
 
 
 @dataclass
@@ -367,7 +371,13 @@ class StepEngine:
         vals = dict(self.typed)
         if step.value is not None:
             vals.update(self._template_values(step))
-        vh = values_hash(self.skill.id, step.id, vals)
+        scope = token_scope(self.skill, step.id)
+        try:
+            # A form's submit step: one hash over every field in form order.
+            vh = bound_hash(self.skill, step.id, vals)
+        except KeyError:
+            # A form field was never typed: there is nothing whole to confirm.
+            return await self._block("form_incomplete", step.id)
         await self.ch.set_pending(
             self.cfg.run_id,
             step.id,
@@ -404,6 +414,7 @@ class StepEngine:
             skill_version=self.version,
             values_hash=vh,
             kind="user",
+            scope=scope,
         )
         try:
             confirmed = await verify_authorisation(
@@ -512,6 +523,32 @@ class StepEngine:
         self._captcha_answered = True
         return {"captcha": SECRET_MASK}
 
+    async def _upload(self, step: Step) -> dict[str, str]:
+        """Attach the user's file. The slot value is ``sha256:<hex>:<kind>``; the bytes
+        must hash to exactly that and be a known document type, or nothing is attached
+        (a swapped file would also change the form token's hash)."""
+        assert step.locator is not None
+        vals = self._template_values(step)
+        ((name, ref),) = vals.items()
+        if self.cfg.file_source is None:
+            raise PolicyError("uploads are not available")
+        data = await self.cfg.file_source(name)
+        if data is None:
+            raise PolicyError("attachment missing or expired")
+        kind = ref.rsplit(":", 1)[-1]
+        if f"sha256:{hashlib.sha256(data).hexdigest()}:{kind}" != ref:
+            raise PolicyError("attachment does not match the reviewed file")
+        try:
+            scanned = scan(data)
+        except FileRejectedError as e:
+            raise PolicyError("attachment refused") from e
+        if scanned.kind != kind:
+            raise PolicyError("attachment type changed")
+        # Handed to the browser from memory: the file never touches the worker's disk.
+        await self.d.upload(step.locator, data, scanned.kind, step.timeout_ms)
+        self.typed.update(vals)
+        return {name: masked_value(self.skill.slots[name], ref)}
+
     def _template_values(self, step: Step) -> dict[str, str]:
         from kural.contracts.skill import template_fields
 
@@ -566,6 +603,8 @@ class StepEngine:
                 await self.d.select(step.locator, value, t)
             self.typed.update(vals)
             masked = {k: masked_value(self.skill.slots[k], v) for k, v in vals.items()}
+        elif step.action == Action.UPLOAD:
+            masked = await self._upload(step)
         elif step.action == Action.CLICK:
             assert step.locator is not None
             await self.d.click(step.locator, t)

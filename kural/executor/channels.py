@@ -76,6 +76,14 @@ def k_cancel(run: str) -> str:
     return f"kural:run:{run}:cancel"
 
 
+def k_file(run: str, slot: str) -> str:
+    """A form attachment handed to one run (encrypted; GETDEL by the executor)."""
+    return f"kural:run:{run}:file:{slot}"
+
+
+RUN_FILE_FIELD = "run:file"
+
+
 class Channels(Protocol):
     async def emit(self, ev: RunEvent) -> None: ...
     async def set_pending(self, run: str, step: str, record: dict[str, Any], ttl: int) -> None: ...

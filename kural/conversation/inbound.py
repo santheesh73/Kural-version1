@@ -171,6 +171,9 @@ async def _document(
         if m.media_id is None:
             raise DocumentRejectedError("no_media")
         data = await adapter.fetch_media(m.media_id, st.settings.document_max_bytes)
+        # While a form is open here, a file is its attachment, not a document to read.
+        if await session.attach_to_form(st, s, adapter, m.wa_id, ref_h, user_id, data):
+            return
         view = await documents.process(st, s, user_id, data, "whatsapp_media")
         del data
     except (DocumentRejectedError, media.MediaError) as e:

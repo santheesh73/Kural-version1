@@ -423,6 +423,46 @@ const dict = {
   rem_failed: { ta: "அனுப்ப முடியவில்லை", en: "Couldn't send" },
   rem_expired: { ta: "காலாவதியானது", en: "Expired" },
   rem_cancelled: { ta: "ரத்து செய்யப்பட்டது", en: "Cancelled" },
+  // form copilot (v2)
+  forms: { ta: "விண்ணப்பங்கள்", en: "Applications" },
+  formsIntro: {
+    ta: "நீளமான படிவங்களை ஒவ்வொரு கேள்வியாக நிரப்பலாம். அனுப்பும் முன் எல்லாவற்றையும் படித்துக் காட்டுவேன்.",
+    en: "Fill long forms one question at a time. I'll read everything back before anything is sent.",
+  },
+  formsNone: { ta: "சேமித்த விண்ணப்பங்கள் இல்லை.", en: "No saved applications." },
+  formContinue: { ta: "தொடர்", en: "Continue" },
+  formAnswered: { ta: "பதில்கள்", en: "answered" },
+  formQuestion: { ta: "கேள்வி", en: "Question" },
+  formOf: { ta: "/", en: "of" },
+  formNext: { ta: "அடுத்து", en: "Next" },
+  formBack: { ta: "பின்னால்", en: "Back" },
+  formSkip: { ta: "தவிர்", en: "Skip" },
+  formSaveExit: { ta: "சேமித்து வெளியேறு", en: "Save and leave" },
+  formSaved: {
+    ta: "உங்கள் பதில்கள் சேமிக்கப்பட்டன. பிறகு தொடரலாம்.",
+    en: "Your answers are saved. You can carry on later.",
+  },
+  formReview: { ta: "சரிபாருங்கள்", en: "Check your answers" },
+  formChange: { ta: "மாற்று", en: "Change" },
+  formFill: { ta: "படிவத்தை நிரப்பு", en: "Fill in the form" },
+  formFillNote: {
+    ta: "அனுப்பும் முன் எல்லாவற்றையும் படித்துக் காட்டி உங்கள் ஒப்புதலைக் கேட்பேன்.",
+    en: "Before anything is sent I'll read it all back and ask for your yes.",
+  },
+  formAttach: { ta: "கோப்பை இணை", en: "Attach a file" },
+  formTakePhoto: { ta: "புகைப்படம் எடு", en: "Take a photo" },
+  formNotAnswered: { ta: "பதில் இல்லை", en: "Not answered" },
+  formDiscard: { ta: "விண்ணப்பத்தை நீக்கு", en: "Delete this application" },
+  formDiscarded: { ta: "விண்ணப்பம் நீக்கப்பட்டது.", en: "Application deleted." },
+  formGone: { ta: "இந்த விண்ணப்பம் இனி இல்லை.", en: "This application is no longer open." },
+  formFileRefused: {
+    ta: "அந்தக் கோப்பை ஏற்க முடியவில்லை. 10 MB-க்குள் உள்ள PDF அல்லது படம் வேண்டும்.",
+    en: "I can't use that file. It needs to be a PDF or a picture under 10 MB.",
+  },
+  formAgain: {
+    ta: "ஒரு பதிலை மீண்டும் கேட்க வேண்டும்.",
+    en: "One answer needs to be given again.",
+  },
   // offline
   offlineTitle: { ta: "இணைய இணைப்பு இல்லை", en: "No internet connection" },
   offlineBody: {

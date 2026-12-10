@@ -6,7 +6,16 @@ export interface Accepted {
 }
 
 export type Action =
-  "goto" | "fill" | "click" | "select" | "check" | "wait_for" | "extract" | "download" | "captcha";
+  | "goto"
+  | "fill"
+  | "click"
+  | "select"
+  | "check"
+  | "wait_for"
+  | "extract"
+  | "download"
+  | "captcha"
+  | "upload";
 
 export interface ActivityItem {
   kind: string;
@@ -195,6 +204,67 @@ export interface FakeOut {
 export interface FakeSync {
   ref: string;
   assurance?: "session" | "pin" | "channel";
+}
+
+export interface FormAnswer {
+  value: string;
+}
+
+export interface FormAttach {
+  content_b64: string;
+}
+
+export interface FormChange {
+  field: string;
+}
+
+export interface FormDraft {
+  id: string;
+  skill_id: string;
+  title: Bilingual;
+  answered: number;
+  total: number;
+  expires_at: string;
+}
+
+export interface FormFieldView {
+  name: string;
+  section: string;
+  label: Bilingual;
+  ask: Bilingual;
+  type: "digits" | "text" | "date" | "choice" | "enum" | "file";
+  optional: boolean;
+  choices?: Array<string> | null;
+  answered: boolean;
+  value_masked?: string | null;
+}
+
+export interface FormSectionView {
+  id: string;
+  title: Bilingual;
+  fields: Array<string>;
+}
+
+export interface FormSubmitted {
+  run_id: string;
+  form: FormView;
+}
+
+export interface FormView {
+  id: string;
+  skill_id: string;
+  title: Bilingual;
+  status: "open" | "submitted" | "done" | "cancelled" | "expired";
+  mode: "asking" | "review";
+  current: string | null;
+  answered: number;
+  total: number;
+  sections: Array<FormSectionView>;
+  fields: Array<FormFieldView>;
+  expires_at: string;
+  run_id?: string | null;
+  say?: Bilingual | null;
+  event?: "asked" | "retry" | "review" | "ready" | "need_file" | null;
 }
 
 export interface GuardianView {
@@ -407,6 +477,11 @@ export interface SetProfileValue {
   value: string;
 }
 
+export interface StartForm {
+  skill_id: string;
+  lang?: "ta" | "en";
+}
+
 export interface StartRunRequest {
   utterance?: string;
   lang?: "ta" | "en";
@@ -416,12 +491,14 @@ export interface StartRunRequest {
 }
 
 export interface StartRunResponse {
-  status: "started" | "needs_input" | "no_match" | "cancelled" | "consent_required" | "busy";
+  status:
+    "started" | "needs_input" | "no_match" | "cancelled" | "consent_required" | "busy" | "form";
   run_id?: string | null;
   skill_id?: string | null;
   dialog_id?: string | null;
   expect?: "slot" | "profile_offer" | "confirm_skill" | "rephrase" | null;
   say?: Bilingual | null;
+  form_id?: string | null;
 }
 
 export interface TtsRequest {
@@ -630,6 +707,37 @@ export function createClient(f: Fetcher) {
     /** GET /files/{file_id} */
     getFile: (file_id: string, query: { u?: string; exp?: number; sig?: string } = {}) =>
       f<unknown>("GET", `/files/${encodeURIComponent(String(file_id))}` + qs(query)),
+    /** GET /forms */
+    listDrafts: () => f<Array<FormDraft>>("GET", `/forms`),
+    /** POST /forms */
+    startForm: (body: StartForm) => f<FormView>("POST", `/forms`, body),
+    /** DELETE /forms/{form_id} */
+    discard: (form_id: string) =>
+      f<void>("DELETE", `/forms/${encodeURIComponent(String(form_id))}`),
+    /** GET /forms/{form_id} */
+    getForm: (form_id: string) =>
+      f<FormView>("GET", `/forms/${encodeURIComponent(String(form_id))}`),
+    /** POST /forms/{form_id}/answer */
+    answer: (form_id: string, body: FormAnswer) =>
+      f<FormView>("POST", `/forms/${encodeURIComponent(String(form_id))}/answer`, body),
+    /** POST /forms/{form_id}/attach */
+    attach: (form_id: string, body: FormAttach) =>
+      f<FormView>("POST", `/forms/${encodeURIComponent(String(form_id))}/attach`, body),
+    /** POST /forms/{form_id}/back */
+    back: (form_id: string) =>
+      f<FormView>("POST", `/forms/${encodeURIComponent(String(form_id))}/back`),
+    /** POST /forms/{form_id}/change */
+    change: (form_id: string, body: FormChange) =>
+      f<FormView>("POST", `/forms/${encodeURIComponent(String(form_id))}/change`, body),
+    /** POST /forms/{form_id}/say */
+    say: (form_id: string, body: FormAnswer) =>
+      f<FormView>("POST", `/forms/${encodeURIComponent(String(form_id))}/say`, body),
+    /** POST /forms/{form_id}/skip */
+    skip: (form_id: string) =>
+      f<FormView>("POST", `/forms/${encodeURIComponent(String(form_id))}/skip`),
+    /** POST /forms/{form_id}/submit */
+    submit: (form_id: string) =>
+      f<FormSubmitted>("POST", `/forms/${encodeURIComponent(String(form_id))}/submit`),
     /** GET /guardians */
     getGuardian: () => f<GuardianView | null>("GET", `/guardians`),
     /** GET /guardians/activity */

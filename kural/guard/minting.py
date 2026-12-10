@@ -15,6 +15,7 @@ from kural.core.clock import Clock
 from kural.core.errors import TokenError
 from kural.crypto.keyring import KeyRing, ed25519_private
 from kural.guard.tokens import TokenKind, b64u
+from kural.guard.values import TokenScope
 
 
 class TokenMinter:
@@ -33,6 +34,7 @@ class TokenMinter:
         skill_version: int,
         values_hash: str,
         kind: TokenKind,
+        scope: TokenScope = "step",
     ) -> str:
         if len(values_hash) != 64:
             raise TokenError("bad values_hash")
@@ -48,6 +50,7 @@ class TokenMinter:
             iat=int(now.timestamp()),
             exp=int((now + timedelta(seconds=self._ttl)).timestamp()),
             kind=kind,
+            scope=scope,
         )
         body = canonical_json(payload.model_dump())
         sig = ed25519_private(self._ring).sign(body)

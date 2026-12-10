@@ -43,6 +43,12 @@ export function Home() {
         nav(`/run/${r.run_id}`);
         return;
       }
+      if (r.status === "form" && r.form_id) {
+        // A long form: the copilot asks one question per screen.
+        setPending(null);
+        nav(`/form/${r.form_id}`);
+        return;
+      }
       setPending(
         r.status === "needs_input" && r.dialog_id
           ? { dialogId: r.dialog_id, expect: r.expect }

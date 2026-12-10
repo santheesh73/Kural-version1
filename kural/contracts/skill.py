@@ -38,10 +38,19 @@ class Action(StrEnum):
     # plays the site's own audio version), and types back only what a human answers
     # through the one-time secret channel. See docs/live-skills.md.
     CAPTCHA = "captcha"
+    # v2 form copilot: attach a file the user chose for a ``file`` slot. The file reaches
+    # the worker only for this run (encrypted, minutes), and its sha256 is the slot value,
+    # so the confirmation token binds to the exact file.
+    UPLOAD = "upload"
+
+
+FILE_KINDS = ("pdf", "png", "jpeg")
+# A file slot's value: the sha256 of the bytes and their kind, never a name or a path.
+FILE_VALUE = re.compile(r"^sha256:[0-9a-f]{64}:(pdf|png|jpeg)$")
 
 
 class SlotSpec(Strict):
-    type: Literal["digits", "text", "date", "choice", "enum"]
+    type: Literal["digits", "text", "date", "choice", "enum", "file"]
     length: int | None = Field(default=None, ge=1, le=64)
     pattern: str | None = None
     choices: list[str] | None = None
@@ -51,6 +60,12 @@ class SlotSpec(Strict):
     # by its last 4 digits ("use your saved number ending 4417?").
     profile_field: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_]{0,63}$")
     ask: Bilingual
+    # v2: what the field is called in read-backs ("Date of birth"); default: its name.
+    label: Bilingual | None = None
+    # v2 forms: the user may skip it ("skip"); it is then typed as "".
+    optional: bool = False
+    # v2 text slots: longest accepted answer (a form field is typed into a page).
+    max_len: int = Field(default=100, ge=1, le=500)
 
     @model_validator(mode="after")
     def _shape(self) -> SlotSpec:
@@ -60,6 +75,8 @@ class SlotSpec(Strict):
             raise ValueError("only choice/enum slots may have choices")
         if self.pattern is not None:
             re.compile(self.pattern)  # must be a valid regex
+        if self.type == "file" and (self.pattern or self.length or self.profile_field):
+            raise ValueError("file slots take no pattern, length or profile field")
         if self.pii and self.speak_as == "full":
             # PII is only ever spoken/shown as last 4 (or digit by digit for non-PII ids).
             raise ValueError("pii slots must not be spoken in full")
@@ -67,6 +84,12 @@ class SlotSpec(Strict):
 
     def accepts(self, value: str) -> bool:
         """Validate a resolved value before it is ever typed into a page."""
+        if self.type == "file":
+            return FILE_VALUE.fullmatch(value) is not None
+        if value == "" and self.optional:
+            return True
+        if len(value) > self.max_len:
+            return False
         if self.length is not None and len(value) != self.length and self.type == "digits":
             return False
         if self.type == "digits" and not value.isdigit():
@@ -138,6 +161,7 @@ _NEEDS_LOCATOR = (
     Action.CHECK,
     Action.EXTRACT,
     Action.DOWNLOAD,
+    Action.UPLOAD,
 )
 
 
@@ -262,6 +286,9 @@ class FormSection(Strict):
 
 class FormSpec(Strict):
     sections: list[FormSection] = Field(min_length=1)
+    # The one step that submits the whole form. Its confirmation token has scope "form":
+    # one values_hash over every field in form order, so any change voids it.
+    submit_step: str = Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")
     # The helper must also approve the whole submission (default on for long or
     # sensitive forms; see docs/form-copilot.md).
     guardian_required: bool = True
@@ -310,6 +337,11 @@ class Skill(Strict):
             or self.test_fixtures
             or self.form is not None
             or self.explore_origin is not None
+            or any(
+                sp.type == "file" or sp.label is not None or sp.optional or sp.max_len != 100
+                for sp in self.slots.values()
+            )
+            or any(st.action == Action.UPLOAD for st in self.steps)
             or any(getattr(m, x) for m in (self.speak, self.on_failure) for x in ("ml", "te", "kn"))
         )
         if self.schema_version == 1 and v2_used:
@@ -341,7 +373,37 @@ class Skill(Strict):
             unknown = [f for f in seen if f not in self.slots]
             if unknown:
                 raise ValueError(f"form: unknown slots {unknown}")
+            self._form_rules(seen)
         return self
+
+    def _form_rules(self, fields: list[str]) -> None:
+        """The form token must cover exactly what the user reviewed: every field is
+        typed before the submit step, nothing else is, and the submit step is the only
+        write (so no other step can send part of the form unreviewed)."""
+        assert self.form is not None
+        ids = [st.id for st in self.steps]
+        if self.form.submit_step not in ids:
+            raise ValueError("form: submit_step must name a step")
+        submit = self.step(self.form.submit_step)
+        if submit.risk == Risk.READ:
+            raise ValueError("form: submit_step must be a write or irreversible step")
+        if self.form.guardian_required and not submit.guardian_required:
+            raise ValueError("form: guardian_required must also be set on the submit step")
+        writes = [st.id for st in self.steps if st.risk != Risk.READ]
+        if writes != [submit.id]:
+            raise ValueError("form: the submit step must be the only write step")
+        typed: list[str] = []
+        for st in self.steps[: ids.index(submit.id)]:
+            if st.value is not None and not st.secret:
+                typed += template_fields(st.value)
+        if sorted(set(typed)) != sorted(fields):
+            raise ValueError("form: the fields typed before submit must be exactly the form")
+        for name, spec in self.slots.items():
+            uploads = [
+                st for st in self.steps if st.action == Action.UPLOAD and st.value == f"{{{name}}}"
+            ]
+            if (spec.type == "file") != bool(uploads):
+                raise ValueError(f"form: file slot '{name}' needs exactly an upload step")
 
     @model_validator(mode="after")
     def _rules(self) -> Skill:
@@ -360,6 +422,18 @@ class Skill(Strict):
                 for f in template_fields(step.value):
                     if f not in self.slots:
                         raise ValueError(f"step {step.id}: unknown slot '{f}'")
+            if step.action == Action.UPLOAD:
+                names = template_fields(step.value or "")
+                if (
+                    len(names) != 1
+                    or step.value != f"{{{names[0]}}}"
+                    or self.slots[names[0]].type != "file"
+                ):
+                    raise ValueError(f"step {step.id}: upload value must be one file slot")
+            elif step.value is not None and any(
+                self.slots[f].type == "file" for f in template_fields(step.value)
+            ):
+                raise ValueError(f"step {step.id}: only upload steps may use a file slot")
             if step.action == Action.EXTRACT and step.extract_as not in self.extract:
                 raise ValueError(f"step {step.id}: extract_as must name an extract")
         allowed_names = set(self.extract) | set(self.slots)
