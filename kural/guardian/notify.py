@@ -19,6 +19,7 @@ from typing import Literal, Protocol
 import httpx
 
 from kural.contracts.common import Bilingual
+from kural.core.profile import egress_client
 from kural.guardian.webpush import (
     PushError,
     Subscription,
@@ -131,7 +132,7 @@ class WhatsAppNotifier:
                 ],
             },
         }
-        c = self.client or httpx.AsyncClient(timeout=self.timeout_s, follow_redirects=False)
+        c = self.client or egress_client(timeout=self.timeout_s, follow_redirects=False)
         try:
             r = await c.post(
                 f"{self.base_url}/{self.phone_number_id}/messages",
@@ -178,7 +179,7 @@ class WebPushNotifier:
         except (PushError, ValueError):
             log.warning("web push: could not build message")
             return False
-        c = self.client or httpx.AsyncClient(timeout=self.timeout_s, follow_redirects=False)
+        c = self.client or egress_client(timeout=self.timeout_s, follow_redirects=False)
         try:
             r = await c.post(
                 to.push.endpoint,

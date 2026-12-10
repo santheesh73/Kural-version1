@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from kural.api.deps import get_state
 from kural.api.state import AppState
+from kural.core.profile import active_providers
 from kural.guard.allowlist import read_allowlist
 from kural.skills.repository import all_published
 
@@ -61,6 +62,18 @@ async def readyz(st: AppState = Depends(get_state)) -> JSONResponse:
         "phone": st.phone is not None,
         "ocr": shutil.which("tesseract") is not None,
     }
+    # Which providers are in use and whether each is a cloud service (names only).
+    providers = [
+        f"{p.kind}:{p.name}:{'cloud' if p.cloud else 'local'}"
+        for p in active_providers(st.settings)
+    ]
     return JSONResponse(
-        {"ready": ok, "checks": checks, "features": features}, status_code=200 if ok else 503
+        {
+            "ready": ok,
+            "checks": checks,
+            "features": features,
+            "profile": st.settings.kural_profile,
+            "providers": providers,
+        },
+        status_code=200 if ok else 503,
     )

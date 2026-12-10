@@ -35,11 +35,14 @@ from kural.api.state import AppState, build_state
 from kural.core.config import Settings, get_settings
 from kural.core.logging import configure_logging
 from kural.core.observability import setup_tracing
+from kural.core.profile import self_check
 from kural.db.session import sessionmaker
 
 
 def create_app(settings: Settings | None = None, state: AppState | None = None) -> FastAPI:
     settings = settings or get_settings()
+    # Local profile: refuse to start with any cloud provider (docs/local-mode.md).
+    self_check(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

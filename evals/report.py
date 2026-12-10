@@ -115,6 +115,14 @@ def render_markdown(results: list[SuiteResult], stamp: str, sha: str | None) -> 
                 f"{m['wrong_outcomes']} wrong outcomes; struggles scanned "
                 f"{m['struggles_scanned']}"
             )
+        elif r.suite == "local":
+            head = (
+                f"KURAL_PROFILE=local behind a network block: **{m['outside_connections']} "
+                f"connections** and **{m['outside_lookups']} lookups** outside this machine; "
+                f"flows {m['flows_ok']}; documents {'pass' if m['documents_passed'] else 'FAIL'}; "
+                f"cloud configs refused {m['cloud_configs_refused']}; cloud calls blocked "
+                f"{m['cloud_calls_blocked']}"
+            )
         else:
             head = ""
         out.append(

@@ -92,6 +92,8 @@ audit). 6. Skill authors ↔ runtime (signatures).
 | Redirect or link to a look-alike site during explore | Same-origin links only; page redirects off the site refused by Kural's own fetch; the registry lists exact origins and is signed | `explore` eval (off-site and redirect cases), `test_registry_signature_is_separate_from_skill_signature` |
 | A tampered explore registry adding a hostile site | Signed under its own envelope; a skill signature doesn't verify it; failure means no offers and no ACL hosts | `test_registry_signature_is_separate_from_skill_signature` |
 | Personal data in an accessibility report shared with a site owner | Executor reports keep rule-level results only; paths scrubbed; explore pages carry no user data; axe output cleaned | `test_clean_validates_axe_output`, `test_drift_hands_an_accessibility_report_on` |
+| A "local" install quietly sending speech or text to a cloud API (a leftover key, a misread setting, a new adapter) | Start-up self-check refuses any cloud provider; every provider client refuses a public host before connecting | `test_the_local_profile_refuses_to_start_with_a_cloud_provider`, `test_provider_clients_refuse_public_hosts_before_connecting`, `local` eval (0 outside connections or lookups) |
+| A local model with weaker judgement choosing a write skill | Unchanged guarantees: the planner only proposes; writes need the user's token; the keyword planner is the fallback | `test_engine.py` token tests, `local` eval flows |
 
 ## Residual risks / known gaps
 - The Forge sandbox checks a skill against the contributor's own pages. A skill that
@@ -103,6 +105,9 @@ audit). 6. Skill authors ↔ runtime (signatures).
   every reminder, so on a shared phone others may hear it) can copy it into a fake.
   Kural's reminders still never carry a link or ask for anything, and the user can
   change the word any time.
+- In the local profile a single-label host name counts as local. If the machine's DNS
+  search domain expands it to a public host, the egress guard would allow that call; use
+  compose service names or IP addresses for local services (`docs/local-mode.md`).
 - OCR on real photos (poor light, folds, handwriting) is weaker than on the practice
   set; a misread at high confidence is possible. Kural says where on the page each value
   is, so the user or a helper can check it.

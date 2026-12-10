@@ -178,6 +178,11 @@ class Settings(BaseSettings):
     voice_stt_per_min: int = 40
     voice_tts_per_min: int = 60
 
+    # v2 Phase 10: "local" = no cloud service is ever called (docs/local-mode.md). The
+    # API and worker refuse to start with a cloud provider configured, and provider
+    # HTTP clients refuse public hosts.
+    kural_profile: Literal["cloud", "local"] = "cloud"
+
     # Planner. "fake" = deterministic keyword planner (dev/CI default). Real providers:
     # "openai" (any OpenAI-compatible endpoint; Groq is the chosen one), "anthropic",
     # "ollama". Endpoint, model and key come from the environment only.

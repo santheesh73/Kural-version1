@@ -74,6 +74,12 @@ Before turning on a real provider, the operator must:
 The repository ships with offline fakes for all of them (`*_PROVIDER=fake`). CI never
 sends anything to a provider.
 
+With `KURAL_PROFILE=local` (`docs/local-mode.md`) there are no third-party processors at
+all: speech, the planner and OCR run on the operator's own machine, start-up fails if any
+cloud provider is configured, and provider calls to public hosts are refused before they
+connect. Helper approvals and reminders then can't be delivered (push and WhatsApp are
+cloud services).
+
 ## Erasure
 *Data & privacy → Delete my data* (re-authentication, confirm dialog, focus starts on
 Cancel), or `POST /me/delete`:

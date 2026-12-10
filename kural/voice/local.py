@@ -16,6 +16,7 @@ from typing import Any
 import httpx
 
 from kural.core.observability import VOICE_SECONDS
+from kural.core.profile import egress_client
 from kural.voice.interfaces import (
     MAX_TTS_CHARS,
     Lang,
@@ -37,7 +38,7 @@ class _Base:
 
     async def _post(self, path: str, **kw: Any) -> httpx.Response:
         try:
-            async with httpx.AsyncClient(
+            async with egress_client(
                 base_url=self.base_url, timeout=self.timeout_s, transport=self.transport
             ) as c:
                 r = await c.post(path, **kw)

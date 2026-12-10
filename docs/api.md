@@ -126,7 +126,7 @@ skill: the copilot asks every field (the planner's slot guesses are dropped).
 |---|---|
 | `POST /scam-check {url}` | lookalike-domain check against a built-in list of official domains (`kural/guard/scam_shield.py`); returns a verdict, reasons and a bilingual warning (signed in) |
 | `GET /healthz` | liveness: always `{status: ok}` |
-| `GET /readyz` | readiness: `db`, `redis`, `proxy`, `keys_loaded`, `skills_verified` (every published skill re-verified against its signature and the proxy ACL); `503` if any is false. Also `features` (`whatsapp`, `phone`, `ocr`): on/off only, never gating |
+| `GET /readyz` | readiness: `db`, `redis`, `proxy`, `keys_loaded`, `skills_verified` (every published skill re-verified against its signature and the proxy ACL); `503` if any is false. Also `features` (`whatsapp`, `phone`, `ocr`): on/off only, never gating; `profile` (`cloud`/`local`) and `providers` (`kind:name:cloud|local`, no hosts or keys) |
 | `POST /auth/dev-login` | dev/test only (`404` in prod); its tokens can't be refreshed and are refused outside dev |
 | `POST /dev/channels/{whatsapp,phone}/link {ref}` | dev/test only: link a fake channel address to the signed-in user (stands in for the Phase 3 link-code flow) |
 | `POST /dev/channels/{whatsapp,phone}/message {ref, kind, text?, button?, dtmf?, confidence?, language?, assurance}` | dev/test only: one inbound message through `conversation.session`; returns what the fake channel sent |

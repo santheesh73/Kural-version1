@@ -15,6 +15,7 @@ from typing import Any
 import httpx
 
 from kural.core.observability import LLM_SECONDS
+from kural.core.profile import egress_client
 from kural.planner.llm import LLMError
 
 MAX_RESPONSE_BYTES = 512 * 1024
@@ -33,7 +34,7 @@ async def post_json(
 ) -> dict[str, Any]:
     t0 = time.perf_counter()
     try:
-        async with httpx.AsyncClient(
+        async with egress_client(
             base_url=base_url,
             headers=headers,
             timeout=timeout_s,

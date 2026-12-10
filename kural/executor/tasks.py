@@ -29,6 +29,7 @@ from kural.core.errors import KuralError, PolicyError
 from kural.core.i18n import t
 from kural.core.logging import configure_logging, run_id_var
 from kural.core.observability import RUN_SECONDS, RUNS, setup_tracing
+from kural.core.profile import self_check
 from kural.core.redaction import sensitive_values
 from kural.crypto.fields import FieldCipher
 from kural.crypto.keyring import KeyRing
@@ -55,6 +56,8 @@ from kural.skills.repository import latest_published
 
 log = logging.getLogger("kural.executor")
 settings = get_settings()
+# Local profile: the worker refuses to start with a cloud provider configured too.
+self_check(settings)
 celery_app = Celery("kural", broker=settings.redis_url)
 celery_app.conf.update(
     task_acks_late=True, worker_prefetch_multiplier=1, task_always_eager=settings.celery_eager

@@ -3,7 +3,7 @@ SHELL := /bin/bash
 UV ?= uv
 PY := $(UV) run python
 
-.PHONY: setup keys up down migrate seed compose-smoke lint type test test-int e2e fmt sign-skills gen-acl gen-acl-db forge-record gen-types bench-voice record-planner check eval eval-docs
+.PHONY: setup keys up down migrate seed compose-smoke lint type test test-int e2e fmt sign-skills gen-acl gen-acl-db forge-record gen-types bench-voice bench-local record-planner check eval eval-docs
 
 setup:            ## install python + node deps
 	$(UV) sync
@@ -50,10 +50,13 @@ forge-record:     ## Skill Forge: make forge-record URL=https://site/start OUT=r
 bench-voice:      ## voice latency (configured providers; fake by default)
 	$(PY) scripts/bench_voice.py -n 20
 
+bench-local:      ## local-mode latency per stage (planner, voice, OCR) with the configured providers
+	$(PY) scripts/bench_local.py -n 10
+
 record-planner:   ## re-record planner suite against the configured LLM (needs a key)
 	$(PY) scripts/record_planner.py
 
-eval:             ## evals (injection, drift, dialect, latency, leak, languages, telephony, documents) -> eval_runs (needs migrate)
+eval:             ## evals (injection, drift, dialect, latency, leak, languages, telephony, documents, reminders, forms, forge, explore, local) -> eval_runs (needs migrate)
 	$(PY) -m evals --record
 
 eval-docs:        ## run the evals and rewrite the results block of docs/evals.md

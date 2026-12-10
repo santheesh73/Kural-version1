@@ -151,13 +151,24 @@ services:
   # VOICE_STT_PROVIDERS=local,sarvam (or local only). Internal network only: audio
   # never leaves the host. Mount a pre-downloaded Hugging Face cache at /models.
   voice-local:
-    profiles: [voice-local]
+    profiles: [voice-local, local]
     build: { context: ., dockerfile: infra/voice_local/Dockerfile }
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     volumes: [./models:/models:ro]
+    networks: [backend]
+
+  # Local-only mode (docs/local-mode.md): `docker compose --profile local up` with
+  # KURAL_PROFILE=local, PLANNER_PROVIDER=ollama, LLM_BASE_URL=http://ollama:11434 and
+  # VOICE_*_PROVIDERS=local. Models are pulled beforehand into ./models/ollama (the
+  # container has no internet: backend network only).
+  ollama:
+    profiles: [local]
+    image: ollama/ollama:0.6.8
+    environment: { OLLAMA_HOST: "0.0.0.0:11434" }
+    volumes: [./models/ollama:/root/.ollama]
     networks: [backend]
 
 networks:

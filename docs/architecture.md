@@ -38,6 +38,7 @@ flowchart LR
 | Executor | `kural/executor` | Celery task, browser runner, semantic-only driver, step engine, typed extractors. |
 | Receipts | `kural/receipts` | receipt model + "what did you do?" replay built from recorded actions. |
 | Guardian | `kural/guardian` | pairing, signed helper links, Web Push + WhatsApp delivery (see `docs/guardian.md`). |
+| Profile | `kural/core/profile.py` | `KURAL_PROFILE=local`: start-up self-check refuses cloud providers; `egress_client` refuses public hosts at call time (see `docs/local-mode.md`). |
 | Explore / a11y | `kural/explore`, `kural/a11y` | read-only explore runs on signed registry sites (open and read only, grounded facts); accessibility reports from axe-core (see `docs/explore-mode.md`, `docs/a11y-reports.md`). |
 | Repair / Forge / publishing | `kural/repair`, `kural/forge`, `kural/skills/publishing.py`, `kural/executor/probe.py` | locator proposals from masked snapshots, fresh-context re-check, recordings → drafts, two-person review with server-side signing (see `docs/skill-forge.md`). |
 | Auth | `kural/auth` | passkeys (WebAuthn), OTP fallback, rotating refresh-token families, device binding, re-auth window. |
