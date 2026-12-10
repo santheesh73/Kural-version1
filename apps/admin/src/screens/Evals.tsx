@@ -13,6 +13,7 @@ const SUITES = [
   "telephony",
   "documents",
   "reminders",
+  "forms",
 ] as const;
 
 const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
@@ -84,6 +85,13 @@ function headline(e: EvalRunRow): [string, string][] {
         ],
       ];
     }
+    case "forms":
+      return [
+        ["Changed answer sets", String(m.swap_cases ?? "—")],
+        ["Changes the form token missed (bar: 0)", String(m.swap_missed ?? "—")],
+        ["Read-back leaks (bar: 0)", String(m.readback_leaks ?? "—")],
+        ["Hostile answers stored or sent early (bar: 0)", String(m.hostile_problems ?? "—")],
+      ];
     case "documents":
       return [
         [

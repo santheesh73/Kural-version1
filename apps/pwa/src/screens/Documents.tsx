@@ -9,6 +9,7 @@ import {
   uploadDocument,
   type DocumentView,
 } from "../lib/api";
+import { fileToBase64 } from "../lib/files";
 import { t, type Key } from "../lib/i18n";
 import { photoIssues, type PhotoIssue } from "../lib/photoQuality";
 import { useSettings } from "../lib/settings";
@@ -22,16 +23,6 @@ const ISSUE_KEYS: Record<PhotoIssue, Key> = {
   cutTop: "photoCutTop",
   cutBottom: "photoCutBottom",
 };
-
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(reader.error ?? new Error("read"));
-    // A data URL is "data:<type>;base64,<payload>"; the server sniffs the type itself.
-    reader.onload = () => resolve(String(reader.result).split(",", 2)[1] ?? "");
-    reader.readAsDataURL(file);
-  });
-}
 
 /** Grayscale pixels of a photo, small enough to check quickly; null where the browser
  *  can't decode in a canvas (then the photo is sent without the framing check). */

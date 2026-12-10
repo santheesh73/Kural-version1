@@ -38,7 +38,7 @@ from kural.voice.commands import detect
 from kural.voice.normalise import normalise
 
 Expect = Literal["slot", "profile_offer", "confirm_skill", "rephrase"]
-Status = Literal["started", "needs_input", "no_match", "cancelled"]
+Status = Literal["started", "needs_input", "no_match", "cancelled", "form"]
 
 MAX_TURNS = 12  # a whole conversation; then start again rather than loop forever
 MAX_RETRIES = 3  # per question (silent, unclear or invalid answers)
@@ -181,6 +181,9 @@ class Dialog:
     def _accept(self, state: DialogState, skill_id: str, slots: dict[str, str]) -> Outcome:
         entry = self.ctx.catalog[skill_id]
         state.skill_id, state.candidates, state.candidate_slots = skill_id, [], {}
+        if entry.form:
+            # The form copilot takes over: one question at a time, with a review.
+            return Outcome("form", None, skill_id=skill_id)
         # Values that fail the skill's own validation are dropped and asked for again,
         # never typed and never "corrected".
         state.slots = {k: v for k, v in slots.items() if entry.slots[k].accepts(v)}

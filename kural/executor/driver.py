@@ -8,11 +8,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from playwright.async_api import FilePayload, Page
 from playwright.async_api import Locator as PwLocator
-from playwright.async_api import Page
 from playwright.async_api import TimeoutError as PwTimeout
 
 from kural.contracts.skill import Locator, PostCondition
+from kural.core.filescan import CONTENT_TYPES, FileKind
 
 # Markers of a human-verification challenge. Detection is by well-known iframe hosts and
 # accessible names only; Kural never tries to solve one (it hands off to the user).
@@ -40,6 +41,7 @@ class Driver(Protocol):
     async def wait_for(self, loc: Locator, timeout_ms: int) -> None: ...
     async def text_of(self, loc: Locator, timeout_ms: int) -> str: ...
     async def check(self, loc: Locator, timeout_ms: int) -> None: ...
+    async def upload(self, loc: Locator, data: bytes, kind: FileKind, timeout_ms: int) -> None: ...
     async def download(self, loc: Locator, dest_dir: Path, timeout_ms: int) -> Downloaded: ...
     async def check_post(self, post: PostCondition, timeout_ms: int) -> bool: ...
     async def has_captcha(self) -> bool: ...
@@ -86,6 +88,13 @@ class PlaywrightDriver:
 
     async def check(self, loc: Locator, timeout_ms: int) -> None:
         await self._resolve(loc).check(timeout=timeout_ms)
+
+    async def upload(self, loc: Locator, data: bytes, kind: FileKind, timeout_ms: int) -> None:
+        # Bytes, not a path: a local path is read by Chromium only when the form is sent
+        # (and would sit on disk till then). The site sees a neutral file name only.
+        mime = CONTENT_TYPES[kind]
+        payload: FilePayload = {"name": f"document.{kind}", "mimeType": mime, "buffer": data}
+        await self._resolve(loc).set_input_files(payload, timeout=timeout_ms)
 
     async def download(self, loc: Locator, dest_dir: Path, timeout_ms: int) -> Downloaded:
         async with self.page.expect_download(timeout=timeout_ms) as info:

@@ -30,9 +30,17 @@ from kural.core.observability import RUN_SECONDS, RUNS, setup_tracing
 from kural.core.redaction import sensitive_values
 from kural.crypto.fields import FieldCipher
 from kural.crypto.keyring import KeyRing
-from kural.db.models import ChannelMessageRow, DocumentRow, ReceiptRow, Run, RunFile, RunStep
+from kural.db.models import (
+    ChannelMessageRow,
+    DocumentRow,
+    FormSessionRow,
+    ReceiptRow,
+    Run,
+    RunFile,
+    RunStep,
+)
 from kural.db.session import sessionmaker
-from kural.executor.channels import RedisChannels
+from kural.executor.channels import RUN_FILE_FIELD, RedisChannels, k_file
 from kural.executor.drift import record_drift
 from kural.executor.driver import PlaywrightDriver
 from kural.executor.engine import EngineConfig, RunResult, StepEngine
@@ -186,6 +194,14 @@ async def execute_run(run_id: str) -> str:
             await s3.flush()
             return str(row.id)
 
+    async def file_source(slot: str) -> bytes | None:
+        # Single use: the attachment leaves Redis the moment it is read (GETDEL).
+        raw = await redis.getdel(k_file(run_id, slot))
+        if not raw:
+            return None
+        text = raw.decode() if isinstance(raw, bytes) else str(raw)
+        return base64.b64decode(cipher.decrypt(RUN_FILE_FIELD, text))
+
     blocked: list[str] = []
     cfg = EngineConfig(
         user_id=user_id,
@@ -198,6 +214,7 @@ async def execute_run(run_id: str) -> str:
         captcha_timeout_s=st.captcha_timeout_s,
         heartbeat_s=st.progress_heartbeat_s,
         step_delay_s=st.step_delay_ms / 1000,
+        file_source=file_source,
     )
     ckey = (
         cache_key(st.audit_pepper.encode(), user_id, ls.skill, slots)
@@ -335,8 +352,8 @@ async def _persist(run_id: str, skill: Skill, result: RunResult, cipher: FieldCi
 
 
 async def purge_expired() -> dict[str, int]:
-    """Delete receipts, run files (downloads, screenshots), channel message metadata and
-    documents (their facts cascade) past their expiry."""
+    """Delete receipts, run files (downloads, screenshots), channel message metadata,
+    documents (their facts cascade) and form drafts past their expiry."""
     from sqlalchemy import delete
 
     now = datetime.now(UTC)
@@ -347,11 +364,14 @@ async def purge_expired() -> dict[str, int]:
             delete(ChannelMessageRow).where(ChannelMessageRow.expires_at < now)
         )
         documents = await s.execute(delete(DocumentRow).where(DocumentRow.retention_until < now))
+        # A form draft past its expiry goes with its (encrypted) answers.
+        forms = await s.execute(delete(FormSessionRow).where(FormSessionRow.expires_at < now))
     return {
         "run_files": int(files.rowcount or 0),  # type: ignore[attr-defined]  # CursorResult
         "receipts": int(receipts.rowcount or 0),  # type: ignore[attr-defined]
         "channel_messages": int(messages.rowcount or 0),  # type: ignore[attr-defined]
         "documents": int(documents.rowcount or 0),  # type: ignore[attr-defined]
+        "form_sessions": int(forms.rowcount or 0),  # type: ignore[attr-defined]
     }
 
 

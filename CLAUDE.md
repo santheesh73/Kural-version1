@@ -20,7 +20,7 @@ Guard, bound to the exact values typed (`values_hash`). Irreversible steps need 
 
 ## Layout
 `kural/{core,contracts,db,api,auth,voice,planner,guard,crypto,audit,skills,executor,
-repair,guardian,receipts,conversation,channels,documents,reminders}`, `skills/` (YAML; `.sig` generated per-developer, gitignored; `skills/live/` = review-only
+repair,guardian,receipts,conversation,channels,documents,reminders,forms}`, `skills/` (YAML; `.sig` generated per-developer, gitignored; `skills/live/` = review-only
 live skills, templates, fixtures),
 `practice_site/` (fake bill site with a hidden prompt-injection string), `apps/pwa`,
 `apps/admin`, `e2e/`, `evals/` (injection pages, drift fuzzer, dialect set, latency, leak
@@ -75,6 +75,12 @@ Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if neede
   stored. Log channel metadata only; store numbers only as `ref_hash` + last 4 (one
   exception, D11: the WhatsApp number a user consented to get reminders on, encrypted in
   `reminder_settings`, used only while it is still that user's active link).
+- Forms (`kural/forms`) only gather answers: one field at a time, each checked by the
+  signed skill's rules; commands only as whole utterances. A form's submit step is its
+  only write and needs one `scope: form` token over every field (and the helper when the
+  form says so); never mint per field. Files are a `sha256:` ref; the bytes stay
+  encrypted in Redis and reach the browser only from memory, hash-checked. Drafts are
+  encrypted, private and expire.
 - Reminders (`kural/reminders`) only remind: created only after the user's yes (one per
   reminder, deterministic matcher); the due date is read on the server from the receipt
   (`reminder_hints`) or a sure, unconflicted document fact, never taken from a client.

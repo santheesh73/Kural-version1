@@ -34,6 +34,8 @@ I'll build unless you say otherwise. Nothing here blocks Phases 0–2.
 | D10 | **Guardian-assisted onboarding (6.1)**: the Guardian sets up the account and links the user's number, with the user's spoken yes on a call | v1's rule is that guardians approve or deny only, never start tasks or change values; creating an account and linking a number for someone else is both. And a "yes" on an unverified call is `channel` assurance, which never confirms anything. | **Not built in Phase 4.** A safe version needs an account the user owns from the start: the helper hands their phone to the user, who creates their own passkey (or OTP) on it, then removes it; the number is linked with a code, as now. Until you decide, people without the PWA are linked with help on someone's phone, by the user themselves. |
 | D11 | **Reminders on WhatsApp (6.5)** vs "store numbers only as `ref_hash` + last 4" (Phase 3 rule) | To send a WhatsApp reminder Kural needs the number itself; a hash can't be messaged. | The number is stored **encrypted** (AES-GCM, `reminder:whatsapp`) in `reminder_settings`, only when the user says yes to a reminder in a WhatsApp conversation (never typed into the app), and **used only while it is still that user's active link**: each send re-checks the link and forgets the number if it was unlinked. "Delete my data" removes it. CLAUDE.md names this as the one exception. Without it, WhatsApp reminders aren't possible and only web push works. |
 | D12 | **Outbound call reminders (6.5)** | Automated outbound calls in India fall under TRAI's commercial-communication rules (registration and scrubbing on the DLT platform) and need a telephony account; neither exists, and an unwanted robocall is exactly what scammers do. | **Not built.** Reminders go by web push or WhatsApp. The phone channel stays inbound-only. Revisit with a registered provider and a per-user opt-in. |
+| D13 | **Form "continue to review" pages** vs "every write needs a token" | Many portals send all typed values to the server at "Continue"/"Save and continue" before a final submit. If that step is a read, the values reach the site before the user's yes. | A step that **creates or saves** anything on the site is a write and must be the form's `submit_step` (the schema allows exactly one write in a form). A "continue to review" that only shows the values back may be a read step; the skill's reviewers check which it is. The practice form's review page creates nothing. |
+| D14 | **Uploads "through the document pipeline" (6.6)** | Reading a certificate by OCR would send personal documents through the parser for no benefit to the submission, and would tempt Kural to describe or reuse what it read. | Attachments are **scanned, not read**: type by magic bytes, 10 MB, no active PDF content. Each file field asks for exactly one file, so the user decides which file goes where; the token binds its SHA-256. The file lives encrypted in Redis for at most a day and reaches the browser from memory. |
 
 ## Phases
 
@@ -156,6 +158,14 @@ I'll build unless you say otherwise. Nothing here blocks Phases 0–2.
 - Practice multi-field form (sections, upload, review page) and a practice skill.
 - Migration `0011_forms`. Token tests: no token, value swap, partial change, replay,
   guardian.
+- *As built*: migration `0012_forms` (`form_sessions`). `kural/forms/` (copilot state
+  machine + drafts service; import contract "Forms only gather answers"). Token
+  `scope: form` is derived by the Guard from the signed skill; a form's submit step is
+  its only write (schema rule). `guardian_required` is per form (on for the practice
+  form) rather than a field count. Uploads are scanned, not read (D14), held encrypted
+  in Redis and handed to Chromium from memory. "Continue to review" pages: D13. Drafts
+  resume across the app, WhatsApp and phone (phone can't take files). Practice skill
+  `practice_scholarship_apply`; new `forms` eval suite.
 
 ### Phase 8 — Community Forge
 - RBAC roles `contributor`, `reviewer`, `maintainer`, `admin`, enforced server-side.

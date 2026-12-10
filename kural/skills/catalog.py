@@ -19,6 +19,7 @@ def to_catalog(skills: Iterable[Skill]) -> dict[str, CatalogEntry]:
             # Slot *specs* only. Profile-backed slots are listed so the dialog can offer
             # the saved value ("ending 4417?"); the planner never sees profile values.
             slots=dict(s.slots),
+            form=s.form is not None,
         )
         for s in skills
     }

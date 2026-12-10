@@ -17,7 +17,7 @@ import time
 from typing import Any
 
 from evals.dialect_set.scoring import load_manifest
-from evals.dialect_set.suite import MANIFEST
+from evals.dialect_set.suite import MANIFEST, practice_skills
 from evals.flows import Flow, fixture_flows, practice_flows
 from evals.harness import Keys, SuiteResult, eval_site, run_skill
 from kural.planner.planner import KeywordPlanner, Planner
@@ -69,7 +69,8 @@ async def run_latency(n: int = 3, providers: str = "fake") -> SuiteResult:
     first_all: list[float] = []
     with eval_site() as port:
         flows: list[Flow] = practice_flows(port) + fixture_flows(port)
-        catalog = to_catalog([f.skill for f in flows[:5]])
+        # The planner sees the whole practice catalog, as in the dialect eval.
+        catalog = to_catalog(practice_skills())
         for f in flows:
             results: list[float] = []
             firsts: list[float] = []

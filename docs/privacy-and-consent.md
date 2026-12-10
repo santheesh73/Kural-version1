@@ -42,6 +42,8 @@ operator must have it reviewed before offering Kural to the public.
 | Reminders | To remind the user of a due date they agreed to | What is due (a document kind or skill title), the date, channel, status and **how the user agreed**, until done or cancelled; no amounts or account numbers | Sent only to the user, by web push or WhatsApp; no link, ever |
 | Safe word | So the user can tell a real Kural reminder from a fake | HMAC (to check) and encrypted (to say it), until changed or deleted | Said at the start of each reminder; never logged, audited or shown by the API |
 | Reminder addresses | Where to send reminders | Encrypted push subscription; the WhatsApp number **encrypted**, only after the user said yes on WhatsApp (D11), and forgotten if they unlink it | — |
+| Form drafts | To fill a long form over several sittings or channels | The answers **encrypted** (`form:draft`), **7 days** (`FORM_DRAFT_DAYS`), emptied when sent or discarded; kept after a failed or declined run so it can be reviewed and sent again | Shown and read back masked (ids as last 4); sent only to the official site, after the whole-form read-back and the user's (and helper's) yes |
+| Form attachments | The file a form asks for (e.g. an income certificate) | **Only in Redis, encrypted**, at most `FORM_ATTACHMENT_HOURS` (24), then gone; read once by the run (never written to disk) | Not read, described or sent to any model; only to the official site at the form's upload step |
 | Drift snapshots (repair) | Fix a skill when a site changes | Values and numbers masked at capture; admins only | Never sent to the planner |
 
 Logs carry no secrets or full personal numbers. The code never writes them, and the
@@ -74,7 +76,7 @@ Cancel), or `POST /me/delete`:
    signed out.
 2. The worker then erases profile values, passkeys, devices, sessions, helpers and their
    requests, receipts, files, documents and their fields, reminders, reminder settings
-   and the safe word, consent rows, OTP attempts, and the encrypted slots of past
+   and the safe word, form drafts, consent rows, OTP attempts, and the encrypted slots of past
    runs (`kural/consent/deletion.py`).
 3. A tombstone user row and PII-free run rows remain, so the hash-chained audit log
    stays verifiable.

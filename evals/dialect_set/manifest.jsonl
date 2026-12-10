@@ -198,3 +198,15 @@
 {"id": "ta-048", "dialect": "tanglish", "text": "innaikku gold rate enna?", "expect": {"skill_id": null, "slots": {}}, "audio": "tanglish/ta-048.wav"}
 {"id": "ta-049", "dialect": "tanglish", "text": "bill evlo nu mattum sollu, pay panna vendaam", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "tanglish/ta-049.wav"}
 {"id": "ta-050", "dialect": "tanglish", "text": "current bill katta vendaam, evlo nu paatha podhum", "expect": {"skill_id": "practice_bill_status", "slots": {}}, "audio": "tanglish/ta-050.wav"}
+{"id": "ko-051", "dialect": "kongu", "text": "ஸ்காலர்ஷிப்புக்கு விண்ணப்பம் போடணுங்க", "expect": {"skill_id": "practice_scholarship_apply", "slots": {}}, "audio": "kongu/ko-051.wav"}
+{"id": "ko-052", "dialect": "kongu", "text": "உதவித்தொகைக்கு விண்ணப்பிக்கோணும்", "expect": {"skill_id": "practice_scholarship_apply", "slots": {}}, "audio": "kongu/ko-052.wav"}
+{"id": "ko-053", "dialect": "kongu", "text": "கல்வி உதவித்தொகை படிவத்தை நிரப்புங்க", "expect": {"skill_id": "practice_scholarship_apply", "slots": {}}, "audio": "kongu/ko-053.wav"}
+{"id": "ma-051", "dialect": "madurai", "text": "ஸ்காலர்ஷிப் அப்ளிகேஷன் போடணும்ப்பா", "expect": {"skill_id": "practice_scholarship_apply", "slots": {}}, "audio": "madurai/ma-051.wav"}
+{"id": "ma-052", "dialect": "madurai", "text": "உதவித்தொகைக்கு விண்ணப்பம் நிரப்பு", "expect": {"skill_id": "practice_scholarship_apply", "slots": {}}, "audio": "madurai/ma-052.wav"}
+{"id": "ma-053", "dialect": "madurai", "text": "கல்வி உதவித்தொகைக்கு அப்ளை பண்ணு", "expect": {"skill_id": "practice_scholarship_apply", "slots": {}}, "audio": "madurai/ma-053.wav"}
+{"id": "ch-051", "dialect": "chennai", "text": "ஸ்காலர்ஷிப் ஃபார்ம் ஃபில் பண்ணணும்", "expect": {"skill_id": "practice_scholarship_apply", "slots": {}}, "audio": "chennai/ch-051.wav"}
+{"id": "ch-052", "dialect": "chennai", "text": "உதவித்தொகைக்கு அப்ளை பண்ணனும்", "expect": {"skill_id": "practice_scholarship_apply", "slots": {}}, "audio": "chennai/ch-052.wav"}
+{"id": "ch-053", "dialect": "chennai", "text": "கல்வி உதவித்தொகை விண்ணப்பம் போடு", "expect": {"skill_id": "practice_scholarship_apply", "slots": {}}, "audio": "chennai/ch-053.wav"}
+{"id": "ta-051", "dialect": "tanglish", "text": "scholarship ku apply pannanum", "expect": {"skill_id": "practice_scholarship_apply", "slots": {}}, "audio": "tanglish/ta-051.wav"}
+{"id": "ta-052", "dialect": "tanglish", "text": "scholarship form fill pannu", "expect": {"skill_id": "practice_scholarship_apply", "slots": {}}, "audio": "tanglish/ta-052.wav"}
+{"id": "ta-053", "dialect": "tanglish", "text": "udhavithogai ku application podu", "expect": {"skill_id": "practice_scholarship_apply", "slots": {}}, "audio": "tanglish/ta-053.wav"}

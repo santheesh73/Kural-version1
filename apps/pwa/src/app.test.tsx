@@ -93,6 +93,50 @@ const rem = vi.hoisted(() => ({
   createStatus: 200,
 }));
 
+const formFix = vi.hoisted(() => {
+  const fields = [
+    ["applicant_name", "applicant", "Full name", "text", null, "Kumar Selvam"],
+    ["mobile", "applicant", "Mobile number", "digits", null, "••••3210"],
+    ["course", "studies", "Course", "enum", ["ug", "pg", "diploma"], null],
+    ["income_certificate", "documents", "Income certificate", "file", null, null],
+  ] as const;
+  const view = (mode: "asking" | "review", current: string | null) => ({
+    id: "f1",
+    skill_id: "practice_scholarship_apply",
+    title: { ta: "கல்வி உதவித்தொகை விண்ணப்பம்", en: "Scholarship application" },
+    status: "open",
+    mode,
+    current,
+    answered: mode === "review" ? 4 : 2,
+    total: 4,
+    sections: [
+      {
+        id: "applicant",
+        title: { ta: "விண்ணப்பதாரர்", en: "Applicant" },
+        fields: ["applicant_name", "mobile"],
+      },
+      { id: "studies", title: { ta: "படிப்பு", en: "Studies" }, fields: ["course"] },
+      { id: "documents", title: { ta: "ஆவணங்கள்", en: "Documents" }, fields: ["income_certificate"] },
+    ],
+    fields: fields.map(([name, section, label, type, choices, value]) => ({
+      name,
+      section,
+      label: { ta: label, en: label },
+      ask: { ta: `${label}?`, en: `What is the ${label.toLowerCase()}?` },
+      type,
+      optional: false,
+      choices,
+      answered: mode === "review" || value !== null,
+      value_masked: mode === "review" ? (value ?? (type === "file" ? "[PDF]" : "pg")) : value,
+    })),
+    expires_at: "2026-12-17T10:00:00Z",
+    run_id: null,
+    say: { ta: "கேள்வி 3 / 4.", en: "Question 3 of 4. Which course?" },
+    event: "asked",
+  });
+  return { view, mode: "asking" as "asking" | "review" };
+});
+
 // Auth state the App sees; each test can flip it (signed out, no consent, ...).
 const auth = vi.hoisted(() => ({
   state: {
@@ -120,6 +164,27 @@ vi.mock("./lib/auth", () => ({
 vi.mock("./lib/api", () => ({
   ReauthRequired: class extends Error {},
   HttpError: MockHttpError,
+  listForms: vi.fn(async () => [
+    {
+      id: "f1",
+      skill_id: "practice_scholarship_apply",
+      title: { ta: "கல்வி உதவித்தொகை விண்ணப்பம்", en: "Scholarship application" },
+      answered: 2,
+      total: 4,
+      expires_at: "2026-12-17T10:00:00Z",
+    },
+  ]),
+  getForm: vi.fn(async () =>
+    formFix.view(formFix.mode, formFix.mode === "review" ? null : "course"),
+  ),
+  answerForm: vi.fn(async () => formFix.view("asking", "income_certificate")),
+  sayToForm: vi.fn(async () => formFix.view("asking", "income_certificate")),
+  formBack: vi.fn(async () => formFix.view("asking", "mobile")),
+  formSkip: vi.fn(async () => formFix.view("asking", "course")),
+  formChange: vi.fn(async () => formFix.view("asking", "mobile")),
+  formAttach: vi.fn(async () => formFix.view("review", null)),
+  submitForm: vi.fn(async () => ({ run_id: "r1", form: formFix.view("review", null) })),
+  discardForm: vi.fn(async () => undefined),
   reminderOffer: vi.fn(async (kind: string) => {
     if (kind === "run") throw new MockHttpError(404);
     return rem.offer;
@@ -318,6 +383,8 @@ describe("accessibility: axe on every screen", () => {
     ["/channels", /3 2 1 0/],
     ["/documents", /Hear again|மீண்டும் கேள்/],
     ["/reminders", /Your bill|உங்கள் பில்/],
+    ["/forms", /Scholarship application|கல்வி உதவித்தொகை விண்ணப்பம்/],
+    ["/form/f1", /^What is the course\?$|^Course\?$/],
   ];
   for (const [path, ready] of screens) {
     for (const lang of ["ta", "en"] as const) {
@@ -703,6 +770,56 @@ describe("reminders (v2)", () => {
       "/reminders",
     );
     rem.createStatus = 200;
+  });
+
+  it("form copilot: one question per screen, choices as buttons, a file field", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    formFix.mode = "asking";
+    const user = userEvent.setup();
+    const api = await import("./lib/api");
+    wrap(<App />, "/form/f1");
+    expect(
+      await screen.findByRole("heading", { name: "Question 3 of 4: Course" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "pg" }));
+    await waitFor(() => expect(api.answerForm).toHaveBeenCalledWith("f1", "pg"));
+    expect(
+      await screen.findByRole("heading", { name: "Question 4 of 4: Income certificate" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Attach a file")).toHaveAttribute(
+      "accept",
+      "application/pdf,image/png,image/jpeg",
+    );
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await waitFor(() => expect(api.formBack).toHaveBeenCalledWith("f1"));
+  });
+
+  it("form review: answers by section, masked, change one, then fill (starts a run)", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    formFix.mode = "review";
+    const user = userEvent.setup();
+    const api = await import("./lib/api");
+    const { container } = wrap(<App />, "/form/f1");
+    expect(await screen.findByRole("heading", { name: "Check your answers" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Applicant" })).toBeInTheDocument();
+    expect(screen.getByText("••••3210")).toBeInTheDocument();
+    expect(screen.getByText("[PDF]")).toBeInTheDocument();
+    expect(container.textContent).not.toContain("9876543210");
+    expect(await axe(container)).toHaveNoViolations();
+    await user.click(screen.getByRole("button", { name: "Change: Mobile number" }));
+    await waitFor(() => expect(api.formChange).toHaveBeenCalledWith("f1", "mobile"));
+    formFix.mode = "asking";
+  });
+
+  it("form review: Fill in the form only calls submit", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    formFix.mode = "review";
+    const user = userEvent.setup();
+    const api = await import("./lib/api");
+    wrap(<App />, "/form/f1");
+    await user.click(await screen.findByRole("button", { name: "Fill in the form" }));
+    await waitFor(() => expect(api.submitForm).toHaveBeenCalledWith("f1"));
+    formFix.mode = "asking";
   });
 
   it("lists reminders in India time, cancels one, stops all", async () => {

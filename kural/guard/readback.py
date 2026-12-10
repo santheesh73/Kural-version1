@@ -48,7 +48,28 @@ def _ending_in(lang: str) -> str:
     return "ending in"
 
 
+_TA_PICTURE = "நீங்கள் இணைத்த படம்"
+_FILE_WORDS = {
+    "ta": {"pdf": "நீங்கள் இணைத்த PDF கோப்பு", "png": _TA_PICTURE, "jpeg": _TA_PICTURE},
+    "en": {
+        "pdf": "the PDF you attached",
+        "png": "the picture you attached",
+        "jpeg": "the picture you attached",
+    },
+}
+_SKIPPED = {"ta": "தவிர்க்கப்பட்டது", "en": "skipped"}
+
+
+def file_kind(value: str) -> str:
+    return value.rsplit(":", 1)[-1]
+
+
 def spoken_value(spec: SlotSpec, value: str, lang: str) -> str:
+    if spec.type == "file":
+        # Never a file name (it may be personal): what kind of file, chosen by the user.
+        return _FILE_WORDS["ta" if lang == "ta" else "en"].get(file_kind(value), "")
+    if value == "" and spec.optional:
+        return _SKIPPED["ta" if lang == "ta" else "en"]
     if spec.pii or spec.speak_as == "last4":
         tail = last4(value)
         return f"{_ending_in(lang)} {digits_spoken(tail, lang)}"
@@ -58,17 +79,51 @@ def spoken_value(spec: SlotSpec, value: str, lang: str) -> str:
 
 
 def masked_value(spec: SlotSpec, value: str) -> str:
+    if spec.type == "file":
+        return f"[{file_kind(value).upper()}]"
     if spec.pii or spec.speak_as == "last4":
         return "••••" + last4(value)
     return value
 
 
+def label_of(skill: Skill, name: str, lang: str) -> str:
+    spec = skill.slots[name]
+    if spec.label is not None:
+        return spec.label.ta if lang == "ta" else spec.label.en
+    return name.replace("_", " ")
+
+
+def form_readback(skill: Skill, values: Mapping[str, str]) -> Bilingual:
+    """The whole form, section by section, in form order: what the one form token
+    covers. Built from the signed skill and the Guard's own values only."""
+    assert skill.form is not None
+    out: dict[str, list[str]] = {"ta": [], "en": []}
+    for sec in skill.form.sections:
+        for lang in ("ta", "en"):
+            title = sec.title.ta if lang == "ta" else sec.title.en
+            fields = "; ".join(
+                f"{label_of(skill, f, lang)}: {spoken_value(skill.slots[f], values[f], lang)}"
+                for f in sec.fields
+            )
+            out[lang].append(f"{title}: {fields}")
+    return Bilingual(
+        ta=f"{skill.title.ta}. "
+        + ". ".join(out["ta"])
+        + ". இவை அனைத்தையும் சமர்ப்பிக்கலாமா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
+        en=f"{skill.title.en}. "
+        + ". ".join(out["en"])
+        + ". Shall I submit all of this? Say yes or no.",
+    )
+
+
 def build_readback(skill: Skill, step_id: str, values: Mapping[str, str]) -> Bilingual:
+    if skill.form is not None and skill.form.submit_step == step_id:
+        return form_readback(skill, values)
     parts: dict[str, list[str]] = {"ta": [], "en": []}
     for name, value in sorted(values.items()):
         spec = skill.slots[name]
         for lang in ("ta", "en"):
-            parts[lang].append(f"{name.replace('_', ' ')}: {spoken_value(spec, value, lang)}")
+            parts[lang].append(f"{label_of(skill, name, lang)}: {spoken_value(spec, value, lang)}")
     ta_details = "; ".join(parts["ta"])
     en_details = "; ".join(parts["en"])
     return Bilingual(
@@ -79,11 +134,19 @@ def build_readback(skill: Skill, step_id: str, values: Mapping[str, str]) -> Bil
 
 def helper_summary(skill: Skill, values: Mapping[str, str]) -> Bilingual:
     """What the helper sees before approving: title + values masked (last 4 only)."""
-    details = "; ".join(
-        f"{name.replace('_', ' ')}: {masked_value(skill.slots[name], v)}"
-        for name, v in sorted(values.items())
+    names = (
+        [f for sec in skill.form.sections for f in sec.fields if f in values]
+        if skill.form is not None
+        else sorted(values)
     )
+
+    def details(lang: str) -> str:
+        return "; ".join(
+            f"{label_of(skill, n, lang)}: {masked_value(skill.slots[n], values[n])}" for n in names
+        )
+
+    ta, en = details("ta"), details("en")
     return Bilingual(
-        ta=f"{skill.title.ta}" + (f". {details}" if details else ""),
-        en=f"{skill.title.en}" + (f". {details}" if details else ""),
+        ta=f"{skill.title.ta}" + (f". {ta}" if ta else ""),
+        en=f"{skill.title.en}" + (f". {en}" if en else ""),
     )

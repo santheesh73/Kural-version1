@@ -85,16 +85,14 @@ def test_handles_fixtures_and_form_are_checked() -> None:
         "contributors": ["nss-unit-12"],
         "reviewers": ["rev_a"],
         "test_fixtures": ["practice/bill_status.html"],
-        "form": {"sections": [{"id": "who", "title": {"ta": "யார்", "en": "Who"}, "fields": [slot]}]},
     }
-    s = Skill.model_validate(ok)
-    assert s.form is not None and s.form.guardian_required
-    twice = {**ok, "form": {"sections": [
-        {"id": "a", "title": {"ta": "அ", "en": "A"}, "fields": [slot]},
-        {"id": "b", "title": {"ta": "ஆ", "en": "B"}, "fields": [slot]},
+    assert Skill.model_validate(ok).contributors == ["nss-unit-12"]
+    # A form needs a submit step (the form rules live in tests/unit/test_forms.py).
+    with_form = {**ok, "form": {"submit_step": "open", "sections": [
+        {"id": "who", "title": {"ta": "யார்", "en": "Who"}, "fields": [slot]},
     ]}}  # fmt: skip
-    with pytest.raises(ValidationError, match="more than one place"):
-        Skill.model_validate(twice)
+    with pytest.raises(ValidationError, match="form"):
+        Skill.model_validate(with_form)
 
 
 def test_extra_language_speak_templates_are_checked_too() -> None:

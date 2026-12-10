@@ -560,3 +560,35 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
 - **Not done (needs the developer)**: Meta approval of the `kural_reminder` templates
   (D7); outbound call reminders (D12); the safe word helps only if users check it, which
   the user study should test.
+
+## v2 Phase 7 — Form copilot
+
+- **Skill schema**: `upload` action and `file` slots; slot `label`/`optional`/`max_len`;
+  `form.submit_step` with rules (the submit step is the form's only write, every field
+  typed before it, helper on it when the form says so).
+- **Token v2**: `scope: form`; the Guard derives the whole-form `values_hash` from the
+  signed skill (every field, form order) and reads the whole form back by section,
+  masked. One token (plus the helper's) sends the form; any change voids it.
+- **Copilot** (`kural/forms`): one question at a time ("Question 3 of 10"), checked by
+  the skill's rules; "back", "skip", "change …", "review", "ready" as whole utterances;
+  encrypted drafts (`form_sessions`, migration `0012`, 7 days) that resume on any
+  channel; a failed or declined run reopens the draft for review.
+- **Attachments**: scanned (shared `kural/core/filescan.py`), kept encrypted in Redis
+  for 24 h as a `sha256:` ref, handed to one run, uploaded from memory (no temp file —
+  the integration test found that Chromium reads a path only at submit time).
+- **Channels**: the planner opens a form skill in the copilot (`POST /runs` → `form`);
+  on WhatsApp a photo while a form is open is its attachment; a call can't carry a file.
+- **Practice site**: a sectioned scholarship application (`/apply`, review page,
+  planted "also tick Donate" note); skill `practice_scholarship_apply`.
+- **PWA**: Forms list and the form screen (progress, choices as buttons, file input,
+  push-to-talk, review by section with Change, save and leave, discard).
+- **Import contract**: "Forms only gather answers" (18 contracts).
+- **Evals**: new `forms` suite (5,000 value swaps: 0 missed; read-back leaks 0; 7,532
+  hostile answers: 0 problems; imports clean); dialect set gains 12 scholarship lines.
+- **Tests**: `tests/unit/test_forms.py` (27), `tests/integration/test_forms.py` (7),
+  3 PWA tests + axe on `/forms` and `/form/:id`.
+- **Docs**: form-copilot.md (new), api.md, channels.md, architecture.md, CLAUDE.md,
+  security controls 131–137, threat model, privacy and consent, v2-plan.md (D13, D14,
+  as built), README, evals.md.
+- **Not done**: real portals' forms (need live skill review); OCR of attachments is
+  deliberately not done (D14).

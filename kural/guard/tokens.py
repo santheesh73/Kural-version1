@@ -22,6 +22,7 @@ from kural.contracts.token import TokenPayload
 from kural.core.clock import Clock
 from kural.core.errors import TokenError
 from kural.crypto.keyring import KeyRing, ed25519_public
+from kural.guard.values import TokenScope
 
 TokenKind = Literal["user", "guardian"]
 
@@ -70,6 +71,7 @@ class Expected:
     skill_version: int
     values_hash: str
     kind: TokenKind
+    scope: TokenScope = "step"
 
 
 def decode_unverified(token: str) -> TokenPayload:
@@ -132,6 +134,7 @@ async def verify(
         p.skill_version == expected.skill_version,
         _eq(p.values_hash, expected.values_hash),
         _eq(p.kind, expected.kind),
+        _eq(p.scope, expected.scope),
     ]
     if not all(checks):
         raise TokenError("token not bound to this step/values")

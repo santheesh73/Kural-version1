@@ -79,7 +79,10 @@ with Malayalam, Telugu and Kannada blocked until native review
 bills, results and letters from grounded fields only
 ([docs/document-reader.md](docs/document-reader.md)); and reminders of due dates, only
 after the user says yes, each starting with their own safe word and never carrying a
-link ([docs/reminders.md](docs/reminders.md)).
+link ([docs/reminders.md](docs/reminders.md)); and a form copilot that fills long
+forms one question at a time, then reads the whole form back and sends it only with one
+form-scoped token (and the helper's approval)
+([docs/form-copilot.md](docs/form-copilot.md)).
 
 ## Roadmap ideas from v1
 1. **WhatsApp voice channel**: send a voice note, get the answer back, with the same

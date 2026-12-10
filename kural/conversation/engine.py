@@ -16,6 +16,7 @@ status codes and messages as v1.
 
 from __future__ import annotations
 
+import base64
 import json
 import uuid
 from datetime import timedelta
@@ -25,13 +26,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kural.api import dialogs
 from kural.api import guardian_service as gs
-from kural.api.guard_service import guard_binding, guard_helper_view, hashes_match
+from kural.api.guard_service import guard_binding, guard_helper_view, guard_scope, hashes_match
 from kural.api.routers.files import challenge_urls, signed_path
 from kural.api.state import AppState
 from kural.consent.service import has_current
 from kural.contracts.account import CancelResult
 from kural.contracts.common import Bilingual
 from kural.contracts.events import RunEvent
+from kural.contracts.form import FormView
 from kural.contracts.run import ConfirmRequest, StartRunRequest, StartRunResponse
 from kural.core.errors import KuralError, PolicyError
 from kural.core.i18n import t
@@ -40,14 +42,17 @@ from kural.db.models import Run
 from kural.dialog.engine import Context as DialogContext
 from kural.dialog.engine import Dialog
 from kural.executor.channels import (
+    RUN_FILE_FIELD,
     RedisChannels,
     k_cancel,
     k_confirm_tries,
     k_decline,
+    k_file,
     k_pending,
     k_secret,
     k_token,
 )
+from kural.forms import service as forms
 from kural.guard.allowlist import read_allowlist
 from kural.guard.confirm import MAX_SILENCES, MAX_UNCLEAR, classify
 from kural.guard.policy import check_rate
@@ -180,6 +185,8 @@ async def start(
             say=out.say,
         )
     await dialogs.drop(st, uid, dialog_id)
+    if out.status == "form" and out.skill_id is not None:
+        return await start_form(st, s, user_id, out.skill_id, body.lang)
     if out.status != "started":
         return StartRunResponse(status=out.status, say=out.say)
     assert out.skill_id is not None and out.run_slots is not None
@@ -199,6 +206,72 @@ async def start(
     await st.audit.append("user", "run.requested", {"skill_id": out.skill_id}, run_id=str(run.id))
     st.dispatcher.dispatch(str(run.id))
     return StartRunResponse(status="started", run_id=str(run.id), skill_id=out.skill_id)
+
+
+async def open_form(
+    st: AppState, s: AsyncSession, user_id: uuid.UUID, skill_id: str, lang: str
+) -> FormView:
+    """Start a form (or carry on its open draft): the copilot asks every field."""
+    if not await has_current(s, user_id):
+        raise ConversationError(403, "consent required")
+    if not await st.limiter.hit(
+        f"forms:{user_id}", limit=st.settings.forms_per_hour, window_s=3600
+    ):
+        raise ConversationError(429, "too many forms")
+    try:
+        return await forms.start(st, s, user_id, skill_id, lang)
+    except forms.FormError as e:
+        raise ConversationError(e.status, e.code) from e
+
+
+async def start_form(
+    st: AppState, s: AsyncSession, user_id: uuid.UUID, skill_id: str, lang: str
+) -> StartRunResponse:
+    """The planner picked a form skill (any channel)."""
+    try:
+        view = await open_form(st, s, user_id, skill_id, lang)
+    except ConversationError as e:
+        if e.status == 429:
+            return StartRunResponse(status="busy", say=t("dialog.busy"))
+        raise
+    return StartRunResponse(status="form", form_id=view.id, skill_id=skill_id, say=view.say)
+
+
+async def submit_form(st: AppState, s: AsyncSession, user_id: uuid.UUID, form_id: str) -> str:
+    """The user said "ready": the checked answers become a run, created exactly as any
+    other. Nothing is sent here: the executor fills the page, and at the submit step
+    the Guard reads the WHOLE form back and mints one form-scoped token on the user's
+    yes (and the helper's, if the form needs it). Returns the run id."""
+    if not await has_current(s, user_id):
+        raise ConversationError(403, "consent required")
+    try:
+        claimed = await forms.claim(st, s, user_id, form_id)
+    except forms.FormError as e:
+        raise ConversationError(e.status, e.code) from e
+    try:
+        await check_rate(st.limiter, str(user_id), claimed.skill.domain_allowlist[0])
+    except PolicyError as e:
+        raise ConversationError(429, "rate limited") from e
+    run = Run(
+        user_id=user_id,
+        skill_id=claimed.skill.id,
+        lang=claimed.row.lang,
+        slots_ciphertext=st.cipher.encrypt("run_slots", json.dumps(claimed.slots)),
+    )
+    s.add(run)
+    await s.flush()
+    ttl = st.settings.form_attachment_hours * 3600
+    for slot, data in claimed.files.items():
+        # Re-encrypted under the run's key name: only this run's executor reads it, once.
+        ct = st.cipher.encrypt(RUN_FILE_FIELD, base64.b64encode(data).decode())
+        await st.redis.set(k_file(str(run.id), slot), ct, ex=ttl)
+    await forms.consumed(st, s, claimed, run.id)
+    await s.commit()
+    await st.audit.append(
+        "user", "run.requested", {"skill_id": claimed.skill.id, "form": True}, run_id=str(run.id)
+    )
+    st.dispatcher.dispatch(str(run.id))
+    return str(run.id)
 
 
 async def pending(st: AppState, run_id: str, step_id: str, kind: str) -> dict[str, Any]:
@@ -269,6 +342,7 @@ async def confirm(
     if st.minter is None:
         raise ConversationError(503, "guard key not loaded")
     guard_hash, read_back = await guard_check(st, s, run, step_id, rec)
+    scope = await guard_scope(st, s, run, step_id, rec)
     TOKENS_MINTED.labels("user").inc()
     tok = st.minter.mint(
         user_id=str(user_id),
@@ -278,6 +352,7 @@ async def confirm(
         skill_version=rec["skill_version"],
         values_hash=guard_hash,  # the Guard's own hash, never the executor's claim
         kind="user",
+        scope=scope,
     )
     await st.redis.set(k_token(run_id, step_id, "user"), tok, ex=st.settings.token_ttl_s)
     await st.audit.append(

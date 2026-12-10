@@ -23,6 +23,7 @@ from kural.db.models import (
     DeletionJob,
     Device,
     DocumentRow,
+    FormSessionRow,
     Guardian,
     GuardianRequest,
     OtpAttempt,
@@ -83,6 +84,8 @@ async def erase_user(s: AsyncSession, job_id: uuid.UUID, now: datetime) -> dict[
         "reminder_settings", delete(ReminderSettingsRow).where(ReminderSettingsRow.user_id == uid)
     )
     await rm("safe_words", delete(SafeWordRow).where(SafeWordRow.user_id == uid))
+    # Form drafts hold answers (encrypted); attachments in Redis expire within a day.
+    await rm("form_sessions", delete(FormSessionRow).where(FormSessionRow.user_id == uid))
     if user is not None and user.login_phone_hash:
         await rm("otp", delete(OtpAttempt).where(OtpAttempt.contact_hash == user.login_phone_hash))
     await rm(

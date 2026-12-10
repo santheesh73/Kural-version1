@@ -128,6 +128,25 @@ sequenceDiagram
     Note over U,E: On a phone call after the PIN, DTMF 1 → "yes" → engine.confirm → token
 ```
 
+### Form copilot (v2 Phase 7)
+One question at a time, then one form-scoped token over every answer. Details:
+[form-copilot.md](form-copilot.md).
+
+```mermaid
+flowchart LR
+    U[User: app / WhatsApp / phone] --> SES[conversation]
+    SES -- planner picked a form skill --> F[kural.forms<br/>copilot + drafts]
+    F -- answers, encrypted --> DB[(form_sessions)]
+    F -- file, scanned, encrypted, ≤ 24 h --> R[(Redis)]
+    F -- "ready": checked answers --> ENG[engine.submit_form]
+    ENG -- run + file for this run only --> X[Executor]
+    X -- fill, upload from memory, continue --> SITE[official site]
+    X -- pending: form values_hash --> G[Guard]
+    G -- whole-form read-back --> U
+    G -- user + helper tokens, scope form --> X
+    X -- submit --> SITE
+```
+
 ### Guardian approval (irreversible)
 Executor requires `["user","guardian"]` tokens. After the user's yes, the API's guardian
 service sends the paired helper a signed, single-use, 5-minute link by Web Push (or

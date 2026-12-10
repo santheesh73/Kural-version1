@@ -16,6 +16,7 @@ from kural.db.models import Run
 from kural.guard.allowlist import read_allowlist
 from kural.guard.binding import binding, bound_slots
 from kural.guard.readback import helper_summary
+from kural.guard.values import TokenScope, token_scope
 from kural.profile.service import resolve_slots
 from kural.skills.repository import latest_published
 
@@ -61,6 +62,14 @@ async def guard_helper_view(
     skill, values = await _resolve(st, s, run, step_id, rec)
     vh, _ = binding(skill, step_id, values)
     return vh, helper_summary(skill, values)
+
+
+async def guard_scope(
+    st: AppState, s: AsyncSession, run: Run, step_id: str, rec: dict[str, Any]
+) -> TokenScope:
+    """The token's scope, from the published skill (never the executor's record)."""
+    skill, _ = await _resolve(st, s, run, step_id, rec)
+    return token_scope(skill, step_id)
 
 
 def hashes_match(guard_hash: str, executor_hash: object) -> bool:
