@@ -216,6 +216,15 @@ I'll build unless you say otherwise. Nothing here blocks Phases 0–2.
   also raise if called.
 - A network-blocking test harness. `docs/local-mode.md` with hardware tiers and
   measured latency (D8).
+- **As built:** `kural/core/profile.py` (self-check + `egress_client` guard, used by every
+  provider and notification client); `/readyz` shows the profile and providers; an
+  `ollama` compose service (profile `local`, internal network, models pulled
+  beforehand); `scripts/bench_local.py` (`make bench-local`); the `local` eval with a
+  socket-level network-blocking harness. No migration. D8: the model hosts aren't
+  reachable from the build environment, so only the CPU tier for OCR and the keyword
+  planner is measured; the Ollama and AI4Bharat rows are left for `make bench-local`.
+  In the local profile, helper approvals and reminders can't be delivered (push and
+  WhatsApp are cloud) and expire.
 
 ### Phase 11 — Evals, hardening and docs
 - All suites, plus per-channel latency (PWA < 1.5 s, WhatsApp < 6 s, phone < 2 s to

@@ -110,6 +110,15 @@ def otp_limits(settings: Settings) -> OtpLimits:
     )
 
 
+def _push_allowed(settings: Settings) -> bool:
+    # Browsers' push services are cloud services: never in the local profile.
+    return bool(
+        settings.vapid_private_key
+        and settings.vapid_public_key
+        and settings.kural_profile != "local"
+    )
+
+
 def build_notifier(settings: Settings) -> Notifier:
     """Fake outbox only in dev/test; anywhere else always the real channels (a missing
     credential just disables that channel, and approvals then expire: fail closed)."""
@@ -119,7 +128,7 @@ def build_notifier(settings: Settings) -> Notifier:
         WebPushNotifier(
             settings.vapid_private_key, settings.vapid_public_key, settings.vapid_subject
         )
-        if settings.vapid_private_key and settings.vapid_public_key
+        if _push_allowed(settings)
         else None
     )
     wa = (
@@ -135,7 +144,7 @@ def build_notifier(settings: Settings) -> Notifier:
 def build_reminder_push(settings: Settings) -> Notifier | None:
     if settings.guardian_notifier == "fake" and settings.is_dev:
         return FakeNotifier()
-    if settings.vapid_private_key and settings.vapid_public_key:
+    if _push_allowed(settings):
         return WebPushNotifier(
             settings.vapid_private_key, settings.vapid_public_key, settings.vapid_subject
         )

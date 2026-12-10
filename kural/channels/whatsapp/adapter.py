@@ -28,6 +28,7 @@ from kural.channels.identity import ref_hash
 from kural.channels.whatsapp import media
 from kural.channels.whatsapp.webhook import parse
 from kural.contracts.channel import Capabilities, ChannelMessage, ChannelName
+from kural.core.profile import egress_client
 
 log = logging.getLogger("kural.channels.whatsapp")
 
@@ -65,7 +66,7 @@ class WhatsAppAdapter:
 
     def _http(self) -> httpx.AsyncClient:
         if self.client is None:
-            self.client = httpx.AsyncClient(timeout=self.timeout_s, follow_redirects=False)
+            self.client = egress_client(timeout=self.timeout_s, follow_redirects=False)
         return self.client
 
     def _auth(self) -> dict[str, str]:

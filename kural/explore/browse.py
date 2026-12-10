@@ -160,6 +160,8 @@ async def read_only_page(
 
         expected: list[str] = []
         hosts = _host_map(host_rules)
+        # Not egress_client: this is target-site traffic (registry sites only), which the
+        # local profile allows too; it goes through the same egress proxy as the browser.
         client = httpx.AsyncClient(
             proxy=proxy_url or None, follow_redirects=False, timeout=timeout_ms / 1000
         )

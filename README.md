@@ -89,7 +89,10 @@ translation review ([docs/forge-community.md](docs/forge-community.md)); and a
 read-only explore mode that, with the user's yes, reads dates and amounts from a signed
 list of official sites without ever filling or sending anything
 ([docs/explore-mode.md](docs/explore-mode.md)), with accessibility reports for pages
-Kural struggles with ([docs/a11y-reports.md](docs/a11y-reports.md)).
+Kural struggles with ([docs/a11y-reports.md](docs/a11y-reports.md)); and a local-only
+mode (`KURAL_PROFILE=local`) where speech, the planner and OCR run on the machine and
+start-up fails if anything would call a cloud service
+([docs/local-mode.md](docs/local-mode.md)).
 
 ## Roadmap ideas from v1
 1. **WhatsApp voice channel**: send a voice note, get the answer back, with the same

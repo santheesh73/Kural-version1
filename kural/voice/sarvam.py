@@ -21,6 +21,7 @@ from typing import Any
 import httpx
 
 from kural.core.observability import VOICE_SECONDS
+from kural.core.profile import egress_client
 from kural.voice.interfaces import (
     MAX_TTS_CHARS,
     Lang,
@@ -41,7 +42,7 @@ MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 def _client(base_url: str, key: str, timeout_s: float, transport: Any = None) -> httpx.AsyncClient:
     if not key:
         raise VoiceError("sarvam key not configured")
-    return httpx.AsyncClient(
+    return egress_client(
         base_url=base_url,
         headers={KEY_HEADER: key},
         timeout=timeout_s,

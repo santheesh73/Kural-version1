@@ -16,6 +16,7 @@ const SUITES = [
   "forms",
   "forge",
   "explore",
+  "local",
 ] as const;
 
 const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
@@ -100,6 +101,14 @@ function headline(e: EvalRunRow): [string, string][] {
         ["False alarms on clean pages (bar: 0)", String(m.false_alarms ?? "—")],
         ["Risky edits not flagged (bar: 0)", String(m.risk_missed ?? "—")],
         ["Role checks allowed wrongly (bar: 0)", String(m.role_violations ?? "—")],
+      ];
+    case "local":
+      return [
+        ["Connections outside this machine (bar: 0)", String(m.outside_connections ?? "—")],
+        ["Name lookups outside this machine (bar: 0)", String(m.outside_lookups ?? "—")],
+        ["Practice flows the local way", String(m.flows_ok ?? "—")],
+        ["Cloud configurations refused at start", String(m.cloud_configs_refused ?? "—")],
+        ["Cloud calls blocked", String(m.cloud_calls_blocked ?? "—")],
       ];
     case "explore":
       return [

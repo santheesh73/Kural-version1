@@ -677,3 +677,27 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
 - **Docs**: explore-mode.md and a11y-reports.md (new), api.md, architecture.md,
   CLAUDE.md, security controls 146–153, threat model, privacy and consent, v2-plan.md
   (as built), README.
+
+## v2 Phase 10 — Local-only mode
+
+- **Profile** (`KURAL_PROFILE=local`, `kural/core/profile.py`): a start-up self-check in
+  the API and the worker lists every provider and refuses to start if any is a cloud
+  service (Sarvam, a hosted or Anthropic planner, WhatsApp, Twilio, Exotel). Every
+  provider and notification HTTP client now comes from `egress_client`, which in the
+  local profile refuses a non-local host before connecting. No push sender is built in
+  local (browser push services are cloud), so helper approvals and reminders expire
+  instead of being delivered.
+- **`/readyz`** reports `profile` and `providers`.
+- **Compose**: an `ollama` service and `voice-local` under the `local` profile, internal
+  network only, models pulled beforehand.
+- **Benchmark**: `scripts/bench_local.py` (`make bench-local`) times planner, STT, TTS
+  and OCR with the configured providers after the same self-check. CPU tier measured
+  (Tesseract letter p50 274 ms, PDF text 102 ms, keyword planner < 1 ms); Ollama and
+  AI4Bharat rows left for the target machine (D8: model hosts not reachable here).
+- **Evals**: new `local` suite with a socket-level harness that blocks and records every
+  outside connection and DNS lookup: the five practice flows end to end, the document
+  suite, 6 cloud configurations refused and 4 cloud adapters blocked; 0 outside
+  connections, 0 outside lookups.
+- **Tests**: `tests/unit/test_local_profile.py` (28).
+- **Docs**: local-mode.md (new), CLAUDE.md, api.md, evals.md, security controls
+  154–156, threat model, v2-plan.md (as built), README, `.env.example`.
