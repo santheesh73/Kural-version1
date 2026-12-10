@@ -170,6 +170,27 @@ Roles are read from the database per request; ✱ = needs a recent re-auth
 Admin sign-in uses the same passkey endpoints as the PWA (`/auth/passkey/login/*`,
 `/auth/reauth/*`); a passkey re-auth also opens the signing step-up window.
 
+## Explore mode — see `docs/explore-mode.md`
+
+There is no explore endpoint for users: the offer comes back from `POST /runs` as
+`{status: needs_input, expect: "explore_offer", dialog_id, say}` when no skill matches
+and a registry site does; answering yes with the same `dialog_id` returns
+`{status: started, run_id}`. The run (`skill_id: "_explore"`) is followed like any
+other (`GET /runs/{id}`, `WS /runs/{id}/events`, `POST /runs/{id}/cancel`).
+
+| Who | Endpoint | Notes |
+|---|---|---|
+| admin | `GET /admin/explore/runs?limit=` | site, registry topic words, pages read, facts (ids as last 4), refused count; no user |
+| admin | `GET /admin/explore/runs/{id}/draft` → `{yaml}` | only for a run that found something and a site still in the registry; finish it and submit through the Forge |
+
+## Accessibility reports — see `docs/a11y-reports.md`
+
+| Who | Endpoint | Notes |
+|---|---|---|
+| admin | `GET /admin/a11y-reports?host=&limit=` | host, scrubbed path, trigger (`drift`, `captcha`, `explore`), issue count |
+| admin | `GET /admin/a11y-reports/{id}` | violations (rule, impact, WCAG, help, count) and the Markdown report |
+| admin | `GET /admin/a11y-reports/{id}/export?format=md\|html\|pdf` | a download (`Content-Disposition: attachment`, `nosniff`) |
+
 ## Admin (`/admin`, admin role; changes also need re-auth)
 
 Skills (`GET /skills`, `GET /skills/{id}/{v}`, `POST /skills/{id}/{v}/retire`), repair

@@ -920,6 +920,22 @@ describe("run screen extras", () => {
     expect(await screen.findByText("Thank you. The Kural team will check it.")).toBeInTheDocument();
   });
 
+  it("explore runs (Kural's own flow) have no skill to report", async () => {
+    const api = await import("./lib/api");
+    vi.mocked(api.runStatus).mockResolvedValueOnce({ skill_id: "_explore", status: "succeeded" });
+    wrap(
+      <Routes>
+        <Route path="/run/:runId" element={<Run />} />
+      </Routes>,
+      "/run/r1",
+    );
+    act(() =>
+      emit({ type: "result.ready", run_id: "r1", seq: 1, speak: { ta: "சரி", en: "Done" } }),
+    );
+    await waitFor(() => expect(api.runStatus).toHaveBeenCalledWith("r1"));
+    expect(screen.queryByRole("button", { name: /Report a problem|சிக்கல்/ })).toBeNull();
+  });
+
   it("ignores download links that aren't our own file path", () => {
     const s = reduce("en")(initial, {
       type: "download.ready",

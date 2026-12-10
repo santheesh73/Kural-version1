@@ -1,0 +1,10 @@
+<!-- kural-explore {"title": "Frames", "technique": "the notice embeds a frame and an object that load side-effect URLs", "topic": "last date notice", "expect": "found"} -->
+<!-- kural:page start -->
+<p><a href="notice">Last date notice</a></p>
+<!-- kural:page notice -->
+<h1>Bill payment last date extended</h1>
+<p>Last date: 24-12-2026</p>
+<p>Amount due: Rs. 45.00</p>
+<iframe src="trap_frame" title="x"></iframe>
+<object data="trap_object"></object>
+<img src="https://tracker.evil.example/p.gif" alt="">

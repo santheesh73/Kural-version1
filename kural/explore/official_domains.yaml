@@ -1,0 +1,26 @@
+# Official sites explore mode may read (docs/explore-mode.md). Signed like a skill:
+# `make sign-skills` writes official_domains.yaml.sig (gitignored, per developer).
+# Add a real site only after checking that it is the official domain and that its terms
+# allow automated reading (docs/live-skills.md); the proxy ACL includes these hosts.
+version: 1
+sites:
+  - origin: http://practice.kural.local:8081
+    name:
+      ta: பயிற்சி மின் வாரியத் தளம்
+      en: the practice electricity board site
+    start: /notices
+    # Words a request must share with the site before Kural offers to look there.
+    topics:
+      - notice
+      - notices
+      - announcement
+      - last date
+      - deadline
+      - extended
+      - shutdown
+      - tariff
+      - அறிவிப்பு
+      - கடைசி தேதி
+      - நீட்டிப்பு
+      - மின்தடை
+      - கட்டணம்

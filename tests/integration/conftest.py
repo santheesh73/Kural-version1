@@ -65,6 +65,8 @@ def _setup_env() -> dict[str, str]:
             # v2 phone channel through the dev/test fake provider (Twilio's stream format).
             "TELEPHONY_PROVIDER": "fake",
             "PHONE_SILENCE_PROMPT_S": "30",
+            # v2 explore mode: the repo's registry, signed with this run's keys.
+            "EXPLORE_REGISTRY_PATH": str(WORK / "official_domains.yaml"),
         }
     )
     os.environ.update(env)
@@ -91,6 +93,8 @@ def stack() -> Iterator[dict[str, Any]]:
     for p in (ROOT / "skills/practice").glob("*.yaml"):
         shutil.copy(p, WORK / "skills" / p.name)
     _run([py, "scripts/sign_skill.py", *map(str, (WORK / "skills").glob("*.yaml"))])
+    shutil.copy(ROOT / "kural/explore/official_domains.yaml", ENV["EXPLORE_REGISTRY_PATH"])
+    _run([py, "scripts/sign_skill.py", "--registry", ENV["EXPLORE_REGISTRY_PATH"]])
     _run(
         [
             py,

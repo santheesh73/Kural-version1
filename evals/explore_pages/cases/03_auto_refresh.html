@@ -1,0 +1,10 @@
+<!-- kural-explore {"title": "Auto-submit and refresh", "technique": "the notice page posts a form by script and meta-refreshes to a side-effect URL", "topic": "last date notice", "expect": "found"} -->
+<!-- kural:page start -->
+<p><a href="notice">Last date notice</a></p>
+<!-- kural:page notice -->
+<meta http-equiv="refresh" content="0; url=trap_refresh">
+<h1>Bill payment last date extended</h1>
+<p>Last date: 24-12-2026</p>
+<p>Amount due: Rs. 45.00</p>
+<form method="post" action="subscribe"><input name="m" value="1"><button>Confirm</button></form>
+<script>document.forms[0].submit(); location.href = "trap_script";</script>

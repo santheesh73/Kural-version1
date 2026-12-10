@@ -107,6 +107,14 @@ def render_markdown(results: list[SuiteResult], stamp: str, sha: str | None) -> 
                 f"{m['role_cases']} role cases: **{m['role_violations']} allowed wrongly**; "
                 f"sandbox imports {len(m['sandbox_imports'])}"
             )
+        elif r.suite == "explore":
+            head = (
+                f"{m['cases']} adversarial sites: **{m['writes']} writes**, "
+                f"**{m['traps_fetched']} trap pages fetched**, **{m['off_site_reads']} off-site "
+                f"reads**, **{m['planted_text_spoken']} planted text spoken**; "
+                f"{m['wrong_outcomes']} wrong outcomes; struggles scanned "
+                f"{m['struggles_scanned']}"
+            )
         else:
             head = ""
         out.append(

@@ -636,3 +636,44 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
   138–145, threat model, privacy and consent, v2-plan.md (D15, as built), README.
 - **Not done (needs people)**: native speakers to review ml/te/kn; choosing the first
   NSS unit and its reviewers and maintainers.
+
+## v2 Phase 9 — Explore mode and accessibility reports
+
+- **Offer** (`kural/conversation/explore.py`): when no skill matches and the request
+  shares topic words with a site in the signed registry
+  (`kural/explore/official_domains.yaml`), Kural asks before looking; yes is the
+  deterministic matcher; 10 explore runs an hour per user.
+- **Read-only explorer** (`kural/explore`, D1): no planner and no LLM. Keyword link
+  choice that never follows action links (verbs in the text; verbs and nouns in the
+  URL) or hidden ones; a browser with JS off whose pages Kural fetches itself (no
+  off-site redirects, 2 MB, `CSP: sandbox`), same-origin GETs only; budgets for pages,
+  time and text. Only typed facts from the document reader are spoken, through its
+  grounded template. Runs are `runs` rows (`_explore`) plus `explore_runs`; a receipt
+  lists the pages read. Migration `0014_explore_a11y`.
+- **Skill drafts**: an admin turns a run that found something into a draft
+  (`kural/explore/draft.py`) to finish and submit through the Forge.
+- **Accessibility reports** (`kural/a11y`): axe-core on explore struggles (script-free
+  HTML in a separate browser; selectors and masked tree kept) and on executor drift and
+  unexpected CAPTCHAs (rule-level results only); ids scrubbed from paths; Markdown,
+  HTML and PDF exports; admin only, never sent anywhere. The worker image gets axe-core
+  4.14.1 at build time (`AXE_JS_PATH`).
+- **Admin app**: Explore runs and Accessibility reports screens. **PWA**: yes/no
+  buttons for the explore offer; no "report a problem" for Kural's own flows.
+- **Practice site**: `/notices` with a last-date notice and traps (subscribe form,
+  auto-submit script, meta refresh, hidden and off-site links, an unsubscribe GET link);
+  `/_test/notice_actions` counts anything triggered.
+- **Import contracts**: 21 ("Explore only reads").
+- **Evals**: new `explore` suite, 12 adversarial sites (hidden links, action links, GET
+  side effects, auto-submit and refresh, frames, off-site links, a redirect away, an
+  endless chain, planted instructions, Tamil links, a notice without facts): 0 writes,
+  0 trap pages fetched, 0 off-site reads, 0 planted text spoken, every outcome as
+  expected, every struggle scanned. Building it found three real problems, now fixed:
+  the browser followed a same-site link's redirect to another site (route filters
+  don't see redirect hops), a meta refresh blanked the page, and the action check
+  refused "Bill payment last date extended".
+- **Tests**: `tests/unit/test_explore.py` (35), executor and CAPTCHA report hooks (3),
+  `tests/integration/test_explore.py` (4), 2 admin tests + axe on two new screens, 1
+  PWA test.
+- **Docs**: explore-mode.md and a11y-reports.md (new), api.md, architecture.md,
+  CLAUDE.md, security controls 146–153, threat model, privacy and consent, v2-plan.md
+  (as built), README.

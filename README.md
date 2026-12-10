@@ -58,7 +58,7 @@ REST + WebSocket. See [docs/architecture.md](docs/architecture.md),
 | Skills | [format](docs/skill-format.md), [authoring](docs/skill-authoring.md), [Forge, review and repair](docs/skill-forge.md), [community Forge](docs/forge-community.md), [live skills](docs/live-skills.md) |
 | People | [accessibility](docs/accessibility.md), [guardian](docs/guardian.md), [user-study kit](evals/user_study/README.md) |
 | Quality | [evals and latest results](docs/evals.md), [progress](docs/progress.md) |
-| v2 | [baseline audit](docs/v2-baseline.md), [plan and decisions](docs/v2-plan.md), [channels](docs/channels.md), [languages](docs/languages.md), [document reader](docs/document-reader.md) |
+| v2 | [baseline audit](docs/v2-baseline.md), [plan and decisions](docs/v2-plan.md), [channels](docs/channels.md), [languages](docs/languages.md), [document reader](docs/document-reader.md), [explore mode](docs/explore-mode.md), [accessibility reports](docs/a11y-reports.md) |
 
 ## Before real users
 1. One real TNPDCL lookup to finish its result page; real university/college targets.
@@ -85,7 +85,11 @@ form-scoped token (and the helper's approval)
 ([docs/form-copilot.md](docs/form-copilot.md)); and a community Skill Forge where
 volunteers submit skills that are scanned for personal data, tested in a sealed sandbox,
 reviewed by someone else and signed by a maintainer with a passkey, plus native-speaker
-translation review ([docs/forge-community.md](docs/forge-community.md)).
+translation review ([docs/forge-community.md](docs/forge-community.md)); and a
+read-only explore mode that, with the user's yes, reads dates and amounts from a signed
+list of official sites without ever filling or sending anything
+([docs/explore-mode.md](docs/explore-mode.md)), with accessibility reports for pages
+Kural struggles with ([docs/a11y-reports.md](docs/a11y-reports.md)).
 
 ## Roadmap ideas from v1
 1. **WhatsApp voice channel**: send a voice note, get the answer back, with the same

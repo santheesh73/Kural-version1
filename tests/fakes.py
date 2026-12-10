@@ -65,6 +65,7 @@ class FakeDriver:
         self.slow_s = slow_s
         self.screenshots: list[list[Any]] = []
         self.aria = ""
+        self.axe_result: list | None = None
         # CAPTCHA challenge media (None = that kind isn't on the page).
         self.captcha_png: bytes | None = b"\x89PNG\r\n\x1a\nfake-captcha"
         self.captcha_wav: bytes | None = None
@@ -112,6 +113,9 @@ class FakeDriver:
 
     async def snapshot(self):
         return self.aria
+
+    async def axe(self):
+        return self.axe_result
 
     async def element_image(self, loc, timeout_ms):
         self.calls.append(("element_image", loc, None))

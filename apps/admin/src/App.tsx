@@ -9,6 +9,8 @@ import { Community } from "./screens/Community";
 import { Members } from "./screens/Members";
 import { Reports } from "./screens/Reports";
 import { Translations } from "./screens/Translations";
+import { Explore } from "./screens/Explore";
+import { Accessibility } from "./screens/Accessibility";
 import { SignIn } from "./SignIn";
 import { signedIn } from "./api";
 
@@ -21,6 +23,8 @@ const VIEWS = {
   reports: ["Reports", Reports],
   members: ["Members", Members],
   repair: ["Repair queue", Repair],
+  explore: ["Explore runs", Explore],
+  a11y: ["Accessibility reports", Accessibility],
   health: ["Skill health", HealthScreen],
   evals: ["Evals", Evals],
 } as const;

@@ -20,7 +20,7 @@ Guard, bound to the exact values typed (`values_hash`). Irreversible steps need 
 
 ## Layout
 `kural/{core,contracts,db,api,auth,voice,planner,guard,crypto,audit,skills,executor,
-repair,forge,guardian,receipts,conversation,channels,documents,reminders,forms}`, `skills/` (YAML; `.sig` generated per-developer, gitignored; `skills/live/` = review-only
+repair,forge,guardian,receipts,conversation,channels,documents,reminders,forms,explore,a11y}`, `skills/` (YAML; `.sig` generated per-developer, gitignored; `skills/live/` = review-only
 live skills, templates, fixtures),
 `practice_site/` (fake bill site with a hidden prompt-injection string), `apps/pwa`,
 `apps/admin`, `e2e/`, `evals/` (injection pages, drift fuzzer, dialect set, latency, leak
@@ -106,6 +106,15 @@ Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if neede
   on their own fixture pages, served from memory: no proxy, no other host, no keys, and
   a verifier whose private key was discarded, so a write can never happen. Keep it
   importing no publishing, minting, planner or API code (import contract).
+- Explore mode (`kural/explore`) only opens and reads registry sites: no LLM, no
+  locator actions, no tokens (import contract "Explore only reads"). The registry is
+  signed (`sign_registry`, never a skill signature); pages are fetched by Kural (no
+  off-site redirects, CSP `sandbox`), JS off, same-origin GETs only; links that act are
+  never followed; only typed, grounded facts are spoken. A run becomes a skill only
+  through the Forge.
+- Accessibility reports (`kural/a11y`) hold no personal data: from the executor only
+  rule-level axe results and a scrubbed path; selectors and the masked tree only from
+  explore's public pages. Kural never sends a report anywhere.
 - Forge fixtures and test values must pass `kural/forge/pii.py`; findings are shown as
   last 4 only. Reports take a fixed reason, never free text.
 - Repair/Forge input (drift snapshots, recordings) is untrusted page data: masked at

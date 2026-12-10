@@ -425,3 +425,46 @@ export const reviewTranslation = (
 ) => post<null>(`/forge/translations/${lang}/reviews`, b);
 export const exportTranslations = (lang: Lang) =>
   call<Record<string, unknown>>(`/forge/translations/${lang}/export`);
+
+// ---- explore runs and accessibility reports (docs/explore-mode.md, docs/a11y-reports.md)
+export interface ExploreRunRow {
+  id: string;
+  origin: string;
+  topics: string[];
+  status: string;
+  steps: { path: string; via: string }[];
+  facts: { name: string; type: string; value: string }[];
+  refused: number;
+  report_id: string | null;
+  created_at: string;
+}
+export interface A11yRow {
+  id: string;
+  host: string;
+  url_path: string;
+  trigger: string;
+  skill_id: string | null;
+  axe_ran: boolean;
+  issues: number;
+  created_at: string;
+}
+export interface A11yViolation {
+  rule: string;
+  impact: string;
+  wcag: string[];
+  help: string;
+  help_url: string;
+  count: number;
+}
+export interface A11yDetail extends Omit<A11yRow, "issues"> {
+  violations: A11yViolation[];
+  markdown: string;
+}
+const rep = (id: string) => `/admin/a11y-reports/${encodeURIComponent(id)}`;
+export const getExploreRuns = () => call<ExploreRunRow[]>("/admin/explore/runs");
+export const getExploreDraft = (id: string) =>
+  call<{ yaml: string }>(`/admin/explore/runs/${encodeURIComponent(id)}/draft`);
+export const getA11yReports = () => call<A11yRow[]>("/admin/a11y-reports");
+export const getA11yReport = (id: string) => call<A11yDetail>(rep(id));
+export const exportA11yReport = (id: string, format: "md" | "html" | "pdf") =>
+  call<Blob>(`${rep(id)}/export?format=${format}`, undefined, "blob");

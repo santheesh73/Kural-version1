@@ -19,7 +19,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from kural.audit.chain import AuditSink
 from kural.contracts.common import Bilingual
@@ -53,6 +53,9 @@ Outcome = Literal["succeeded", "blocked", "failed", "cancelled"]
 SECRET_MASK = "••••"  # noqa: S105 — a display mask, not a credential
 # (step_id, reason, masked evidence) -> None. Evidence: masked ARIA snapshot + URL path.
 RepairHook = Callable[[str, str, dict[str, object]], Awaitable[None]]
+# (trigger, step_id, cleaned axe violations or None, masked evidence) -> None: an
+# accessibility report for the site owner (docs/a11y-reports.md). Best effort.
+A11yHook = Callable[[str, str, list[dict[str, Any]] | None, dict[str, object]], Awaitable[None]]
 # (bytes, content_type, purpose) -> opaque ref. The engine never stores files itself.
 StoreHook = Callable[[bytes, str, str], Awaitable[str]]
 
@@ -136,6 +139,7 @@ class StepEngine:
         audit: AuditSink,
         cfg: EngineConfig,
         repair: RepairHook | None = None,
+        a11y: A11yHook | None = None,
         store: StoreHook | None = None,
     ) -> None:
         self.skill = skill
@@ -146,6 +150,7 @@ class StepEngine:
         self.audit = audit
         self.cfg = cfg
         self.repair = repair
+        self.a11y = a11y
         self.store = store
         self._typed_locators: list[Locator] = []  # every field we typed into (for masking)
         self.typed: dict[str, str] = {}  # slot -> value actually typed into the page
@@ -336,6 +341,8 @@ class StepEngine:
 
     async def _handoff(self, reason: str, step_id: str) -> RunResult:
         await self._evidence("handoff")
+        if reason == "captcha":
+            await self._a11y_report("captcha", step_id)
         say = t("run.sent_unconfirmed") if self._sent else CAPTCHA_HANDOFF
         await self._emit("handoff.required", step_id=step_id, reason=reason, speak=say)
         await self._audit("run.handoff", {"reason": reason, "step_id": step_id})
@@ -357,10 +364,22 @@ class StepEngine:
             "url_path": url_path(self.d.current_url()),
         }
 
+    async def _a11y_report(self, trigger: str, step_id: str) -> None:
+        """Run axe where Kural struggled and hand the cleaned result on. Never fatal and
+        never changes the outcome: a report is for the site owner, not for this run."""
+        if self.a11y is None:
+            return
+        try:
+            violations = await self.d.axe()
+            await self.a11y(trigger, step_id, violations, await self._drift_evidence())
+        except Exception as e:  # best effort
+            log.warning("a11y report failed: %s", type(e).__name__)
+
     async def _post_failed(self, step: Step, reason: str) -> RunResult:
         await self._evidence("drift")
         if self.repair:
             await self.repair(step.id, reason, await self._drift_evidence())
+        await self._a11y_report("drift", step.id)
         if step.risk != Risk.READ:
             return await self._block(reason, step.id)
         return await self._fail(reason, step.id)

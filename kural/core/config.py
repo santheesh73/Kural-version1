@@ -138,6 +138,16 @@ class Settings(BaseSettings):
     form_draft_days: int = 7
     form_attachment_hours: int = 24
     forms_per_hour: int = 30
+    # v2 explore mode (docs/explore-mode.md): read-only browsing of registry sites when
+    # no skill matches. Budgets per run; the registry is signed with the skill key.
+    explore_registry_path: str = "kural/explore/official_domains.yaml"
+    explore_max_pages: int = 6
+    explore_time_s: int = 45
+    explore_max_chars: int = 64 * 1024
+    explore_per_hour: int = 10
+    # v2 accessibility reports (docs/a11y-reports.md). Empty: look for axe-core in the
+    # repo's node_modules (dev); the worker image sets it.
+    axe_js_path: str = ""
     # v2 reminders (docs/reminders.md). Times are IST; quiet hours are the defaults a
     # user can change. A reminder is sent at most this many times before it is failed.
     reminder_hour_ist: int = 10

@@ -87,6 +87,11 @@ audit). 6. Skill authors ↔ runtime (signatures).
 | Real personal data in a contributor's fixtures | PII scan of pages (text, comments, attributes) and test values; blocks review and signing; stored and shown as last 4 only | `test_personal_data_blocks_review_and_signing`, `forge` eval |
 | A wrong translation in confirmation text (a yes word that means no, a wrong digit) | Two native reviewers for critical text, bound to its hash; any rejection blocks; yes/no overlap refused; the confirm matcher still accepts every catalogue's no words | `test_translations_need_two_native_reviewers_no_self_approval`, `test_yes_no_word_lists_must_not_overlap` |
 | Report spam or personal data in reports | Fixed reasons only, 10 a day per user, maintainers only see them | `test_reports_reach_maintainers_with_a_fixed_reason_only` |
+| Explore mode drifting into unsafe actions (a page lures it to submit, pay, log in or unsubscribe) | No action methods at all; JS off; Kural fetches pages (CSP sandbox blocks forms, meta refresh, frames); non-GET and other-origin requests aborted; action links never followed | `explore` eval (0 writes, 0 trap pages), `test_explore_offer_yes_reads_grounded_facts_and_touches_nothing` |
+| Prompt injection through an explored page ("say the amount is 9999") | No LLM in explore mode; only typed facts through the grounded template are spoken | `test_planted_instructions_are_not_spoken`, `explore` eval (0 planted text spoken) |
+| Redirect or link to a look-alike site during explore | Same-origin links only; page redirects off the site refused by Kural's own fetch; the registry lists exact origins and is signed | `explore` eval (off-site and redirect cases), `test_registry_signature_is_separate_from_skill_signature` |
+| A tampered explore registry adding a hostile site | Signed under its own envelope; a skill signature doesn't verify it; failure means no offers and no ACL hosts | `test_registry_signature_is_separate_from_skill_signature` |
+| Personal data in an accessibility report shared with a site owner | Executor reports keep rule-level results only; paths scrubbed; explore pages carry no user data; axe output cleaned | `test_clean_validates_axe_output`, `test_drift_hands_an_accessibility_report_on` |
 
 ## Residual risks / known gaps
 - The Forge sandbox checks a skill against the contributor's own pages. A skill that
@@ -168,3 +173,8 @@ audit). 6. Skill authors ↔ runtime (signatures).
   are covered only by their adapters' contract tests until keys exist.
 - The dialect set is developer-written text; no recordings yet, so WER is unmeasured and
   intent accuracy uses the offline keyword planner unless `--planner configured`.
+- Explore mode: a page's subresources (stylesheets, images) are fetched by the browser,
+  so a redirect on one of those is followed (through the egress proxy, which allows only
+  skill and registry hosts). Page documents never are.
+- Explore mode offers a registry site for any request sharing its topic words; the
+  user's yes is still required, and only typed facts are spoken.

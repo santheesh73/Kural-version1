@@ -647,3 +647,40 @@ class TranslationReview(Base):
     reviewer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
     verdict: Mapped[str] = mapped_column(String(8))  # approve | reject | suggest
     created_at: Mapped[datetime] = _ts()
+
+
+class ExploreRun(Base):
+    """A read-only explore run (v2 Phase 9) attached to a ``runs`` row whose skill_id is
+    ``_explore``. Holds only registry vocabulary (never the request), the path of each
+    page read and the link text followed (public page text), and the typed facts with
+    ids masked to their last 4."""
+
+    __tablename__ = "explore_runs"
+    id: Mapped[uuid.UUID] = _pk()
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("runs.id"), unique=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
+    origin: Mapped[str] = mapped_column(String(260))
+    topics: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    # queued -> running -> found | not_found | refused | failed | cancelled
+    status: Mapped[str] = mapped_column(String(16), default="queued", index=True)
+    steps: Mapped[list[dict[str, str]]] = mapped_column(JSONB, default=list)
+    facts: Mapped[list[dict[str, str]]] = mapped_column(JSONB, default=list)
+    refused: Mapped[list[dict[str, str]]] = mapped_column(JSONB, default=list)
+    report_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("a11y_reports.id"))
+    created_at: Mapped[datetime] = _ts()
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class A11yReport(Base):
+    """An accessibility audit of a page Kural struggled with (no personal data)."""
+
+    __tablename__ = "a11y_reports"
+    id: Mapped[uuid.UUID] = _pk()
+    host: Mapped[str] = mapped_column(String(253), index=True)
+    url_path: Mapped[str] = mapped_column(String(200))
+    trigger: Mapped[str] = mapped_column(String(16))  # drift | captcha | explore
+    skill_id: Mapped[str | None] = mapped_column(String(64))
+    violations: Mapped[list[dict[str, object]]] = mapped_column(JSONB, default=list)
+    snapshot: Mapped[str] = mapped_column(Text, default="")
+    axe_ran: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _ts()

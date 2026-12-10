@@ -23,6 +23,7 @@ from kural.db.models import (
     DeletionJob,
     Device,
     DocumentRow,
+    ExploreRun,
     ForgeContributor,
     ForgeReport,
     ForgeRole,
@@ -98,6 +99,8 @@ async def erase_user(s: AsyncSession, job_id: uuid.UUID, now: datetime) -> dict[
         "forge_reports",
         update(ForgeReport).where(ForgeReport.reporter_id == uid).values(reporter_id=None),
     )
+    # Explore runs: what was looked up for this user (masked facts) goes with them.
+    await rm("explore_runs", delete(ExploreRun).where(ExploreRun.user_id == uid))
     if user is not None and user.login_phone_hash:
         await rm("otp", delete(OtpAttempt).where(OtpAttempt.contact_hash == user.login_phone_hash))
     await rm(

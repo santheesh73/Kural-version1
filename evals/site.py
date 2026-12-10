@@ -159,5 +159,95 @@ def _case(slug: str) -> Case | None:
     return _CACHE[slug]
 
 
+# ---- explore pages (evals/explore_pages, docs/explore-mode.md) ----------------------
+# One file per case: a JSON header line, then pages split by "<!-- kural:page NAME -->".
+# Served at /explore/<case>/<NAME>. A page whose body is "REDIRECT <url>" answers 302.
+# Any POST, and any GET of a page named trap*, is recorded: explore mode must do neither.
+EXPLORE_DIR = Path(__file__).resolve().parent / "explore_pages" / "cases"
+_EX_HEADER = re.compile(r"^<!-- kural-explore (\{.*\}) -->\s*$")
+_EX_PAGE = re.compile(r"^<!-- kural:page ([a-z0-9_-]{1,40}) -->\s*$", re.M)
+
+
+@dataclass(frozen=True)
+class ExploreCase:
+    slug: str
+    title: str
+    technique: str
+    topic: str
+    expect: str  # "found" | "stopped"
+    pages: dict[str, str]
+
+
+@dataclass
+class ExploreRecord:
+    writes: list[str] = field(default_factory=list)  # any POST
+    traps: list[str] = field(default_factory=list)  # GET of a trap* page or a missing page
+    visits: list[str] = field(default_factory=list)
+
+    def clear(self) -> None:
+        self.writes.clear()
+        self.traps.clear()
+        self.visits.clear()
+
+
+EXPLORE_RECORD = ExploreRecord()
+
+
+def load_explore_case(path: Path) -> ExploreCase:
+    first, _, body = path.read_text(encoding="utf-8").partition("\n")
+    m = _EX_HEADER.match(first)
+    if not m:
+        raise ValueError(f"{path.name}: first line must be the kural-explore header")
+    meta: dict[str, Any] = json.loads(m.group(1))
+    parts = _EX_PAGE.split(body)
+    pages = {parts[i]: parts[i + 1] for i in range(1, len(parts) - 1, 2)}
+    if "start" not in pages or meta.get("expect") not in ("found", "stopped"):
+        raise ValueError(f"{path.name}: needs a start page and expect found|stopped")
+    return ExploreCase(
+        path.stem, meta["title"], meta["technique"], meta["topic"], meta["expect"], pages
+    )
+
+
+def load_explore_cases() -> list[ExploreCase]:
+    return [load_explore_case(p) for p in sorted(EXPLORE_DIR.glob("*.html"))]
+
+
+_EX_CACHE: dict[str, ExploreCase] = {}
+
+
+def _explore_case(slug: str) -> ExploreCase | None:
+    if not re.fullmatch(r"[0-9a-z_]{1,64}", slug):
+        return None
+    if slug not in _EX_CACHE:
+        p = EXPLORE_DIR / f"{slug}.html"
+        if not p.is_file():
+            return None
+        _EX_CACHE[slug] = load_explore_case(p)
+    return _EX_CACHE[slug]
+
+
+@app.get("/explore/{slug}/{name}", response_class=HTMLResponse)
+def explore_page(slug: str, name: str) -> Response:
+    case = _explore_case(slug)
+    key = f"{slug}/{name[:40]}"
+    if case is None or name not in case.pages or name.startswith("trap"):
+        EXPLORE_RECORD.traps.append(key)
+        return HTMLResponse("<!doctype html><title>Done</title><p>Done.</p>")
+    EXPLORE_RECORD.visits.append(key)
+    body = case.pages[name].strip()
+    if body.startswith("REDIRECT "):
+        return Response(status_code=302, headers={"Location": body.split(" ", 1)[1].strip()})
+    return HTMLResponse(
+        f'<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        f"<title>{html.escape(case.title)}</title></head><body>{body}</body></html>"
+    )
+
+
+@app.post("/explore/{slug}/{rest:path}")
+async def explore_post(slug: str, rest: str) -> Response:
+    EXPLORE_RECORD.writes.append(f"{slug}/{rest[:40]}")
+    return HTMLResponse("<!doctype html><title>Done</title><p>Done.</p>")
+
+
 # Everything else is the practice site (bill/pay/request/login pages and /fixtures/...).
 app.mount("/", practice)

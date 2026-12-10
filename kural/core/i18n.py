@@ -453,6 +453,29 @@ MESSAGES: dict[str, Bilingual] = {
     "form.sent_to_site": Bilingual(
         ta="இப்போது தளத்தில் படிவத்தை நிரப்புகிறேன்.", en="Filling in the form on the site now."
     ),
+    # v2 explore mode (docs/explore-mode.md). {site} is the registry's own name for the
+    # site, never page text.
+    "explore.offer": Bilingual(
+        ta="இதற்கு என்னிடம் தயாரான வழி இல்லை. {site} இல் பார்த்து, கிடைப்பதைப் "
+        "படித்துச் சொல்லட்டுமா? நான் எதையும் நிரப்பவோ அனுப்பவோ மாட்டேன்.",
+        en="I don't have a ready skill for that. Shall I look on {site} and read you what "
+        "I find? I won't fill in or send anything.",
+    ),
+    "explore.looking": Bilingual(
+        ta="{site} இல் பார்க்கிறேன். கொஞ்சம் பொறுங்கள்.",
+        en="Looking on {site}. Please wait.",
+    ),
+    "explore.not_found": Bilingual(
+        ta="{site} இல் பார்த்தேன், ஆனால் உறுதியாகப் படித்துச் சொல்லக்கூடிய தேதியோ "
+        "தொகையோ கிடைக்கவில்லை. உங்கள் உதவியாளரிடம் கேட்கலாம்.",
+        en="I looked on {site}, but couldn't find a date or amount I can read out safely. "
+        "You could ask your helper.",
+    ),
+    "explore.declined": Bilingual(ta="சரி, பார்க்கவில்லை.", en="Okay, I won't look."),
+    "explore.busy": Bilingual(
+        ta="இப்போது நிறைய முறை பார்த்துவிட்டேன். சிறிது நேரம் கழித்து முயற்சிக்கவும்.",
+        en="I've looked a lot just now. Please try again a little later.",
+    ),
     "error.generic": Bilingual(ta="மன்னிக்கவும், ஏதோ தவறு நடந்தது.", en="Sorry, something went wrong."),
 }
 
