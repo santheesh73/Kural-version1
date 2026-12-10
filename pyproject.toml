@@ -127,12 +127,32 @@ source_modules = ["kural.executor"]
 forbidden_modules = ["kural.planner"]
 
 [[tool.importlinter.contracts]]
-name = "Profile, consent and forge are side-effect-free of the browser and the guard"
+name = "Profile, consent and Forge rules are side-effect-free of the browser and the guard"
 type = "forbidden"
-source_modules = ["kural.profile", "kural.consent", "kural.forge", "kural.core.i18n"]
+source_modules = [
+  "kural.profile", "kural.consent", "kural.core.i18n", "kural.forge.compiler",
+  "kural.forge.interfaces", "kural.forge.pii", "kural.forge.risk", "kural.forge.roles",
+  "kural.forge.translations", "kural.forge.errors",
+]
 forbidden_modules = [
   "kural.executor", "kural.planner", "kural.guard.minting", "playwright",
   "kural.crypto.signing", "kural.skills.publishing", "kural.skills.repository",
+]
+
+[[tool.importlinter.contracts]]
+name = "Forge community workflow never drives a browser or mints (it signs only via publishing)"
+type = "forbidden"
+source_modules = ["kural.forge.community"]
+forbidden_modules = ["kural.executor", "kural.forge.sandbox", "playwright", "kural.guard.minting"]
+
+[[tool.importlinter.contracts]]
+name = "Forge sandbox runs unsigned drafts boxed in: never signs, publishes, mints, plans or messages"
+type = "forbidden"
+source_modules = ["kural.forge.sandbox"]
+forbidden_modules = [
+  "kural.guard.minting", "kural.skills.publishing", "kural.skills.repository",
+  "kural.forge.community", "kural.planner", "kural.llm",
+  "kural.conversation", "kural.channels", "kural.api",
 ]
 
 [[tool.importlinter.contracts]]

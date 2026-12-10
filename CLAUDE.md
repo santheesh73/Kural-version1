@@ -20,7 +20,7 @@ Guard, bound to the exact values typed (`values_hash`). Irreversible steps need 
 
 ## Layout
 `kural/{core,contracts,db,api,auth,voice,planner,guard,crypto,audit,skills,executor,
-repair,guardian,receipts,conversation,channels,documents,reminders,forms}`, `skills/` (YAML; `.sig` generated per-developer, gitignored; `skills/live/` = review-only
+repair,forge,guardian,receipts,conversation,channels,documents,reminders,forms}`, `skills/` (YAML; `.sig` generated per-developer, gitignored; `skills/live/` = review-only
 live skills, templates, fixtures),
 `practice_site/` (fake bill site with a hidden prompt-injection string), `apps/pwa`,
 `apps/admin`, `e2e/`, `evals/` (injection pages, drift fuzzer, dialect set, latency, leak
@@ -63,7 +63,9 @@ Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if neede
   assurance, DTMF digits) → `kural.conversation.engine.store_secret` → Redis (30 s TTL) →
   executor GETDEL → typed. No other path. Never take a secret from chat text or speech.
 - Languages: Malayalam/Telugu/Kannada text lives in `kural/core/translations/*.json` with a
-  review status. Never use, or mark reviewed, a translation outside the Forge review; never
+  review status. Never use, or mark reviewed, a translation outside the Forge review
+  (`kural/forge/translations.py` → `scripts/apply_translation_reviews.py`; approvals are
+  bound to the text's hash, 2 native reviewers for critical text); never
   let a draft yes-word confirm or a draft string reach a user (`kural/core/languages.py`).
 - Channels (`kural/channels`) only translate I/O; decisions live in `kural/conversation`.
   Buttons/DTMF are inputs to the deterministic matcher, never a shortcut to a token. A
@@ -95,7 +97,17 @@ Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if neede
   recordings (D4). Never ask a provider to record a call. Every call path must respect
   the cost limits in `kural/conversation/call.py`.
 - Skills changed in the admin app are signed only by `kural.skills.publishing` (API),
-  after review by a *different* admin; never sign from the worker, repair or forge.
+  after review by a *different* admin; never sign from the worker, repair or the
+  sandbox. Community submissions (`kural/forge/community.py`) reach it only through
+  `sign`: an approving review by a non-author, a clean PII scan, a passing sandbox run,
+  a maintainer who is not the author, a passkey step-up, and every added host named.
+  Roles come from the database per request, never from the client or a token.
+- The Forge sandbox (`kural/forge/sandbox.py`, `forge` queue) runs unsigned drafts only
+  on their own fixture pages, served from memory: no proxy, no other host, no keys, and
+  a verifier whose private key was discarded, so a write can never happen. Keep it
+  importing no publishing, minting, planner or API code (import contract).
+- Forge fixtures and test values must pass `kural/forge/pii.py`; findings are shown as
+  last 4 only. Reports take a fixed reason, never free text.
 - Repair/Forge input (drift snapshots, recordings) is untrusted page data: masked at
   capture, never sent to the planner, and only ever turned into a validated `Locator`.
 - Live skills (`skills/live/`) are review drafts: never sign them from disk or add them

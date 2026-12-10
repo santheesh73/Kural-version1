@@ -1,6 +1,25 @@
 import { createClient } from "./generated/api";
+import * as webauthn from "./webauthn";
 
+/** The access token lives in memory only; the refresh token is an httpOnly cookie. */
 let token: string | null = null;
+export const signedIn = () => token !== null;
+
+const DEVICE_KEY = "kural.admin.device"; // random per-browser key; the server keeps a hash
+function deviceKey(): string {
+  let k = localStorage.getItem(DEVICE_KEY);
+  if (!k) {
+    const b = crypto.getRandomValues(new Uint8Array(32));
+    k = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem(DEVICE_KEY, k);
+  }
+  return k;
+}
+const csrfCookie = () =>
+  document.cookie
+    .split("; ")
+    .find((c) => c.startsWith("kural_csrf="))
+    ?.slice("kural_csrf=".length) ?? "";
 
 /** Error carrying the API's own (safe) refusal message, e.g. "a different admin must
  *  review this skill", so the admin sees *why* something was refused. */
@@ -13,24 +32,67 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(path: string, init?: RequestInit, as?: "blob"): Promise<T> {
-  const r = await fetch(`/api${path}`, {
+async function send(path: string, init?: RequestInit, extra?: Record<string, string>) {
+  return fetch(`/api${path}`, {
     ...init,
+    credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...extra,
     },
   });
-  if (!r.ok) {
-    let detail = `HTTP ${r.status}`;
-    try {
-      const j = (await r.json()) as { detail?: unknown };
-      if (typeof j.detail === "string") detail = j.detail;
-    } catch {
-      /* not JSON */
-    }
-    throw new ApiError(r.status, detail);
+}
+
+async function detailOf(r: Response): Promise<string> {
+  try {
+    const j = (await r.clone().json()) as { detail?: unknown };
+    return typeof j.detail === "string" ? j.detail : "";
+  } catch {
+    return "";
   }
+}
+
+let refreshing: Promise<boolean> | null = null;
+/** Rotate the refresh cookie for a new access token. One at a time: a second concurrent
+ *  refresh would present an already-rotated token and the server would end the session. */
+export function refresh(): Promise<boolean> {
+  refreshing ??= (async () => {
+    try {
+      const r = await send(
+        "/auth/refresh",
+        { method: "POST" },
+        {
+          "X-Kural-Device": deviceKey(),
+          "X-CSRF-Token": csrfCookie(),
+        },
+      );
+      if (!r.ok) return false;
+      token = ((await r.json()) as { access_token: string }).access_token;
+      return true;
+    } finally {
+      refreshing = null;
+    }
+  })();
+  return refreshing;
+}
+
+async function call<T>(path: string, init?: RequestInit, as?: "blob", retried = false): Promise<T> {
+  const r = await send(path, init);
+  if (r.status === 401 && !retried) {
+    const d = await detailOf(r);
+    // Sensitive actions (roles, review, signing) ask for the passkey again on this
+    // session; anything else on 401 is an expired access token.
+    if (d === "reauth_required" || d === "stepup_required") {
+      await stepUp();
+      return call<T>(path, init, as, true);
+    }
+    if (token && (await refresh())) return call<T>(path, init, as, true);
+  }
+  if (!r.ok) {
+    throw new ApiError(r.status, (await detailOf(r)) || `HTTP ${r.status}`);
+  }
+  if (r.status === 204) return undefined as T;
   if (as === "blob") return (await r.blob()) as T;
   return (await r.json()) as T;
 }
@@ -40,11 +102,50 @@ export const client = createClient((method, path, body, as) =>
   call(path, { method, body: body === undefined ? undefined : JSON.stringify(body) }, as),
 );
 
-export async function devLogin(): Promise<void> {
-  // Dev-only admin login. Production: passkeys (/auth/passkey/*) + admin role.
+/** Sign in with a passkey (discoverable: the admin just touches the sensor). The API
+ *  decides admin and Forge roles from the database, never from the client. */
+export async function passkeySignIn(): Promise<void> {
+  const o = await call<{ challenge_id: string; options: Record<string, unknown> }>(
+    "/auth/passkey/login/options",
+    { method: "POST" },
+  );
+  const credential = await webauthn.get(o.options);
+  const r = await send(
+    "/auth/passkey/login/verify",
+    {
+      method: "POST",
+      body: JSON.stringify({ challenge_id: o.challenge_id, credential, device_label: "admin" }),
+    },
+    { "X-Kural-Device": deviceKey() },
+  );
+  if (!r.ok) throw new ApiError(r.status, (await detailOf(r)) || "passkey not accepted");
+  token = ((await r.json()) as { access_token: string }).access_token;
+}
+
+/** Confirm it's still you with the passkey (needed to change roles, review, and — within
+ *  a few minutes — to sign a skill). An SMS code never counts for signing. */
+export async function stepUp(): Promise<void> {
+  const o = await call<{ challenge_id: string; options: Record<string, unknown> }>(
+    "/auth/reauth/options",
+    { method: "POST" },
+    undefined,
+    true,
+  );
+  const credential = await webauthn.get(o.options);
+  const r = await call<{ access_token: string }>(
+    "/auth/reauth/verify",
+    { method: "POST", body: JSON.stringify({ challenge_id: o.challenge_id, credential }) },
+    undefined,
+    true,
+  );
+  token = r.access_token;
+}
+
+/** Dev-only sign-in (the API refuses it outside development). */
+export async function devLogin(display_name = "admin"): Promise<void> {
   const r = await call<{ access_token: string }>("/auth/dev-login", {
     method: "POST",
-    body: JSON.stringify({ display_name: "admin", admin: true }),
+    body: JSON.stringify({ display_name, admin: true }),
   });
   token = r.access_token;
 }
@@ -159,3 +260,168 @@ export const dismissRepair = (id: string) => post<{ status: string }>(`${rq(id)}
 export const getHealth = () => call<Health[]>("/admin/health/skills");
 export const getEvals = () => call<EvalRunRow[]>("/admin/evals");
 export const getAcl = () => call<Acl>("/admin/acl");
+
+// ---------------------------------------------------------------- Forge community
+
+export type ForgeRole = "contributor" | "reviewer" | "maintainer";
+export type Lang = "ta" | "en" | "ml" | "te" | "kn";
+export interface ForgeMe {
+  handle: string | null;
+  languages: Lang[];
+  roles: string[];
+  reputation: Record<string, number | null> | null;
+}
+export interface Member {
+  user_id: string;
+  handle: string;
+  languages: Lang[];
+  roles: ForgeRole[];
+}
+export interface SubmissionRow {
+  id: string;
+  skill_id: string;
+  skill_version: number;
+  author: string | null;
+  status: string;
+  needs_attention: boolean;
+  you_are_author: boolean;
+  created_at: string;
+}
+export interface RunReport {
+  outcome: string;
+  reason: string | null;
+  step: string | null;
+  extracted: Record<string, string>;
+  write_target_found: boolean | null;
+  blocked_hosts: string[];
+}
+export interface TestReport {
+  passed: boolean;
+  error?: string;
+  control?: RunReport;
+  drift_survived?: number;
+  drift_total?: number;
+  stops_before_writes?: boolean;
+}
+export interface Risk {
+  hosts_added?: string[];
+  hosts_removed?: string[];
+  write_steps?: Record<string, string>[];
+  helper_dropped?: string[];
+  secret_steps_added?: string[];
+  secret_steps_removed?: string[];
+  text_extracts_to_check?: string[];
+  pii_spoken_in_full?: string[];
+  first_version?: boolean;
+  needs_attention?: boolean;
+}
+export interface ReviewRow {
+  reviewer: string | null;
+  verdict: string;
+  checklist: Record<string, boolean>;
+  minutes_confirmed: number | null;
+  note: string;
+  at: string;
+}
+export interface Submission {
+  id: string;
+  skill_id: string;
+  skill_version: number;
+  author: string | null;
+  status: string;
+  note: string;
+  minutes_claimed: number;
+  pii_findings: { kind: string; where: string; last4: string }[];
+  risk: Risk;
+  test_report: TestReport | null;
+  reviews: ReviewRow[];
+  you_are_author: boolean;
+  created_at: string;
+  yaml: string;
+  diff: string;
+  fixtures: { n: number; method: string; path: string; bytes: number }[];
+  test_inputs: { slots: string[]; secret_steps: string[] };
+}
+export interface FixtureIn {
+  method: "GET" | "POST";
+  path: string;
+  html: string;
+}
+export interface SubmissionIn {
+  yaml: string;
+  fixtures: FixtureIn[];
+  test_inputs: { slots: Record<string, string>; secrets: Record<string, string> };
+  note: string;
+  minutes: number;
+}
+export const CHECKLIST = {
+  tos_read: "The site's terms allow this kind of automation",
+  official_domain: "Every host is the official site",
+  no_personal_data: "Fixtures and test inputs are made up (no real person)",
+  read_back_clear: "The confirmation says exactly what will be sent",
+  tamil_checked: "The Tamil text is natural and correct",
+  sandbox_checked: "I read the sandbox report and drift results",
+} as const;
+export type ChecklistKey = keyof typeof CHECKLIST;
+export interface ReviewIn {
+  verdict: "approve" | "changes" | "reject";
+  checklist: Record<ChecklistKey, boolean>;
+  minutes_confirmed: number | null;
+  note: string;
+}
+export interface ReportRow {
+  id: string;
+  skill_id: string;
+  skill_version: number | null;
+  reason: string;
+  status: string;
+  resolution: string | null;
+  created_at: string;
+}
+export interface Candidate {
+  text: string;
+  text_sha: string;
+  suggested: boolean;
+  approvals: number;
+  rejected: boolean;
+}
+export interface TranslationEntry {
+  entry: string;
+  status: string;
+  critical: boolean;
+  needed: number;
+  candidates: Candidate[];
+}
+
+const put = <T>(path: string, body: unknown) =>
+  call<T>(path, { method: "PUT", body: JSON.stringify(body) });
+const sub = (id: string) => `/forge/submissions/${encodeURIComponent(id)}`;
+
+export const getForgeMe = () => call<ForgeMe>("/forge/me");
+export const getMembers = () => call<Member[]>("/forge/members");
+export const setMember = (user_id: string, m: Omit<Member, "user_id">) =>
+  put<null>(`/forge/members/${encodeURIComponent(user_id)}`, m);
+export const getHoursCsv = () => call<Blob>("/forge/me/hours.csv", undefined, "blob");
+export const getSubmissions = () => call<SubmissionRow[]>("/forge/submissions");
+export const getSubmission = (id: string) => call<Submission>(sub(id));
+export const submitSkill = (b: SubmissionIn) => post<Submission>("/forge/submissions", b);
+export const withdrawSubmission = (id: string) => post<null>(`${sub(id)}/withdraw`);
+export const reviewSubmission = (id: string, b: ReviewIn) =>
+  post<Submission>(`${sub(id)}/reviews`, b);
+export const signSubmission = (id: string, approve_hosts: string[]) =>
+  post<Submission>(`${sub(id)}/sign`, { approve_hosts });
+export const pullSkill = (skill_id: string, reason: string) =>
+  post<{ retired_versions: number }>(`/forge/skills/${encodeURIComponent(skill_id)}/pull`, {
+    reason,
+  });
+export const getReports = () => call<ReportRow[]>("/forge/reports");
+export const resolveReport = (id: string, resolution: string) =>
+  post<null>(`/forge/reports/${encodeURIComponent(id)}/resolve`, { resolution });
+export const getTranslations = (lang: Lang) =>
+  call<TranslationEntry[]>(`/forge/translations/${lang}`);
+export const reviewTranslation = (
+  lang: Lang,
+  b: { entry: string; text_sha: string; verdict: "approve" | "reject" | "suggest"; text?: string },
+) => post<null>(`/forge/translations/${lang}/reviews`, b);
+export const exportTranslations = (lang: Lang) =>
+  call<Record<string, unknown>>(`/forge/translations/${lang}/export`);

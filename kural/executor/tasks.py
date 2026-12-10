@@ -423,3 +423,12 @@ def repair_probe(item_id: str) -> str:
 
     configure_logging()
     return asyncio.run(probe_repair(item_id))
+
+
+@celery_app.task(name="kural.forge_sandbox")  # type: ignore[untyped-decorator]
+def forge_sandbox(submission_id: str) -> str:
+    # Routed to the "forge" queue: its worker has no egress network and no keys.
+    from kural.forge.sandbox import run_job
+
+    configure_logging()
+    return asyncio.run(run_job(submission_id))

@@ -144,6 +144,32 @@ skill: the copilot asks every field (the planner's slot guesses are dropped).
 | helper | `POST /helper/links/view {token, kind}`, `POST /helper/links/decide {token, decision}` | signed single-use link token in the body; every failure is `400 not possible` |
 | dev | `GET /dev/guardian/outbox` | dev/test + fake notifier only |
 
+## Forge community — see `docs/forge-community.md`
+
+Roles are read from the database per request; ✱ = needs a recent re-auth
+(`401 reauth_required`), ✦ = needs a passkey step-up in the last 5 minutes
+(`401 stepup_required`). Rule refusals are `409 {detail}` (429 for rate limits).
+
+| Who | Endpoint | Notes |
+|---|---|---|
+| any member | `GET /forge/me` | handle, roles, review languages, reputation |
+| admin | `GET /forge/members`; `PUT /forge/members/{user_id}` ✱ `{handle, roles[], languages[]}` | an empty `roles` removes the member's roles |
+| contributor | `GET /forge/me/hours.csv` | confirmed minutes only |
+| contributor | `POST /forge/submissions` ✱ `{yaml, fixtures[{method, path, html}], test_inputs{slots, secrets}, note, minutes}` | 10/day; PII scan → `pii_found`, else `testing` and the sandbox job |
+| contributor (own) / reviewer | `GET /forge/submissions`, `GET /forge/submissions/{id}` | contributors see only their own (others are 404); detail has YAML, diff, risk, PII findings (last 4), sandbox report, test value **names** only |
+| contributor (own) / reviewer | `GET /forge/submissions/{id}/fixtures/{n}` | `text/plain`, `nosniff`, `CSP: sandbox` — never rendered |
+| author | `POST /forge/submissions/{id}/withdraw` ✱ | |
+| reviewer (not the author) | `POST /forge/submissions/{id}/reviews` ✱ `{verdict, checklist, minutes_confirmed, note}` | approve needs every checklist item |
+| maintainer (not the author) | `POST /forge/submissions/{id}/sign` ✦ `{approve_hosts[]}` | needs an approval by a non-author, a clean scan, a passing sandbox run and exactly the added hosts; signs via `kural.skills.publishing` |
+| maintainer | `POST /forge/skills/{id}/pull` ✱ `{reason}` | retires every published version |
+| any user | `POST /skills/{id}/report` `{reason, skill_version?}` → 202 | fixed reasons only; 10/day |
+| maintainer | `GET /forge/reports`; `POST /forge/reports/{id}/resolve` ✱ `{resolution}` | |
+| reviewer (with the language) | `GET /forge/translations/{lang}`; `POST /forge/translations/{lang}/reviews` ✱ `{entry, text_sha, verdict, text?}` | approvals bound to the text's SHA-256 |
+| maintainer | `GET /forge/translations/{lang}/export` | applied by `scripts/apply_translation_reviews.py` |
+
+Admin sign-in uses the same passkey endpoints as the PWA (`/auth/passkey/login/*`,
+`/auth/reauth/*`); a passkey re-auth also opens the signing step-up window.
+
 ## Admin (`/admin`, admin role; changes also need re-auth)
 
 Skills (`GET /skills`, `GET /skills/{id}/{v}`, `POST /skills/{id}/{v}/retire`), repair

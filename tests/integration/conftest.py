@@ -131,6 +131,8 @@ def stack() -> Iterator[dict[str, Any]]:
                 "-A",
                 "kural.executor.tasks",
                 "worker",
+                "-Q",
+                "celery,forge",  # the Forge sandbox queue too (its own container in compose)
                 "--loglevel=INFO",
                 "--concurrency=2",
                 "--pool=prefork",
@@ -157,7 +159,11 @@ def stack() -> Iterator[dict[str, Any]]:
     yield {"env": ENV, "logs": LOGS}
     for p in procs:
         p.terminate()
-        p.wait(10)
+        try:
+            p.wait(10)
+        except subprocess.TimeoutExpired:  # a task still running (e.g. a sandbox run)
+            p.kill()
+            p.wait(10)
 
 
 @pytest.fixture(scope="session")

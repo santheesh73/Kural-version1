@@ -23,6 +23,9 @@ from kural.db.models import (
     DeletionJob,
     Device,
     DocumentRow,
+    ForgeContributor,
+    ForgeReport,
+    ForgeRole,
     FormSessionRow,
     Guardian,
     GuardianRequest,
@@ -86,6 +89,15 @@ async def erase_user(s: AsyncSession, job_id: uuid.UUID, now: datetime) -> dict[
     await rm("safe_words", delete(SafeWordRow).where(SafeWordRow.user_id == uid))
     # Form drafts hold answers (encrypted); attachments in Redis expire within a day.
     await rm("form_sessions", delete(FormSessionRow).where(FormSessionRow.user_id == uid))
+    # Forge: the handle, languages and roles go; reports lose their reporter. Reviews and
+    # submissions stay (they are the record of who checked a published skill) but now
+    # point at an anonymised account with no handle.
+    await rm("forge_roles", delete(ForgeRole).where(ForgeRole.user_id == uid))
+    await rm("forge_contributors", delete(ForgeContributor).where(ForgeContributor.user_id == uid))
+    await rm(
+        "forge_reports",
+        update(ForgeReport).where(ForgeReport.reporter_id == uid).values(reporter_id=None),
+    )
     if user is not None and user.login_phone_hash:
         await rm("otp", delete(OtpAttempt).where(OtpAttempt.contact_hash == user.login_phone_hash))
     await rm(

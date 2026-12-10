@@ -5,11 +5,21 @@ import { Forge } from "./screens/Forge";
 import { Repair } from "./screens/Repair";
 import { HealthScreen } from "./screens/Health";
 import { Evals } from "./screens/Evals";
+import { Community } from "./screens/Community";
+import { Members } from "./screens/Members";
+import { Reports } from "./screens/Reports";
+import { Translations } from "./screens/Translations";
+import { SignIn } from "./SignIn";
+import { signedIn } from "./api";
 
 const VIEWS = {
   overview: ["Overview", Overview],
   skills: ["Skills & review", Skills],
   forge: ["Skill Forge", Forge],
+  community: ["Community", Community],
+  translations: ["Translations", Translations],
+  reports: ["Reports", Reports],
+  members: ["Members", Members],
   repair: ["Repair queue", Repair],
   health: ["Skill health", HealthScreen],
   evals: ["Evals", Evals],
@@ -18,6 +28,8 @@ type View = keyof typeof VIEWS;
 
 export function App() {
   const [view, setView] = useState<View>("overview");
+  const [authed, setAuthed] = useState(signedIn);
+  if (!authed) return <SignIn onDone={() => setAuthed(true)} />;
   const [, Screen] = VIEWS[view];
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6">

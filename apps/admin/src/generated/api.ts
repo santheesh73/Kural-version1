@@ -59,6 +59,15 @@ export interface ChannelLinkView {
   method: "link_code" | "guardian_assisted";
 }
 
+export interface Checklist {
+  tos_read?: boolean;
+  official_domain?: boolean;
+  no_personal_data?: boolean;
+  read_back_clear?: boolean;
+  tamil_checked?: boolean;
+  sandbox_checked?: boolean;
+}
+
 export interface CompileIn {
   skill_id: string;
   title_en: string;
@@ -206,6 +215,12 @@ export interface FakeSync {
   assurance?: "session" | "pin" | "channel";
 }
 
+export interface FixtureIn {
+  method?: "GET" | "POST";
+  path: string;
+  html: string;
+}
+
 export interface FormAnswer {
   value: string;
 }
@@ -347,6 +362,12 @@ export interface MeView {
   consent_granted: boolean;
 }
 
+export interface MemberIn {
+  handle: string;
+  roles?: Array<"contributor" | "reviewer" | "maintainer">;
+  languages?: Array<"ta" | "en" | "ml" | "te" | "kn">;
+}
+
 export interface OtpSendRequest {
   phone: string;
 }
@@ -381,6 +402,10 @@ export interface ProfileFieldView {
   field: string;
   last4: string;
   updated_at: string;
+}
+
+export interface PullIn {
+  reason: "unsafe" | "wrong_answers" | "site_changed" | "terms_changed" | "other";
 }
 
 export interface PushSubscriptionIn {
@@ -453,8 +478,29 @@ export interface ReminderView {
   created_at: string;
 }
 
+export interface ReportIn {
+  reason: "wrong_answer" | "unsafe" | "broken" | "other";
+  skill_version?: number | null;
+}
+
+export interface ResolveIn {
+  resolution: "dismissed" | "fixed" | "pulled";
+}
+
+export interface ReviewIn {
+  verdict: "approve" | "changes" | "reject";
+  checklist?: Checklist;
+  minutes_confirmed?: number | null;
+  note?: string;
+}
+
 export interface SafeWordIn {
   word: string;
+}
+
+export interface SandboxInputs {
+  slots?: Record<string, string>;
+  secrets?: Record<string, string>;
 }
 
 export interface ScamCheck {
@@ -475,6 +521,10 @@ export interface SetPhonePinRequest {
 
 export interface SetProfileValue {
   value: string;
+}
+
+export interface SignIn {
+  approve_hosts?: Array<string>;
 }
 
 export interface StartForm {
@@ -499,6 +549,38 @@ export interface StartRunResponse {
   expect?: "slot" | "profile_offer" | "confirm_skill" | "rephrase" | null;
   say?: Bilingual | null;
   form_id?: string | null;
+}
+
+export interface SubmissionIn {
+  yaml: string;
+  fixtures?: Array<FixtureIn>;
+  test_inputs?: SandboxInputs;
+  note?: string;
+  minutes?: number;
+}
+
+export interface SubmissionView {
+  id: string;
+  skill_id: string;
+  skill_version: number;
+  author: string | null;
+  status:
+    "testing" | "in_review" | "test_failed" | "pii_found" | "published" | "rejected" | "withdrawn";
+  note: string;
+  minutes_claimed: number;
+  pii_findings: Array<Record<string, string>>;
+  risk: Record<string, unknown>;
+  test_report: Record<string, unknown> | null;
+  reviews: Array<Record<string, unknown>>;
+  you_are_author: boolean;
+  created_at: string;
+}
+
+export interface TranslationReviewIn {
+  entry: string;
+  text_sha: string;
+  verdict: "approve" | "reject" | "suggest";
+  text?: string | null;
 }
 
 export interface TtsRequest {
@@ -707,6 +789,72 @@ export function createClient(f: Fetcher) {
     /** GET /files/{file_id} */
     getFile: (file_id: string, query: { u?: string; exp?: number; sig?: string } = {}) =>
       f<unknown>("GET", `/files/${encodeURIComponent(String(file_id))}` + qs(query)),
+    /** GET /forge/me */
+    forgeMe: () => f<Record<string, unknown>>("GET", `/forge/me`),
+    /** GET /forge/me/hours.csv */
+    forgeHours: () => f<void>("GET", `/forge/me/hours.csv`),
+    /** GET /forge/members */
+    forgeMembers: () => f<Array<Record<string, unknown>>>("GET", `/forge/members`),
+    /** PUT /forge/members/{user_id} */
+    forgeSetMember: (user_id: string, body: MemberIn) =>
+      f<void>("PUT", `/forge/members/${encodeURIComponent(String(user_id))}`, body),
+    /** GET /forge/reports */
+    forgeReports: () => f<Array<Record<string, unknown>>>("GET", `/forge/reports`),
+    /** POST /forge/reports/{report_id}/resolve */
+    forgeResolve: (report_id: string, body: ResolveIn) =>
+      f<void>("POST", `/forge/reports/${encodeURIComponent(String(report_id))}/resolve`, body),
+    /** POST /forge/skills/{skill_id}/pull */
+    forgePull: (skill_id: string, body: PullIn) =>
+      f<Record<string, unknown>>(
+        "POST",
+        `/forge/skills/${encodeURIComponent(String(skill_id))}/pull`,
+        body,
+      ),
+    /** GET /forge/submissions */
+    forgeSubmissions: () => f<Array<Record<string, unknown>>>("GET", `/forge/submissions`),
+    /** POST /forge/submissions */
+    forgeSubmit: (body: SubmissionIn) => f<SubmissionView>("POST", `/forge/submissions`, body),
+    /** GET /forge/submissions/{sub_id} */
+    forgeSubmission: (sub_id: string) =>
+      f<Record<string, unknown>>("GET", `/forge/submissions/${encodeURIComponent(String(sub_id))}`),
+    /** GET /forge/submissions/{sub_id}/fixtures/{n} */
+    forgeFixture: (sub_id: string, n: number) =>
+      f<void>(
+        "GET",
+        `/forge/submissions/${encodeURIComponent(String(sub_id))}/fixtures/${encodeURIComponent(String(n))}`,
+      ),
+    /** POST /forge/submissions/{sub_id}/reviews */
+    forgeReview: (sub_id: string, body: ReviewIn) =>
+      f<SubmissionView>(
+        "POST",
+        `/forge/submissions/${encodeURIComponent(String(sub_id))}/reviews`,
+        body,
+      ),
+    /** POST /forge/submissions/{sub_id}/sign */
+    forgeSign: (sub_id: string, body: SignIn) =>
+      f<SubmissionView>(
+        "POST",
+        `/forge/submissions/${encodeURIComponent(String(sub_id))}/sign`,
+        body,
+      ),
+    /** POST /forge/submissions/{sub_id}/withdraw */
+    forgeWithdraw: (sub_id: string) =>
+      f<void>("POST", `/forge/submissions/${encodeURIComponent(String(sub_id))}/withdraw`),
+    /** GET /forge/translations/{lang} */
+    forgeTranslationList: (lang: string) =>
+      f<Array<Record<string, unknown>>>(
+        "GET",
+        `/forge/translations/${encodeURIComponent(String(lang))}`,
+      ),
+    /** GET /forge/translations/{lang}/export */
+    forgeTranslationExport: (lang: string) =>
+      f<Record<string, unknown>>(
+        "GET",
+        `/forge/translations/${encodeURIComponent(String(lang))}/export`,
+      ),
+    /** POST /forge/translations/{lang}/reviews */
+    forgeTranslationReview: (lang: string, body: TranslationReviewIn) =>
+      f<void>("POST", `/forge/translations/${encodeURIComponent(String(lang))}/reviews`, body),
     /** GET /forms */
     listDrafts: () => f<Array<FormDraft>>("GET", `/forms`),
     /** POST /forms */
@@ -874,6 +1022,13 @@ export function createClient(f: Fetcher) {
       ),
     /** POST /scam-check */
     scamCheck: (body: ScamCheck) => f<Record<string, unknown>>("POST", `/scam-check`, body),
+    /** POST /skills/{skill_id}/report */
+    forgeReport: (skill_id: string, body: ReportIn) =>
+      f<Record<string, string>>(
+        "POST",
+        `/skills/${encodeURIComponent(String(skill_id))}/report`,
+        body,
+      ),
     /** POST /voice/tts */
     tts: (body: TtsRequest) => f<Blob>("POST", `/voice/tts`, body, "blob"),
   };

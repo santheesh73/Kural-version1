@@ -592,3 +592,47 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
   as built), README, evals.md.
 - **Not done**: real portals' forms (need live skill review); OCR of attachments is
   deliberately not done (D14).
+
+## v2 Phase 8 — Community Forge
+
+- **Roles** (`kural/forge/roles.py`): contributor < reviewer < maintainer, admin from
+  `users.is_admin`; read from the database on every request. Members have a handle
+  (never a name) and review languages. Migration `0013_forge_community`.
+- **Submissions** (`kural/forge/community.py`): YAML + synthetic test pages + fake test
+  values; 10 a day, one open per skill; PII scan (`kural/forge/pii.py`: Aadhaar with
+  Verhoeff, mobile, long digit runs, PAN, IFSC, vehicle, e-mail, session tokens; last 4
+  only) and a risk summary (`kural/forge/risk.py`).
+- **Sandbox** (`kural/forge/sandbox.py`, `forge` queue, compose `forge-sandbox`): the
+  unsigned draft runs only on its own pages from memory, other hosts aborted and
+  reported, with an inert token verifier so writes always stop (D15); then nine drift
+  mutations. The drift mutators moved to `kural/forge/mutators.js` (product code must
+  not import `evals`).
+- **Two-person rule**: a non-author reviewer approves with a six-item checklist; a
+  non-author maintainer signs after a passkey step-up (`STEPUP_WINDOW_S`), naming every
+  added host; signing goes through `publishing.approve` with solo review off. The old
+  admin approve refuses Forge drafts.
+- **Reports and pull**: users report a skill from the run screen with a fixed reason;
+  maintainers resolve reports or pull every published version at once.
+- **Translation review** (`kural/forge/translations.py`): approvals bound to the text's
+  hash, 2 reviewers for critical text, rejections block, no self-approval of
+  suggestions; exported and applied by `scripts/apply_translation_reviews.py`;
+  `check_catalogue` enforces the record. This unblocks D5 once native speakers review.
+- **Reputation and hours**: submitted/accepted/reviews/agreement; confirmed minutes as
+  a CSV for NSS certificates.
+- **Admin app**: passkey sign-in with refresh and step-up (closes the v1 gap; dev
+  sign-in only in dev builds); Community, Translations, Reports and Members screens.
+- **PWA**: "Report a problem with this task" under a finished or handed-off run.
+- **Import contracts**: 20 (Forge workflow never drives a browser or mints; the sandbox
+  runs drafts boxed in).
+- **Evals**: new `forge` suite (6,000/6,000 planted identifiers found, 0 false alarms in
+  2,040 clean pages and lines, 2,000 risky edits all flagged, role matrix 0 wrong,
+  sandbox imports clean). It found two false alarms first (a date-time on the TNPDCL
+  fixture, the injection suite's fake number), now fixed. `leak_scan` imports the
+  mutators from their new home.
+- **Tests**: `tests/unit/test_forge_community.py` (31), `tests/integration/test_forge_community.py`
+  (6), 5 admin tests + axe on four new screens, 1 PWA test.
+- **Docs**: forge-community.md (new, contributor guide in Tamil and English), api.md,
+  architecture.md, CLAUDE.md (Forge rules, layout), languages.md, security controls
+  138–145, threat model, privacy and consent, v2-plan.md (D15, as built), README.
+- **Not done (needs people)**: native speakers to review ml/te/kn; choosing the first
+  NSS unit and its reviewers and maintainers.

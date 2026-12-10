@@ -196,6 +196,13 @@ export const discardForm = (id: string) => client.discard(id);
 // The due date is never sent from here: the server reads it from the run's receipt or
 // the document's facts, so a page or a client can't plant one.
 export type { ReminderOffer, ReminderSettings, ReminderSettingsView, ReminderView };
+export const runStatus = (id: string) => client.runStatus(id);
+/** Report a skill that misbehaved: a fixed reason only (free text could carry personal
+ *  data); the skill comes from the user's own run on the server side of the lookup. */
+export const reportSkill = (
+  skill_id: string,
+  reason: "wrong_answer" | "unsafe" | "broken" | "other",
+) => client.forgeReport(skill_id, { reason });
 export const reminderOffer = (source_kind: "run" | "document", source_id: string) =>
   client.reminderOffer({ source_kind, source_id });
 export const createReminder = (

@@ -1,6 +1,7 @@
 // Kural drift fuzzer: deterministic DOM mutators, injected before any page script runs.
 // Each simulates a kind of real site redesign; none adds anything Kural would act on.
-// Config is substituted by evals/drift_fuzzer/suite.py: __MUTATOR__, __SEED__.
+// Config is substituted by kural.forge.sandbox.mutation_script: __MUTATOR__, __SEED__.
+// Shared by the Forge sandbox and the drift eval (evals/drift_fuzzer).
 (() => {
   const MUT = "__MUTATOR__";
   const SEED = __SEED__;

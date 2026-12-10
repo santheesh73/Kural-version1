@@ -164,6 +164,138 @@ vi.mock("./api", () => {
       missing: ["new.example"],
     })),
     getAudit: vi.fn(async () => ({ ok: true, events: 42 })),
+    signedIn: vi.fn(() => true),
+    passkeySignIn: vi.fn(async () => undefined),
+    devLogin: vi.fn(async () => undefined),
+    CHECKLIST: {
+      tos_read: "The site's terms allow this kind of automation",
+      official_domain: "Every host is the official site",
+      no_personal_data: "Fixtures and test inputs are made up (no real person)",
+      read_back_clear: "The confirmation says exactly what will be sent",
+      tamil_checked: "The Tamil text is natural and correct",
+      sandbox_checked: "I read the sandbox report and drift results",
+    },
+    getForgeMe: vi.fn(async () => ({
+      handle: "nss_rev",
+      languages: ["ta", "ml"],
+      roles: ["contributor", "maintainer", "reviewer"],
+      reputation: {
+        submitted: 2,
+        accepted: 1,
+        reviews: 3,
+        review_agreement: 1,
+        minutes_confirmed: 45,
+      },
+    })),
+    getHoursCsv: vi.fn(async () => new Blob(["a,b\n"])),
+    getSubmissions: vi.fn(async () => [
+      {
+        id: "s1",
+        skill_id: "nss_bus_pass",
+        skill_version: 1,
+        author: "nss_author",
+        status: "in_review",
+        needs_attention: true,
+        you_are_author: false,
+        created_at: "2026-12-09T00:00:00Z",
+      },
+      {
+        id: "s2",
+        skill_id: "nss_ration",
+        skill_version: 2,
+        author: "nss_author",
+        status: "approved",
+        needs_attention: true,
+        you_are_author: false,
+        created_at: "2026-12-09T00:00:00Z",
+      },
+    ]),
+    getSubmission: vi.fn(async (id: string) => ({
+      id,
+      skill_id: id === "s1" ? "nss_bus_pass" : "nss_ration",
+      skill_version: id === "s1" ? 1 : 2,
+      author: "nss_author",
+      status: id === "s1" ? "in_review" : "approved",
+      note: "",
+      minutes_claimed: 30,
+      pii_findings: [],
+      risk: {
+        hosts_added: ["tnsta.example.gov.in"],
+        text_extracts_to_check: ["pass_status"],
+        first_version: id === "s1",
+        needs_attention: true,
+      },
+      test_report: {
+        passed: true,
+        control: {
+          outcome: "succeeded",
+          reason: null,
+          step: null,
+          extracted: { pass_status: "Active" },
+          write_target_found: null,
+          blocked_hosts: ["tracker.example"],
+        },
+        drift_survived: 6,
+        drift_total: 9,
+        stops_before_writes: false,
+      },
+      reviews: [],
+      you_are_author: false,
+      created_at: "2026-12-09T00:00:00Z",
+      yaml: "id: nss_bus_pass\n",
+      diff: "+id: nss_bus_pass",
+      fixtures: [{ n: 0, method: "GET", path: "/", bytes: 120 }],
+      test_inputs: { slots: ["pass_number"], secret_steps: [] },
+    })),
+    submitSkill: vi.fn(async () => ({
+      id: "s3",
+      skill_id: "demo",
+      skill_version: 1,
+      status: "testing",
+    })),
+    withdrawSubmission: vi.fn(async () => null),
+    reviewSubmission: vi.fn(async () => ({ status: "approved" })),
+    signSubmission: vi.fn(async () => ({
+      skill_id: "nss_ration",
+      skill_version: 2,
+      status: "published",
+    })),
+    getMembers: vi.fn(async () => [
+      { user_id: "u1", handle: "nss_author", languages: ["ta"], roles: ["contributor"] },
+    ]),
+    setMember: vi.fn(async () => null),
+    getReports: vi.fn(async () => [
+      {
+        id: "rp1",
+        skill_id: "nss_bus_pass",
+        skill_version: 1,
+        reason: "wrong_answer",
+        status: "open",
+        resolution: null,
+        created_at: "2026-12-09T00:00:00Z",
+      },
+    ]),
+    resolveReport: vi.fn(async () => null),
+    pullSkill: vi.fn(async () => ({ retired_versions: 1 })),
+    getTranslations: vi.fn(async () => [
+      {
+        entry: "yes_words",
+        status: "draft",
+        critical: true,
+        needed: 2,
+        candidates: [
+          {
+            text: "അതെ",
+            text_sha: "a".repeat(64),
+            suggested: false,
+            approvals: 1,
+            rejected: false,
+          },
+        ],
+      },
+    ]),
+    reviewTranslation: vi.fn(async () => null),
+    exportTranslations: vi.fn(async () => ({})),
   };
 });
 
@@ -185,6 +317,10 @@ describe("admin: axe on every section", () => {
     ["Repair queue", /postcondition_failed/],
     ["Skill health", /practice_bill_status v1/],
     ["Evals", /Unauthorised writes/],
+    ["Community", /You: nss_rev/],
+    ["Translations", /yes_words · draft/],
+    ["Reports", /Said something wrong/],
+    ["Members", /^nss_author$/],
   ];
   for (const [name, ready] of sections) {
     it(name, async () => {
@@ -276,5 +412,78 @@ describe("admin behaviour", () => {
     expect(api.compileRecording).toHaveBeenCalledWith("r1", "demo_skill", "Demo");
     await userEvent.click(screen.getByRole("button", { name: "Submit for review" }));
     expect(api.submitDraft).toHaveBeenCalledWith("id: demo\n# TODO: write Tamil\n");
+  });
+
+  it("sign-in: passkey first; nothing else shows until signed in", async () => {
+    vi.mocked(api.signedIn).mockReturnValueOnce(false);
+    const { container } = mount();
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Sign in with passkey" }));
+    expect(api.passkeySignIn).toHaveBeenCalled();
+    expect(await screen.findByRole("navigation", { name: "Admin sections" })).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("community: approve needs every checklist item; the risk and sandbox are shown", async () => {
+    const { container } = mount();
+    await userEvent.click(screen.getByRole("button", { name: "Community" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Open nss_bus_pass v1" }));
+    expect(
+      await screen.findByText(/New hosts \(a maintainer must approve each\):/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Tried to reach other hosts/).closest("li")).toHaveTextContent(
+      /tracker.example/,
+    );
+    expect(screen.getByText(/Survived page changes: 6 of 9/)).toBeInTheDocument();
+    const save = screen.getByRole("button", { name: "Save review" });
+    expect(save).toBeDisabled();
+    for (const box of screen.getAllByRole("checkbox")) await userEvent.click(box);
+    expect(save).toBeEnabled();
+    await userEvent.click(save);
+    expect(api.reviewSubmission).toHaveBeenCalledWith(
+      "s1",
+      expect.objectContaining({ verdict: "approve", minutes_confirmed: 30 }),
+    );
+    expect(await screen.findByText(/Review saved/)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("community: signing names each new host before the passkey check", async () => {
+    mount();
+    await userEvent.click(screen.getByRole("button", { name: "Community" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Open nss_ration v2" }));
+    const sign = await screen.findByRole("button", { name: "Confirm with passkey and sign" });
+    expect(sign).toBeDisabled();
+    await userEvent.click(screen.getByRole("checkbox", { name: "tnsta.example.gov.in" }));
+    await userEvent.click(sign);
+    expect(api.signSubmission).toHaveBeenCalledWith("s2", ["tnsta.example.gov.in"]);
+    expect(await screen.findByText(/nss_ration v2: Signed and published/)).toBeInTheDocument();
+  });
+
+  it("translations: approval is sent with the exact text's hash", async () => {
+    mount();
+    await userEvent.click(screen.getByRole("button", { name: "Translations" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve “അതെ”" }));
+    expect(api.reviewTranslation).toHaveBeenCalledWith("ml", {
+      entry: "yes_words",
+      text_sha: "a".repeat(64),
+      verdict: "approve",
+    });
+  });
+
+  it("members and reports call the API with fixed choices only", async () => {
+    mount();
+    await userEvent.click(screen.getByRole("button", { name: "Members" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit nss_author" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "reviewer" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save member" }));
+    expect(api.setMember).toHaveBeenCalledWith("u1", {
+      handle: "nss_author",
+      roles: ["contributor", "reviewer"],
+      languages: ["ta"],
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Reports" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Mark fixed" }));
+    expect(api.resolveReport).toHaveBeenCalledWith("rp1", "fixed");
   });
 });
