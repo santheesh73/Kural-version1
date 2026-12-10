@@ -74,6 +74,9 @@ stateDiagram-v2
     secret --> running: DTMF digits (phone, PIN assurance)
     guardian --> running: guardian.result
     running --> listening: run.finished / blocked / cancelled
+    running --> reminding: run.finished with a due date (Phase 6)
+    listening --> reminding: document read with a due date
+    reminding --> listening: yes (reminder created) / no
 ```
 
 ## Rules the session enforces
@@ -100,7 +103,11 @@ stateDiagram-v2
    `CHANNEL_MESSAGE_RETENTION_DAYS` (30) and erased with the account.
 7. **An unlinked address gets nothing**: no planner call and no run, only "this number
    isn't linked" (or the link-code answer).
-8. **"Unlink this number"** (a fixed list of phrases in Tamil and English) asks a yes/no
+8. **"Shall I remind you?"** (Phase 6, `docs/reminders.md`): after a due date is read
+   out, a yes (word, Yes button or keypad `1`) through the same matcher creates one
+   reminder; on WhatsApp it also turns WhatsApp reminders on for that number (D11).
+   "Stop reminders" cancels them all. Reminders themselves never start a turn or a run.
+9. **"Unlink this number"** (a fixed list of phrases in Tamil and English) asks a yes/no
    question through the same deterministic matcher, then revokes the link. It needs no
    token: unlinking only removes access.
 
@@ -265,8 +272,8 @@ sequenceDiagram
   across all callers; over a limit the caller hears "busy, call later" (in Tamil and
   English, before a language is chosen). Metrics: `kural_call_seconds_total`,
   `kural_calls_total{outcome}`.
-- **Not built** (needs a provider account or a later phase): outbound calls (Phase 6
-  reminders), SMS/WhatsApp call summaries, guardian-assisted onboarding (D10 in
+- **Not built** (needs a provider account or a later phase): outbound calls (reminders
+  go by web push or WhatsApp, D12), SMS/WhatsApp call summaries, guardian-assisted onboarding (D10 in
   v2-plan.md).
 
 ## Testing

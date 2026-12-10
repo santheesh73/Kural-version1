@@ -60,6 +60,8 @@ def _setup_env() -> dict[str, str]:
             "WHATSAPP_APP_SECRET": "wa-app-secret-test",
             "WHATSAPP_VERIFY_TOKEN": "wa-verify-test",
             "WHATSAPP_API_BASE": "https://graph.invalid/v21.0",
+            # Reminder sends are driven by the tests (deliver.tick with a fixed clock).
+            "REMINDERS_LOOP": "false",
             # v2 phone channel through the dev/test fake provider (Twilio's stream format).
             "TELEPHONY_PROVIDER": "fake",
             "PHONE_SILENCE_PROMPT_S": "30",

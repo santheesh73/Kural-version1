@@ -512,3 +512,51 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
 - **Not done (needs the developer)**: cloud OCR (Sarvam Vision) needs a key and an
   opt-in like D2; OCR quality on real photos of real bills is unmeasured (needs consented
   samples, never in git).
+
+## v2 Phase 6 — Reminders
+
+- **Offers and consent** (`kural/reminders/service.py`): after a due date is read out
+  (a succeeded run whose skill marks it in `reminder_hints`, or a sure, unconflicted
+  document fact), Kural asks "Shall I remind you 2 days before?". Only the user's yes
+  (app button, or "yes" / Yes button / keypad 1 through the deterministic matcher)
+  creates a reminder; consent is stored per reminder. The date is read on the server;
+  a client can only name the receipt or document.
+- **Safe word**: required before the first reminder; set only after a fresh passkey/OTP
+  check; HMAC + encrypted; starts every message.
+- **Messages** (`text.py`): safe word, what is due, the date, and "a Kural reminder never
+  has a link and never asks for money, a PIN or an OTP". No link at all; skill titles
+  lose links, e-mail addresses and every number (`safe_what`).
+- **Scheduling** (`schedule.py`): 10:00 IST, 0–7 days before (default 2), per-user quiet
+  hours (default 21:00–08:00), retries 1/5/30/120 min then failed, weekly list on
+  Monday mornings, 30 active per user; a delivery pushed past the due day expires.
+- **Delivery** (`deliver.py`): a loop in the API process (Redis lock, `SKIP LOCKED`
+  claims) so the WhatsApp token and VAPID key stay out of the browser worker. Web push,
+  or WhatsApp (session text inside 24 h, the `kural_reminder` template outside it) to a
+  number the user said yes from, only while it is still linked (D11). No outbound calls
+  (D12).
+- **Conversation**: the offer after a run or document on any channel; "stop reminders".
+- **PWA**: Reminders screen (safe word, notifications, channel, quiet hours, weekly
+  list, the list with cancel and stop all); a "Remind me" offer under a run result and a
+  document explanation.
+- **Data**: migration `0011` (`reminders`, `reminder_deliveries`, `reminder_settings`,
+  `safe_words`); "delete my data" covers them; the receipt gains `due_dates`;
+  `practice_bill_status` is the first `schema_version: 2` skill.
+- **Import contract**: "Reminders never act" (no executor, planner, minting,
+  conversation, LLM or browser).
+- **Evals**: new `reminders` suite (20,000 schedule cases, 1,826 IST days, 256 messages,
+  templates, imports: 0 violations). `telephony` now counts "Shall I remind you?" as a
+  yes/no question where keypad 1 is a real yes.
+- **Found by the tests and evals, fixed**: a delivery delayed past the due day would
+  still have been sent ("due today" after the date): it now expires; a hostile skill
+  title "Bill 1234.50 due" left ".50" in the message: titles now lose every number;
+  the run screen's offer raced the receipt (written just after `run.finished`): the
+  offer is asked again for a few seconds.
+- **Tests**: `tests/unit/test_reminders.py` (13), `tests/integration/test_reminders.py`
+  (11), 4 PWA tests + axe on `/reminders` in both languages.
+- **Docs**: reminders.md (new), api.md, channels.md, CLAUDE.md (reminder rules, D11
+  exception), security controls 123–130, threat model (fake reminder phishing, hostile
+  titles, spam), privacy and consent, v2-plan.md (D11, D12, as built), README, evals.md
+  (also the missing `documents` row from Phase 5).
+- **Not done (needs the developer)**: Meta approval of the `kural_reminder` templates
+  (D7); outbound call reminders (D12); the safe word helps only if users check it, which
+  the user study should test.

@@ -1,0 +1,11 @@
+{
+  "name": "kural_reminder",
+  "category": "UTILITY",
+  "purpose": "A reminder the user agreed to, outside the 24-hour window. Parameters: the user's safe word, what is due (a skill title or a document type, never an amount or number), and the due date in words. No link, ever.",
+  "parameters": ["safe_word", "what", "due_date"],
+  "body": {
+    "ta": "குரல் நினைவூட்டல். உங்கள் பாதுகாப்புச் சொல்: {{1}}. {{2}}: கடைசி தேதி {{3}}. குரல் நினைவூட்டலில் இணைப்பு அனுப்பாது, பணமோ PIN-ஓ OTP-யோ கேட்காது.",
+    "en": "Kural reminder. Your safe word: {{1}}. {{2}}: due on {{3}}. A Kural reminder never has a link and never asks for money, a PIN or an OTP."
+  },
+  "approval_status": "not_submitted"
+}

@@ -84,6 +84,8 @@ class AppState:
     whatsapp: WhatsAppAdapter | None = None
     # The telephony provider, or None when phone calls are off.
     phone: Provider | None = None
+    # Web Push for the user's own reminders (a fake outbox in dev/test), or None.
+    reminder_push: Notifier | None = None
     # Background tasks (channel event followers), held so they aren't garbage-collected.
     background: set[asyncio.Task[None]] = field(default_factory=set)
 
@@ -118,6 +120,16 @@ def build_notifier(settings: Settings) -> Notifier:
         else None
     )
     return RoutingNotifier(push=push, whatsapp=wa)
+
+
+def build_reminder_push(settings: Settings) -> Notifier | None:
+    if settings.guardian_notifier == "fake" and settings.is_dev:
+        return FakeNotifier()
+    if settings.vapid_private_key and settings.vapid_public_key:
+        return WebPushNotifier(
+            settings.vapid_private_key, settings.vapid_public_key, settings.vapid_subject
+        )
+    return None
 
 
 def build_whatsapp(settings: Settings, redis: Redis) -> WhatsAppAdapter | None:
@@ -189,5 +201,6 @@ def build_state(settings: Settings, sm: async_sessionmaker[AsyncSession]) -> App
         tts=build_tts(settings),
         clock=clock,
         whatsapp=build_whatsapp(settings, redis),
+        reminder_push=build_reminder_push(settings),
         phone=build_phone(settings),
     )

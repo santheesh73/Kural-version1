@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ChangeEvent } from "react";
 import { Announcer } from "../components/Announcer";
+import { RemindOffer } from "../components/RemindOffer";
 import {
   deleteDocument,
   getDocument,
@@ -188,6 +189,7 @@ export function Documents() {
               </li>
             ))}
           </ul>
+          <RemindOffer kind="document" id={doc.document.id} />
         </article>
       )}
       <h2 className="text-2xl font-black">{t("recentDocuments", lang)}</h2>

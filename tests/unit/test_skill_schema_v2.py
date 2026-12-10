@@ -26,6 +26,11 @@ def test_every_v1_skill_loads_as_v1_and_upgrades_equivalently(path: Path) -> Non
     data = yaml.safe_load(path.read_text())
     if not isinstance(data, dict) or "steps" not in data:
         pytest.skip("not a skill document")
+    if data.get("schema_version") == 2:
+        # Already v2 (the practice bill status has reminder_hints): upgrading is a no-op.
+        v2 = Skill.model_validate(data)
+        assert Skill.model_validate(upgrade_to_v2(data)) == v2
+        return
     v1 = Skill.model_validate(data)
     assert v1.schema_version == 1 and v1.languages == ["ta", "en"]
     assert v1.form is None and v1.reminder_hints == [] and v1.speak.ml is None
@@ -36,6 +41,7 @@ def test_every_v1_skill_loads_as_v1_and_upgrades_equivalently(path: Path) -> Non
 
 def test_v2_fields_need_schema_version_2() -> None:
     d = _doc()
+    d.pop("schema_version", None)
     d["reminder_hints"] = ["due_date"]
     with pytest.raises(ValidationError, match="schema_version: 2"):
         Skill.model_validate(d)

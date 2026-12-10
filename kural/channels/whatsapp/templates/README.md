@@ -15,5 +15,6 @@ Rules for every template:
 | Template | Used by |
 |---|---|
 | `kural_update_ready` | a reply that is due after the window closed (no content) |
+| `kural_reminder`, `kural_reminder_digest` | a reminder or the weekly digest outside the window (`kural/reminders/deliver.py`); safe word, what and date only |
 | `kural_pin_locked` | the user's helper, when the phone PIN locks (`kural/conversation/phone_pin.py`) |
 | `kural_helper_code`, `kural_helper_paired`, `kural_approval_request`, `kural_secret_request`, `kural_helper_removed` | guardian notices (`kural/guardian/notify.py`, v1) |

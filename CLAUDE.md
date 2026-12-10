@@ -20,7 +20,7 @@ Guard, bound to the exact values typed (`values_hash`). Irreversible steps need 
 
 ## Layout
 `kural/{core,contracts,db,api,auth,voice,planner,guard,crypto,audit,skills,executor,
-repair,guardian,receipts,conversation,channels,documents}`, `skills/` (YAML; `.sig` generated per-developer, gitignored; `skills/live/` = review-only
+repair,guardian,receipts,conversation,channels,documents,reminders}`, `skills/` (YAML; `.sig` generated per-developer, gitignored; `skills/live/` = review-only
 live skills, templates, fixtures),
 `practice_site/` (fake bill site with a hidden prompt-injection string), `apps/pwa`,
 `apps/admin`, `e2e/`, `evals/` (injection pages, drift fuzzer, dialect set, latency, leak
@@ -72,7 +72,16 @@ Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if neede
   are app links (`kural/conversation/app_link.py`: fragment id, owner's sign-in, single
   use). Webhooks are verified (HMAC) before parsing; media is size-capped, sniffed and
   decoded only in the limited ffmpeg child (`kural/channels/whatsapp/media.py`), never
-  stored. Log channel metadata only; store numbers only as `ref_hash` + last 4.
+  stored. Log channel metadata only; store numbers only as `ref_hash` + last 4 (one
+  exception, D11: the WhatsApp number a user consented to get reminders on, encrypted in
+  `reminder_settings`, used only while it is still that user's active link).
+- Reminders (`kural/reminders`) only remind: created only after the user's yes (one per
+  reminder, deterministic matcher); the due date is read on the server from the receipt
+  (`reminder_hints`) or a sure, unconflicted document fact, never taken from a client.
+  Never run, plan, mint or browse from them (import contract). Every message starts with
+  the user's safe word, carries the warning, and has **no link** and no number but the
+  due date; skill titles go through `text.safe_what`. Never send in quiet hours or after
+  the due day. The safe word is HMAC + encrypted, never logged or returned.
 - Phone calls: the caller number comes only from a signature-checked answer webhook, and
   the media socket only opens with its single-use stream token. Nothing personal runs
   before the Argon2id phone PIN. Link codes, PINs and secrets are keyed, never spoken: no

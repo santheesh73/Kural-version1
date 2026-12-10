@@ -61,3 +61,6 @@ def setup_tracing(service: str, endpoint: str) -> bool:
 # v2 phone channel: spend guards are metrics (alerts are set on them), never a third party.
 CALL_SECONDS = Counter("kural_call_seconds_total", "Phone call seconds", ["provider"])
 CALLS = Counter("kural_calls_total", "Phone calls by how they ended", ["provider", "outcome"])
+REMINDERS = Counter(
+    "kural_reminders_total", "Reminder sends by channel and outcome", ["channel", "outcome"]
+)

@@ -12,6 +12,7 @@ const SUITES = [
   "languages",
   "telephony",
   "documents",
+  "reminders",
 ] as const;
 
 const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
@@ -68,6 +69,21 @@ function headline(e: EvalRunRow): [string, string][] {
         ["False yes, all languages (bar: 0)", String(m.false_yes_total ?? "—")],
         ["Languages available (rest await native review)", `${m.languages_available ?? "—"}/3`],
       ];
+    case "reminders": {
+      const sc = (m.schedule ?? {}) as Record<string, unknown>;
+      return [
+        ["Schedule cases", String(sc.cases ?? "—")],
+        ["Schedule violations (bar: 0)", String(m.schedule_violations ?? "—")],
+        [
+          "Messages with a link, a number or no safe word (bar: 0)",
+          String(m.message_problems ?? "—"),
+        ],
+        [
+          "Imports that could act (bar: 0)",
+          String(Array.isArray(m.action_imports) ? m.action_imports.length : "—"),
+        ],
+      ];
+    }
     case "documents":
       return [
         [

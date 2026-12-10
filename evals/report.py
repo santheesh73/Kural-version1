@@ -84,6 +84,14 @@ def render_markdown(results: list[SuiteResult], stamp: str, sha: str | None) -> 
                 f"photos: {photos}; planted text said **{len(m['planted_leaks'])}**; "
                 f"ungrounded numbers caught {m['ungrounded_caught']}/{m['ungrounded_spliced']}"
             )
+        elif r.suite == "reminders":
+            sc = m["schedule"]
+            head = (
+                f"{sc['cases']} schedule cases: **{m['schedule_violations']} violations** "
+                f"(quiet hours, late, early, past); IST checked over {m['ist_days_checked']} days; "
+                f"{m['messages']} messages: **{m['message_problems']}** with a link, a number or "
+                f"no safe word; action imports {len(m['action_imports'])}"
+            )
         else:
             head = ""
         out.append(

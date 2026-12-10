@@ -70,6 +70,29 @@ const docView = vi.hoisted(() => ({
   unsure: true,
 }));
 
+// Hoisted with the mocks: vi.mock factories run before the module body.
+const { MockHttpError } = vi.hoisted(() => ({
+  MockHttpError: class extends Error {
+    constructor(public status: number) {
+      super(`HTTP ${status}`);
+    }
+  },
+}));
+const rem = vi.hoisted(() => ({
+  offer: {
+    source_kind: "document",
+    source_id: "d1",
+    field: "due_date",
+    due_date: "2026-12-18",
+    what: { ta: "உங்கள் பில்", en: "Your bill" },
+    say: {
+      ta: "உங்கள் பில்: கடைசி தேதி 18 டிசம்பர் 2026. 2 நாள் முன்பு நினைவூட்டட்டுமா?",
+      en: "Your bill: due on 18 December 2026. Shall I remind you 2 days before?",
+    },
+  },
+  createStatus: 200,
+}));
+
 // Auth state the App sees; each test can flip it (signed out, no consent, ...).
 const auth = vi.hoisted(() => ({
   state: {
@@ -96,6 +119,43 @@ vi.mock("./lib/auth", () => ({
 
 vi.mock("./lib/api", () => ({
   ReauthRequired: class extends Error {},
+  HttpError: MockHttpError,
+  reminderOffer: vi.fn(async (kind: string) => {
+    if (kind === "run") throw new MockHttpError(404);
+    return rem.offer;
+  }),
+  createReminder: vi.fn(async () => {
+    if (rem.createStatus !== 200) throw new MockHttpError(rem.createStatus);
+    return {};
+  }),
+  listReminders: vi.fn(async () => [
+    {
+      id: "rm1",
+      source_kind: "document",
+      what: { ta: "உங்கள் பில்", en: "Your bill" },
+      due_date: "2026-12-18",
+      days_before: 2,
+      channel: "push",
+      status: "active",
+      next_send_at: "2026-12-16T04:30:00Z",
+      created_at: "2026-12-09T06:00:00Z",
+    },
+  ]),
+  cancelReminder: vi.fn(async () => undefined),
+  stopAllReminders: vi.fn(async () => ({ cancelled: 1 })),
+  reminderSettings: vi.fn(async () => ({
+    channel: "push",
+    quiet_start: "21:00",
+    quiet_end: "08:00",
+    weekly_digest: false,
+    safe_word_set: false,
+    push_on: true,
+    whatsapp_on: false,
+  })),
+  saveReminderSettings: vi.fn(async () => undefined),
+  setSafeWord: vi.fn(async () => undefined),
+  setReminderPush: vi.fn(async () => undefined),
+  clearReminderPush: vi.fn(async () => undefined),
   cancelRun: vi.fn(async () => undefined),
   tts: vi.fn(async () => new Blob()),
   socket: vi.fn(),
@@ -257,6 +317,7 @@ describe("accessibility: axe on every screen", () => {
     ["/privacy", /computer/],
     ["/channels", /3 2 1 0/],
     ["/documents", /Hear again|மீண்டும் கேள்/],
+    ["/reminders", /Your bill|உங்கள் பில்/],
   ];
   for (const [path, ready] of screens) {
     for (const lang of ["ta", "en"] as const) {
@@ -605,6 +666,80 @@ describe("documents (v2)", () => {
     const input = (await screen.findByLabelText("Choose a file")) as HTMLInputElement;
     await user.upload(input, new File([""], "empty.pdf", { type: "application/pdf" }));
     expect(await screen.findByText(/couldn't read that/)).toBeInTheDocument();
+  });
+});
+
+describe("reminders (v2)", () => {
+  it("a document's due date is offered; nothing is set until yes", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    rem.createStatus = 200;
+    const user = userEvent.setup();
+    const api = await import("./lib/api");
+    vi.mocked(api.createReminder).mockClear();
+    wrap(<App />, "/documents");
+    await user.click(await screen.findByRole("button", { name: "Hear again" }));
+    expect(
+      await screen.findByText(
+        "Your bill: due on 18 December 2026. Shall I remind you 2 days before?",
+      ),
+    ).toBeInTheDocument();
+    expect(api.createReminder).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Yes, remind me" }));
+    // Only the source goes to the server, never a date.
+    await waitFor(() => expect(api.createReminder).toHaveBeenCalledWith("document", "d1"));
+    expect(await screen.findByText("Reminder set.")).toBeInTheDocument();
+  });
+
+  it("without a safe word or somewhere to send it, points to the settings", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    rem.createStatus = 409;
+    const user = userEvent.setup();
+    wrap(<App />, "/documents");
+    await user.click(await screen.findByRole("button", { name: "Hear again" }));
+    await user.click(await screen.findByRole("button", { name: "Yes, remind me" }));
+    expect(await screen.findByText(/First set up reminders/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open reminder settings" })).toHaveAttribute(
+      "href",
+      "/reminders",
+    );
+    rem.createStatus = 200;
+  });
+
+  it("lists reminders in India time, cancels one, stops all", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    const user = userEvent.setup();
+    const api = await import("./lib/api");
+    wrap(<App />, "/reminders");
+    expect(await screen.findByText("Your bill")).toBeInTheDocument();
+    expect(screen.getByText(/Due: 18 December 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Reminder on: 16 December.*10:00/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel: Your bill" }));
+    await waitFor(() => expect(api.cancelReminder).toHaveBeenCalledWith("rm1"));
+    await user.click(screen.getByRole("button", { name: "Stop all reminders" }));
+    expect(await screen.findByText("Reminders stopped.")).toBeInTheDocument();
+  });
+
+  it("sets the safe word (then clears the field) and saves quiet hours", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    const user = userEvent.setup();
+    const api = await import("./lib/api");
+    wrap(<App />, "/reminders");
+    expect(await screen.findByText("You haven't set a safe word yet.")).toBeInTheDocument();
+    const field = screen.getByLabelText("New safe word (1 to 3 words)");
+    await user.type(field, "blue river");
+    await user.click(screen.getByRole("button", { name: "Save word" }));
+    await waitFor(() => expect(api.setSafeWord).toHaveBeenCalledWith("blue river"));
+    expect(field).toHaveValue("");
+    await user.click(screen.getByLabelText("A list of coming due dates every Monday morning"));
+    await user.click(screen.getByRole("button", { name: "Save settings" }));
+    await waitFor(() =>
+      expect(api.saveReminderSettings).toHaveBeenCalledWith({
+        channel: "push",
+        quiet_start: "21:00",
+        quiet_end: "08:00",
+        weekly_digest: true,
+      }),
+    );
   });
 });
 
