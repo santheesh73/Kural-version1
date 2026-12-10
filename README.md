@@ -55,7 +55,7 @@ REST + WebSocket. See [docs/architecture.md](docs/architecture.md),
 |---|---|
 | Architecture, API, planner, voice | [architecture](docs/architecture.md), [api](docs/api.md), [planner](docs/planner.md), [voice](docs/voice.md) |
 | Security | [threat model](docs/threat-model.md), [security controls](docs/security-controls.md), [privacy and consent](docs/privacy-and-consent.md) |
-| Skills | [format](docs/skill-format.md), [authoring](docs/skill-authoring.md), [Forge, review and repair](docs/skill-forge.md), [live skills](docs/live-skills.md) |
+| Skills | [format](docs/skill-format.md), [authoring](docs/skill-authoring.md), [Forge, review and repair](docs/skill-forge.md), [community Forge](docs/forge-community.md), [live skills](docs/live-skills.md) |
 | People | [accessibility](docs/accessibility.md), [guardian](docs/guardian.md), [user-study kit](evals/user_study/README.md) |
 | Quality | [evals and latest results](docs/evals.md), [progress](docs/progress.md) |
 | v2 | [baseline audit](docs/v2-baseline.md), [plan and decisions](docs/v2-plan.md), [channels](docs/channels.md), [languages](docs/languages.md), [document reader](docs/document-reader.md) |
@@ -82,7 +82,10 @@ after the user says yes, each starting with their own safe word and never carryi
 link ([docs/reminders.md](docs/reminders.md)); and a form copilot that fills long
 forms one question at a time, then reads the whole form back and sends it only with one
 form-scoped token (and the helper's approval)
-([docs/form-copilot.md](docs/form-copilot.md)).
+([docs/form-copilot.md](docs/form-copilot.md)); and a community Skill Forge where
+volunteers submit skills that are scanned for personal data, tested in a sealed sandbox,
+reviewed by someone else and signed by a maintainer with a passkey, plus native-speaker
+translation review ([docs/forge-community.md](docs/forge-community.md)).
 
 ## Roadmap ideas from v1
 1. **WhatsApp voice channel**: send a voice note, get the answer back, with the same
@@ -97,5 +100,5 @@ form-scoped token (and the helper's approval)
 7. **More languages**: Telugu, Kannada, Malayalam, Hindi.
 
 Smaller follow-ups: a known-overlay dismiss step (the drift fuzzer's `modal_overlay`
-gap), DPoP-style device binding, Trusted Types, admin passkey sign-in, and an
+gap), DPoP-style device binding, Trusted Types, admin passkey sign-in (done in v2 Phase 8), and an
 offline/HSM skill signer.

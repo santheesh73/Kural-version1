@@ -23,6 +23,7 @@ from kural.api.deps import (
     get_session,
     get_state,
     recently_authenticated,
+    stepup_key,
     user_from_token,
 )
 from kural.api.state import AppState
@@ -488,6 +489,9 @@ async def reauth_verify(
     user = await _active_user(s, u.id)
     await sessions.mark_reauth(s, uuid.UUID(u.sid), st.clock.now())
     await s.commit()
+    # Step-up for Forge signing: only a passkey check counts (an SMS code can be phished
+    # or SIM-swapped), and only for a few minutes.
+    await st.redis.set(stepup_key(u.sid), "1", ex=st.settings.stepup_window_s)
     await st.audit.append("user", "auth.reauth", {"method": "passkey"})
     return _reauthed(st, u, user)
 

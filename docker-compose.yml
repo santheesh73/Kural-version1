@@ -79,6 +79,37 @@ services:
     # Only backend (db/redis) + egress (proxy). No direct route to the internet.
     networks: [backend, egress]
 
+  # Forge sandbox: tests community skill submissions on their own fixture pages. It has
+  # no egress at all (backend network only, no proxy): every page comes from the
+  # submission, answered in memory. No keys, no provider credentials.
+  forge-sandbox:
+    build: { context: ., dockerfile: infra/docker/python.Dockerfile, target: worker }
+    env_file: [.env, .env.local]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://kural:kural@postgres:5432/kural
+      REDIS_URL: redis://redis:6379/0
+      PROXY_URL: ""
+      BROWSER_HOST_RULES: ""
+      GUARD_SIGNING_KEYS: ""
+      SKILL_SIGNING_KEY: ""
+      GUARDIAN_LINK_KEYS: ""
+      VAPID_PRIVATE_KEY: ""
+      LLM_API_KEY: ""
+      SARVAM_API_KEY: ""
+      WHATSAPP_TOKEN: ""
+    command: ["celery", "-A", "kural.executor.tasks", "worker", "-Q", "forge",
+              "--loglevel=INFO", "--concurrency=1"]
+    depends_on: [postgres, redis]
+    read_only: true
+    tmpfs: ["/tmp:size=256m,mode=1777", "/home/kural:size=128m,uid=10001,gid=10001,mode=0700"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    shm_size: 256m
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 1g, pids: 256 }
+    networks: [backend]
+
   # Scheduler for retention (purges expired receipts/downloads/screenshots). No browser,
   # no egress, no private keys: it only enqueues the purge task.
   beat:

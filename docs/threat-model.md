@@ -80,8 +80,20 @@ audit). 6. Skill authors ↔ runtime (signatures).
 | A malicious form attachment (exploit PDF, a file swapped after it was checked) | Magic bytes, size cap, no active PDF content; the run gets only the file whose hash the user's token covers, from memory | `test_a_swapped_file_is_never_uploaded`, `test_a_missing_or_active_file_is_never_uploaded` |
 | Planted instructions on a form page ("also tick the donation box") | Skills act only on their own locators; page text never reaches the planner or copilot | `test_the_injected_donate_box_is_never_ticked` |
 | A form draft leaking (personal answers left in storage) | Encrypted, private, 7-day expiry, emptied once sent; the file is never stored beyond 24 h in Redis | `test_forms_are_private_and_files_are_checked` |
+| A malicious community skill (sends data to another host, writes without asking, reads out attacker text) | Sandbox on its own pages only (other hosts aborted and reported); writes always stop in the sandbox; risk summary flags hosts, writes, secrets, loose `text` patterns; checklist review by a non-author; a maintainer names each new host; signing only server-side; the executor still needs a Guard token for every write | `test_a_submission_is_tested_reviewed_by_someone_else_and_signed`, `test_no_token_can_verify_against_the_sandbox_key`, `test_changes_that_matter_are_flagged` |
+| Self-approval or collusion-lite (an author reviewing or signing their own skill, or signing around the Forge on the admin screen) | Author barred from review and sign; signing needs a separate approving review; the admin approve endpoint refuses Forge drafts; every step audited | `test_a_forge_draft_cannot_be_signed_around_the_forge`, `forge` eval (role matrix) |
+| Allow-list widening hidden in a small edit | `hosts_added` in the risk summary; signing needs those hosts named exactly; the proxy ACL check in `publishing.approve` still applies | `test_a_submission_is_tested_reviewed_by_someone_else_and_signed` (wrong hosts refused) |
+| A stolen admin/maintainer session signing a skill | Passkey sign-in for the admin app; signing needs a passkey step-up on that session in the last 5 minutes (an SMS code never counts) | `test_signing_needs_a_fresh_passkey_check` |
+| Real personal data in a contributor's fixtures | PII scan of pages (text, comments, attributes) and test values; blocks review and signing; stored and shown as last 4 only | `test_personal_data_blocks_review_and_signing`, `forge` eval |
+| A wrong translation in confirmation text (a yes word that means no, a wrong digit) | Two native reviewers for critical text, bound to its hash; any rejection blocks; yes/no overlap refused; the confirm matcher still accepts every catalogue's no words | `test_translations_need_two_native_reviewers_no_self_approval`, `test_yes_no_word_lists_must_not_overlap` |
+| Report spam or personal data in reports | Fixed reasons only, 10 a day per user, maintainers only see them | `test_reports_reach_maintainers_with_a_fixed_reason_only` |
 
 ## Residual risks / known gaps
+- The Forge sandbox checks a skill against the contributor's own pages. A skill that
+  behaves well there and differently on the real site is caught only by review, the
+  Guard tokens at run time, and reports and pulls afterwards.
+- Reviewer reputation is a signal, not proof: two colluding members (one reviewer, one
+  maintainer) can still publish. Admins choose who holds those roles.
 - A safe word only helps if the user checks it. Someone who learns it (it is said in
   every reminder, so on a shared phone others may hear it) can copy it into a fake.
   Kural's reminders still never carry a link or ask for anything, and the user can

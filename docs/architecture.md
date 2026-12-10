@@ -4,7 +4,7 @@
 flowchart LR
   subgraph Client
     PWA[PWA: push-to-talk, announcer,<br/>confirm, secret entry, receipts]
-    ADM[Admin: Skill Forge]
+    ADM[Admin: Skill Forge<br/>passkey sign-in, community review]
   end
   subgraph API["API process (FastAPI) — holds Guard private key"]
     PL[Planner<br/>pure: utterance+catalog → proposal]
@@ -145,6 +145,23 @@ flowchart LR
     G -- whole-form read-back --> U
     G -- user + helper tokens, scope form --> X
     X -- submit --> SITE
+```
+
+### Community Forge (v2 Phase 8)
+See `docs/forge-community.md`. A submission is scanned for personal data and tested in
+a separate sandbox worker before review; publishing still goes only through
+`kural.skills.publishing`, in the API, after a non-author's review and a maintainer's
+passkey step-up.
+
+```mermaid
+flowchart LR
+  C[Contributor] -- POST /forge/submissions --> API
+  API -- PII scan + risk summary --> API
+  API -- send_task kural.forge_sandbox<br/>queue forge --> SB["Sandbox worker<br/>own pages from memory · no proxy · no keys<br/>inert token verifier"]
+  SB -- report --> DB[(Postgres<br/>forge_*)]
+  R[Reviewer ≠ author] -- review + checklist --> API
+  M[Maintainer ≠ author] -- passkey step-up + sign approve_hosts --> API
+  API -- publishing.approve --> SK[(skills: signed)]
 ```
 
 ### Guardian approval (irreversible)

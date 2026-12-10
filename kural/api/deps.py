@@ -81,6 +81,30 @@ def recently_authenticated(
     return u
 
 
+def stepup_key(sid: str) -> str:
+    return f"kural:stepup:{sid}"
+
+
+async def passkey_stepup(
+    u: CurrentUser = Depends(current_user), st: AppState = Depends(get_state)
+) -> CurrentUser:
+    """Signing a skill needs a passkey check in the last few minutes (``/auth/reauth/*``
+    with a passkey, not an OTP), on this session. Dev-login tokens (dev/test only, no
+    session) count as fresh while their sign-in is inside the window."""
+    if u.sid is not None:
+        if not await st.redis.exists(stepup_key(u.sid)):
+            raise HTTPException(401, "stepup_required")
+        return u
+    now = st.clock.now()
+    if (
+        not st.settings.is_dev
+        or u.auth_at is None
+        or (now - u.auth_at).total_seconds() > st.settings.stepup_window_s
+    ):
+        raise HTTPException(401, "stepup_required")
+    return u
+
+
 def admin_user(u: CurrentUser = Depends(current_user)) -> CurrentUser:
     if not u.admin:
         raise HTTPException(403, "admin only")

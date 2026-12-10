@@ -362,6 +362,19 @@ const dict = {
   },
   remFailed: { ta: "நினைவூட்டலை அமைக்க முடியவில்லை.", en: "I couldn't set the reminder." },
   remOpenSettings: { ta: "நினைவூட்டல் அமைப்புகளைத் திற", en: "Open reminder settings" },
+  // Community Forge (v2): a user reports a skill that misbehaved; fixed reasons only.
+  reportProblem: { ta: "இந்தத் திறனில் சிக்கலைத் தெரிவி", en: "Report a problem with this task" },
+  reportWhy: { ta: "என்ன நடந்தது?", en: "What happened?" },
+  reportWrong: { ta: "தவறான பதில் சொன்னது", en: "It said something wrong" },
+  reportUnsafe: { ta: "பாதுகாப்பற்ற ஒன்றைச் செய்தது", en: "It did something unsafe" },
+  reportBroken: { ta: "வேலை செய்யவில்லை", en: "It didn't work" },
+  reportOther: { ta: "வேறு ஏதோ", en: "Something else" },
+  reportSend: { ta: "அனுப்பு", en: "Send report" },
+  reportSent: {
+    ta: "நன்றி. குரல் குழு இதைச் சரிபார்க்கும்.",
+    en: "Thank you. The Kural team will check it.",
+  },
+  reportFailed: { ta: "அறிக்கையை அனுப்ப முடியவில்லை.", en: "I couldn't send the report." },
   safeWord: { ta: "பாதுகாப்புச் சொல்", en: "Safe word" },
   safeWordIntro: {
     ta: "ஒவ்வொரு உண்மையான குரல் நினைவூட்டலும் இந்தச் சொல்லுடன் தொடங்கும். இந்தச் சொல் இல்லாத செய்தி குரலிடமிருந்து வந்தது அல்ல. இதை யாரிடமும் சொல்ல வேண்டாம்.",

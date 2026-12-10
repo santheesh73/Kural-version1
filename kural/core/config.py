@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     # Sensitive changes (delete account, revoke a device, edit profile, add a passkey)
     # need a passkey/OTP check this recent.
     reauth_window_s: int = 300
+    # Signing a skill needs a passkey (not OTP) check this recent (v2 Forge step-up).
+    stepup_window_s: int = 300
     # WebAuthn relying party. Origins are exact (scheme://host[:port]).
     webauthn_rp_id: str = "localhost"
     webauthn_rp_name: str = "Kural"

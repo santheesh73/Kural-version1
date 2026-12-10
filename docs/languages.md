@@ -41,11 +41,15 @@ The count comes from `kural.core.languages.missing_reviews` and is reported by
 
 ## Switching a language on
 
-1. A native speaker reviews each item in the Forge's translation review (v2 Phase 8).
-   They must not be the person who drafted it, a rule enforced in the database for skill
-   text (`skill_translations`).
-2. The reviewed catalogue is committed with `status: "reviewed"`. Nobody edits statuses
-   by hand outside the review flow.
+1. Native speakers review each item on the admin app's **Translations** screen
+   (`kural/forge/translations.py`, see `docs/forge-community.md`). An admin first gives
+   them the reviewer role with that language. Approvals are bound to the SHA-256 of the
+   exact text; critical items need 2 reviewers, others 1; any rejection blocks; nobody
+   approves their own suggested text.
+2. A maintainer exports the result and runs `scripts/apply_translation_reviews.py`,
+   which writes `status: "reviewed"` with a `review: {by, sha}` record, and the
+   catalogue is committed. `check_catalogue` (and its unit test) refuses a reviewed mark
+   without the record for that exact text, so nobody can edit statuses by hand.
 3. `make eval` (`languages`) must still show **0 false yes**, with the yes/no lists in
    use.
 4. The language becomes available everywhere at once: PWA picker, `PUT /me/lang`, the

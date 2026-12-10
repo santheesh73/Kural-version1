@@ -555,3 +555,95 @@ class FormSessionRow(Base):
     created_at: Mapped[datetime] = _ts()
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+# ---------------------------------------------------------------- v2 Phase 8: Forge community
+
+
+class ForgeContributor(Base):
+    """A Forge member's public face: a handle (never a name, e-mail or number) and the
+    languages they can review. Roles are separate rows (``forge_roles``)."""
+
+    __tablename__ = "forge_contributors"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    handle: Mapped[str] = mapped_column(String(32), unique=True)
+    languages: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    created_at: Mapped[datetime] = _ts()
+
+
+class ForgeRole(Base):
+    """contributor | reviewer | maintainer (admin is ``users.is_admin``). Checked on the
+    server on every request, so a revoked role stops working at once."""
+
+    __tablename__ = "forge_roles"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    role: Mapped[str] = mapped_column(String(16), primary_key=True)
+    granted_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    granted_at: Mapped[datetime] = _ts()
+
+
+class ForgeSubmission(Base):
+    """One skill version submitted to the Forge, with its fixture pages and fake test
+    inputs (both scanned for personal data), sandbox report and risk summary."""
+
+    __tablename__ = "forge_submissions"
+    id: Mapped[uuid.UUID] = _pk()
+    skill_id: Mapped[str] = mapped_column(String(64), index=True)
+    skill_version: Mapped[int] = mapped_column(Integer)
+    author_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
+    # testing -> in_review | test_failed | pii_found -> published | rejected | withdrawn
+    status: Mapped[str] = mapped_column(String(16), default="testing", index=True)
+    fixtures: Mapped[list[dict[str, str]]] = mapped_column(JSONB, default=list)
+    test_inputs: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict)
+    note: Mapped[str] = mapped_column(Text, default="")
+    minutes_claimed: Mapped[int] = mapped_column(Integer, default=0)
+    pii_findings: Mapped[list[dict[str, str]]] = mapped_column(JSONB, default=list)
+    risk: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict)
+    test_report: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    signed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    signed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _ts()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ForgeReview(Base):
+    __tablename__ = "forge_reviews"
+    id: Mapped[uuid.UUID] = _pk()
+    submission_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("forge_submissions.id"), index=True)
+    reviewer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
+    verdict: Mapped[str] = mapped_column(String(16))  # approve | changes | reject
+    checklist: Mapped[dict[str, bool]] = mapped_column(JSONB, default=dict)
+    minutes_confirmed: Mapped[int | None] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = _ts()
+
+
+class ForgeReport(Base):
+    """ "This skill said something wrong / unsafe": from users, for maintainers."""
+
+    __tablename__ = "forge_reports"
+    id: Mapped[uuid.UUID] = _pk()
+    skill_id: Mapped[str] = mapped_column(String(64), index=True)
+    skill_version: Mapped[int | None] = mapped_column(Integer)
+    reporter_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    reason: Mapped[str] = mapped_column(String(24))
+    status: Mapped[str] = mapped_column(String(16), default="open", index=True)
+    resolution: Mapped[str | None] = mapped_column(String(24))
+    resolved_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = _ts()
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TranslationReview(Base):
+    """A native speaker's verdict on one catalogue entry's exact text (bound by sha256).
+    ``suggest`` proposes new text, which then needs its own approvals by others."""
+
+    __tablename__ = "translation_reviews"
+    id: Mapped[uuid.UUID] = _pk()
+    lang: Mapped[str] = mapped_column(String(2), index=True)
+    entry: Mapped[str] = mapped_column(String(96), index=True)  # e.g. message:confirm.ask
+    text: Mapped[str] = mapped_column(Text)
+    text_sha: Mapped[str] = mapped_column(String(64), index=True)
+    reviewer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
+    verdict: Mapped[str] = mapped_column(String(8))  # approve | reject | suggest
+    created_at: Mapped[datetime] = _ts()

@@ -30,11 +30,11 @@ import subprocess
 import sys
 from typing import Any
 
-from evals.drift_fuzzer.suite import mutation_script
 from evals.flows import PASSWORD, PHONE, PIN_CANARY, SN, fixture_flows, practice_flows
 from evals.harness import ROOT, Keys, SuiteResult, eval_site, run_skill
 from kural.core.logging import JsonFormatter
 from kural.core.redaction import RedactionFilter
+from kural.forge.sandbox import mutation_script
 from kural.planner.llm import FakeLLM
 from kural.planner.planner import LLMPlanner
 from kural.skills.catalog import to_catalog

@@ -99,6 +99,14 @@ def render_markdown(results: list[SuiteResult], stamp: str, sha: str | None) -> 
                 f"{m['hostile_answers']} hostile answers: **{m['hostile_problems']}** stored "
                 f"or sent early; action imports {len(m['action_imports'])}"
             )
+        elif r.suite == "forge":
+            head = (
+                f"planted identifiers found {m['pii_found']}/{m['pii_planted']}; "
+                f"**{m['false_alarms']} false alarms** in {m['clean_items']} clean pages and "
+                f"lines; {m['risk_edits']} risky edits: **{m['risk_missed']} not flagged**; "
+                f"{m['role_cases']} role cases: **{m['role_violations']} allowed wrongly**; "
+                f"sandbox imports {len(m['sandbox_imports'])}"
+            )
         else:
             head = ""
         out.append(

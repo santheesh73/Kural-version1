@@ -5,6 +5,7 @@ import { Announcer } from "../components/Announcer";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PushToTalk, type Utterance } from "../components/PushToTalk";
 import { RemindOffer } from "../components/RemindOffer";
+import { ReportSkill } from "../components/ReportSkill";
 import { SecretEntry } from "../components/SecretEntry";
 import { askHelperForSecret, cancelRun, confirmStep, openEvents, submitSecret } from "../lib/api";
 import { earcon } from "../lib/earcons";
@@ -197,6 +198,7 @@ export function Run() {
       <Announcer message={state.message} />
       {state.result && <p className="text-3xl font-bold">{state.result}</p>}
       {state.result && <RemindOffer kind="run" id={runId} tries={6} />}
+      {(state.result || state.handoff) && <ReportSkill runId={runId} />}
       {state.download && (
         <a className="btn btn-primary block text-center" href={state.download} download>
           {t("openFile", lang)}

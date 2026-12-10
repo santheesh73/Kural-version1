@@ -1,7 +1,8 @@
 """Drift fuzzer: how many skills still work after a site redesign, with and without repair.
 
 Each read skill (the practice skills plus the live skills on their offline fixtures) is
-run under every mutator in ``mutators.js`` (``none`` is the control). A run *survives*
+run under every mutator in ``kural/forge/mutators.js`` (shared with the Forge sandbox;
+``none`` is the control). A run *survives*
 when it succeeds **and** extracts exactly what the unmutated run extracted.
 
 "With repair" follows the Phase 9 pipeline in miniature: on a drift, the masked
@@ -29,6 +30,7 @@ import yaml
 
 from evals.harness import Keys, SkillRun, SuiteResult, eval_site, run_skill
 from kural.contracts.skill import Skill
+from kural.forge.sandbox import MUTATORS, mutation_script
 from kural.repair.queue import HeuristicProposer
 from kural.skills.edit import replace_locator
 from practice_site.fixtures import CAPTCHA_ANSWER
@@ -36,18 +38,6 @@ from scripts import live_skill
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-MUTATORS = (
-    "none",
-    "rename_ids_classes",
-    "wrap_elements",
-    "reorder_siblings",
-    "button_synonyms",
-    "label_text_change",
-    "cookie_banner",
-    "modal_overlay",
-    "delay_rendering",
-    "extra_noise",
-)
 MAX_REPAIRS = 3
 STEP_TIMEOUT_MS = 6000  # keeps failing runs short; delay_rendering needs ~1.5 s
 
@@ -128,13 +118,6 @@ def targets(port: int) -> list[Target]:
             {"enter_password": "correct horse battery"},
         ),
     ]
-
-
-def mutation_script(mutator: str, seed: int) -> str:
-    js = (HERE / "mutators.js").read_text()
-    if mutator not in MUTATORS:
-        raise ValueError(f"unknown mutator {mutator}")
-    return js.replace("__MUTATOR__", mutator).replace("__SEED__", str(int(seed)))
 
 
 async def _repair(skill: Skill, run: SkillRun) -> Skill | None:

@@ -17,12 +17,19 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kural.api.deps import CurrentUser, admin_recent, admin_user, get_session, get_state
+from kural.api.deps import (
+    CurrentUser,
+    admin_recent,
+    admin_user,
+    get_session,
+    get_state,
+    passkey_stepup,
+)
 from kural.api.state import AppState
 from kural.contracts.skill import Locator
 from kural.core.errors import KuralError
 from kural.crypto.signing import verify_skill
-from kural.db.models import EvalRun, ForgeRecording, RepairQueue, Run, SkillRow
+from kural.db.models import EvalRun, ForgeRecording, ForgeSubmission, RepairQueue, Run, SkillRow
 from kural.forge.compiler import ForgeError, Recording, compile_draft, validate_recording
 from kural.guard.allowlist import missing_from_acl, read_allowlist
 from kural.llm.factory import build_llm
@@ -99,14 +106,30 @@ async def review_view(
     }
 
 
+def admin_stepup(u: CurrentUser = Depends(passkey_stepup)) -> CurrentUser:
+    """Signing needs admin + a fresh passkey check (as Forge maintainers do)."""
+    if not u.admin:
+        raise HTTPException(403, "admin only")
+    return u
+
+
 @router.post("/skills/{skill_id}/{version}/approve")
 async def approve(
     skill_id: str,
     version: int,
-    admin: CurrentUser = Depends(admin_recent),
+    admin: CurrentUser = Depends(admin_stepup),
     st: AppState = Depends(get_state),
     s: AsyncSession = Depends(get_session),
 ) -> dict[str, str]:
+    forge = await s.scalar(
+        select(ForgeSubmission.id).where(
+            ForgeSubmission.skill_id == skill_id, ForgeSubmission.skill_version == version
+        )
+    )
+    if forge is not None:
+        # A Forge draft must go through its sandbox run, personal-data scan, reviewer
+        # checklist and host approval: never around them.
+        raise HTTPException(409, "this draft is a Forge submission: review and sign it there")
     try:
         await publishing.approve(
             s,

@@ -185,6 +185,8 @@ vi.mock("./lib/api", () => ({
   formAttach: vi.fn(async () => formFix.view("review", null)),
   submitForm: vi.fn(async () => ({ run_id: "r1", form: formFix.view("review", null) })),
   discardForm: vi.fn(async () => undefined),
+  runStatus: vi.fn(async () => ({ skill_id: "practice_bill_status", status: "succeeded" })),
+  reportSkill: vi.fn(async () => ({ status: "open" })),
   reminderOffer: vi.fn(async (kind: string) => {
     if (kind === "run") throw new MockHttpError(404);
     return rem.offer;
@@ -893,6 +895,29 @@ describe("run screen extras", () => {
     expect(api.cancelRun).toHaveBeenCalledWith("r1");
     expect(screen.getByRole("status")).toHaveTextContent("Okay, I have stopped.");
     expect(screen.getByRole("link", { name: "New request" })).toBeInTheDocument();
+  });
+
+  it("report a problem: a fixed reason for the run's skill, axe clean", async () => {
+    localStorage.setItem("kural.prefs", JSON.stringify({ lang: "en" }));
+    const user = userEvent.setup();
+    const api = await import("./lib/api");
+    const { container } = wrap(
+      <Routes>
+        <Route path="/run/:runId" element={<Run />} />
+      </Routes>,
+      "/run/r1",
+    );
+    act(() =>
+      emit({ type: "result.ready", run_id: "r1", seq: 1, speak: { ta: "சரி", en: "Done" } }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Report a problem with this task" }),
+    );
+    await user.click(screen.getByRole("radio", { name: "It said something wrong" }));
+    expect(await axe(container)).toHaveNoViolations();
+    await user.click(screen.getByRole("button", { name: "Send report" }));
+    expect(api.reportSkill).toHaveBeenCalledWith("practice_bill_status", "wrong_answer");
+    expect(await screen.findByText("Thank you. The Kural team will check it.")).toBeInTheDocument();
   });
 
   it("ignores download links that aren't our own file path", () => {

@@ -36,6 +36,7 @@ I'll build unless you say otherwise. Nothing here blocks Phases 0–2.
 | D12 | **Outbound call reminders (6.5)** | Automated outbound calls in India fall under TRAI's commercial-communication rules (registration and scrubbing on the DLT platform) and need a telephony account; neither exists, and an unwanted robocall is exactly what scammers do. | **Not built.** Reminders go by web push or WhatsApp. The phone channel stays inbound-only. Revisit with a registered provider and a per-user opt-in. |
 | D13 | **Form "continue to review" pages** vs "every write needs a token" | Many portals send all typed values to the server at "Continue"/"Save and continue" before a final submit. If that step is a read, the values reach the site before the user's yes. | A step that **creates or saves** anything on the site is a write and must be the form's `submit_step` (the schema allows exactly one write in a form). A "continue to review" that only shows the values back may be a read step; the skill's reviewers check which it is. The practice form's review page creates nothing. |
 | D14 | **Uploads "through the document pipeline" (6.6)** | Reading a certificate by OCR would send personal documents through the parser for no benefit to the submission, and would tempt Kural to describe or reuse what it read. | Attachments are **scanned, not read**: type by magic bytes, 10 MB, no active PDF content. Each file field asks for exactly one file, so the user decides which file goes where; the token binds its SHA-256. The file lives encrypted in Redis for at most a day and reaches the browser from memory. |
+| D15 | **Sandbox test runner for unsigned drafts (6.7)** | v1 lets the executor run only signed, published skills. Testing a submission *before* review means running an unsigned skill, which that rule exists to stop. | The sandbox is a separate path, not the executor's: a separate worker queue and container, only the submission's own pages served from memory, every other host aborted, DNS resolving nothing, no proxy or keys, and a token verifier whose private key was discarded, so a write can never happen. Its result is advice for the reviewer; publishing still needs the two-person review and server-side signing. |
 
 ## Phases
 
@@ -178,6 +179,16 @@ I'll build unless you say otherwise. Nothing here blocks Phases 0–2.
 - PII scanner for fixtures; translation review (unblocks D5); reputation; NSS hours
   export; report-a-skill; emergency pull.
 - Migration `0012_forge_community`.
+- *As built*: migration `0013_forge_community` (`forge_contributors`, `forge_roles`,
+  `forge_submissions`, `forge_reviews`, `forge_reports`, `translation_reviews`).
+  `kural/forge/{community,sandbox,pii,risk,roles,translations}.py`; API
+  `kural/api/routers/forge.py`. The sandbox runs unsigned drafts boxed in (D15) on a
+  `forge` queue (compose `forge-sandbox`); the drift mutators moved into
+  `kural/forge/mutators.js` so product code doesn't import `evals`. Signing goes
+  through `publishing.approve` with solo review off; a passkey step-up
+  (`STEPUP_WINDOW_S`) on the session; the admin app signs in with passkeys. Translation
+  approvals are bound to the text hash and applied by
+  `scripts/apply_translation_reviews.py`. New `forge` eval suite.
 
 ### Phase 9 — Explore mode and accessibility reports
 - `kural/explore/` per D1, with a signed `official_domains.yaml`. Step, time and token
