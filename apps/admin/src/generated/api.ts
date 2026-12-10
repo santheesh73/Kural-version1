@@ -82,6 +82,13 @@ export interface ContinueView {
   run_id: string;
 }
 
+export interface CreateReminder {
+  source_kind: "run" | "document";
+  source_id: string;
+  field?: string;
+  days_before?: number;
+}
+
 export interface Decide {
   token: string;
   decision: "approve" | "deny";
@@ -306,6 +313,10 @@ export interface ProfileFieldView {
   updated_at: string;
 }
 
+export interface PushSubscriptionIn {
+  subscription: Record<string, unknown>;
+}
+
 export interface ReauthOtpRequest {
   phone: string;
   code: string;
@@ -332,6 +343,48 @@ export interface RegisterVerifyRequest {
   display_name?: string;
   device_label?: string;
   lang?: "ta" | "en";
+}
+
+export interface ReminderOffer {
+  source_kind: "run" | "document";
+  source_id: string;
+  field: string;
+  due_date: string;
+  what: Bilingual;
+  say: Bilingual;
+}
+
+export interface ReminderSettings {
+  channel?: "push" | "whatsapp";
+  quiet_start?: string;
+  quiet_end?: string;
+  weekly_digest?: boolean;
+}
+
+export interface ReminderSettingsView {
+  channel?: "push" | "whatsapp";
+  quiet_start?: string;
+  quiet_end?: string;
+  weekly_digest?: boolean;
+  safe_word_set: boolean;
+  push_on: boolean;
+  whatsapp_on: boolean;
+}
+
+export interface ReminderView {
+  id: string;
+  source_kind: "run" | "document";
+  what: Bilingual;
+  due_date: string;
+  days_before: number;
+  channel: "push" | "whatsapp";
+  status: "active" | "done" | "cancelled" | "failed" | "expired";
+  next_send_at: string | null;
+  created_at: string;
+}
+
+export interface SafeWordIn {
+  word: string;
 }
 
 export interface ScamCheck {
@@ -661,6 +714,28 @@ export function createClient(f: Fetcher) {
     /** GET /receipts/{run_id}/replay */
     whatDidYouDo: (run_id: string) =>
       f<Record<string, unknown>>("GET", `/receipts/${encodeURIComponent(String(run_id))}/replay`),
+    /** GET /reminders */
+    listReminders: () => f<Array<ReminderView>>("GET", `/reminders`),
+    /** POST /reminders */
+    createReminder: (body: CreateReminder) => f<ReminderView>("POST", `/reminders`, body),
+    /** GET /reminders/offer */
+    reminderOffer: (query: { source_kind?: "run" | "document"; source_id?: string } = {}) =>
+      f<ReminderOffer>("GET", `/reminders/offer` + qs(query)),
+    /** DELETE /reminders/push */
+    clearReminderPush: () => f<void>("DELETE", `/reminders/push`),
+    /** PUT /reminders/push */
+    setReminderPush: (body: PushSubscriptionIn) => f<void>("PUT", `/reminders/push`, body),
+    /** PUT /reminders/safe-word */
+    setSafeWord: (body: SafeWordIn) => f<void>("PUT", `/reminders/safe-word`, body),
+    /** GET /reminders/settings */
+    reminderSettings: () => f<ReminderSettingsView>("GET", `/reminders/settings`),
+    /** PUT /reminders/settings */
+    saveReminderSettings: (body: ReminderSettings) => f<void>("PUT", `/reminders/settings`, body),
+    /** POST /reminders/stop-all */
+    stopAllReminders: () => f<Record<string, number>>("POST", `/reminders/stop-all`),
+    /** DELETE /reminders/{reminder_id} */
+    cancelReminder: (reminder_id: string) =>
+      f<void>("DELETE", `/reminders/${encodeURIComponent(String(reminder_id))}`),
     /** POST /runs */
     startRun: (body: StartRunRequest) => f<StartRunResponse>("POST", `/runs`, body),
     /** GET /runs/{run_id} */

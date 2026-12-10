@@ -184,6 +184,22 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
+# A reminder only says what is due and offers to look it up: it never starts a run,
+# plans, mints a token, drives a browser or takes part in a conversation turn.
+name = "Reminders never act: no runs, planner, tokens, browser or conversation"
+type = "forbidden"
+source_modules = ["kural.reminders"]
+forbidden_modules = [
+    "kural.executor",
+    "kural.planner",
+    "kural.guard.minting",
+    "kural.conversation",
+    "kural.llm",
+    "playwright",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
 name = "Voice is speech I/O only: no browser, planner, tokens, DB or profile"
 type = "forbidden"
 source_modules = ["kural.voice"]

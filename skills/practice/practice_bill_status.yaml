@@ -1,4 +1,5 @@
 # Read-only skill: look up the current bill on the local practice site.
+schema_version: 2
 id: practice_bill_status
 version: 1
 title:
@@ -37,6 +38,8 @@ steps:
 extract:
   amount: {locator: {role: status, name: "Amount due"}, type: currency}
   due_date: {locator: {role: status, name: "Due date"}, type: date}
+# v2: the due date can be offered as a reminder (docs/reminders.md).
+reminder_hints: [due_date]
 speak:
   ta: "சேவை எண் {service_number} க்கான கட்டணம் {amount} ரூபாய். கடைசி தேதி {due_date}."
   en: "The bill for service number {service_number} is {amount} rupees, due on {due_date}."

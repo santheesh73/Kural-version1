@@ -32,6 +32,8 @@ I'll build unless you say otherwise. Nothing here blocks Phases 0–2.
 | D8 | **Local mode latency/hardware tiers (6.9)** | Measuring IndicConformer, Indic Parler-TTS, Ollama and Tesseract needs the models downloaded and, for the GPU tier, a GPU. | I'll measure the CPU tier here if the models can be fetched (each download host would need allow-listing). GPU numbers are left for you to fill in with `make bench-local`. |
 | D9 | **Payments out of scope** vs v1's `practice_pay_bill` | The practice pay skill only demonstrates an irreversible step with a guardian on the fake site. | Keep it as a practice-only fixture. No real payment, banking or UPI skill will be written. The Forge allow-list approval will refuse payment domains. |
 | D10 | **Guardian-assisted onboarding (6.1)**: the Guardian sets up the account and links the user's number, with the user's spoken yes on a call | v1's rule is that guardians approve or deny only, never start tasks or change values; creating an account and linking a number for someone else is both. And a "yes" on an unverified call is `channel` assurance, which never confirms anything. | **Not built in Phase 4.** A safe version needs an account the user owns from the start: the helper hands their phone to the user, who creates their own passkey (or OTP) on it, then removes it; the number is linked with a code, as now. Until you decide, people without the PWA are linked with help on someone's phone, by the user themselves. |
+| D11 | **Reminders on WhatsApp (6.5)** vs "store numbers only as `ref_hash` + last 4" (Phase 3 rule) | To send a WhatsApp reminder Kural needs the number itself; a hash can't be messaged. | The number is stored **encrypted** (AES-GCM, `reminder:whatsapp`) in `reminder_settings`, only when the user says yes to a reminder in a WhatsApp conversation (never typed into the app), and **used only while it is still that user's active link**: each send re-checks the link and forgets the number if it was unlinked. "Delete my data" removes it. CLAUDE.md names this as the one exception. Without it, WhatsApp reminders aren't possible and only web push works. |
+| D12 | **Outbound call reminders (6.5)** | Automated outbound calls in India fall under TRAI's commercial-communication rules (registration and scrubbing on the DLT platform) and need a telephony account; neither exists, and an unwanted robocall is exactly what scammers do. | **Not built.** Reminders go by web push or WhatsApp. The phone channel stays inbound-only. Revisit with a registered provider and a per-user opt-in. |
 
 ## Phases
 
@@ -134,6 +136,14 @@ I'll build unless you say otherwise. Nothing here blocks Phases 0–2.
   speaking) and never a link outside official domains. Reminders never run a write
   step.
 - Migration `0010_reminders`: `reminders`, `reminder_deliveries`, `safe_words`.
+- *As built*: migration `0011_reminders` (adds `reminder_settings`: channel, quiet
+  hours, weekly list, encrypted push subscription and WhatsApp number, D11). The sender
+  is a loop in the **API process** with a Redis lock and `FOR UPDATE SKIP LOCKED`
+  claims, not Celery beat: it needs the WhatsApp token and the VAPID key, which stay
+  out of the browser worker. Reminders carry **no link at all**, not even an official
+  one. A delivery pushed past the due day expires unsent. Outbound calls are not built
+  (D12). Practice skill `practice_bill_status` is the first `schema_version: 2` skill,
+  with `reminder_hints: [due_date]`.
 
 ### Phase 7 — Form copilot
 - Skill `form: {fields, sections}`; `kural/forms/` with one question at a time, per-field

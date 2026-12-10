@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -460,3 +461,74 @@ class DocumentFactRow(Base):
     shown: Mapped[bool] = mapped_column(Boolean, default=True)
     conflict: Mapped[bool] = mapped_column(Boolean, default=False)
     value_ciphertext: Mapped[str] = mapped_column(Text)
+
+
+# ---- v2: reminders ------------------------------------------------------------------------
+class ReminderRow(Base):
+    """A reminder the user agreed to. The due date comes only from a grounded source (a
+    document field or a skill extract named in ``reminder_hints``), never from free text.
+    ``what`` is non-personal text (a skill title or a document type)."""
+
+    __tablename__ = "reminders"
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    source_kind: Mapped[str] = mapped_column(String(16))  # run | document
+    source_ref: Mapped[str] = mapped_column(String(64))
+    field: Mapped[str] = mapped_column(String(32))
+    what: Mapped[dict[str, str]] = mapped_column(JSONB)
+    due_date: Mapped[date] = mapped_column(Date)
+    days_before: Mapped[int] = mapped_column(Integer)
+    channel: Mapped[str] = mapped_column(String(16))  # push | whatsapp
+    lang: Mapped[str] = mapped_column(String(2))
+    status: Mapped[str] = mapped_column(String(16), default="active", index=True)
+    # How the user agreed (pwa, voice:whatsapp, voice:phone); the consent is per reminder.
+    consent_method: Mapped[str] = mapped_column(String(24))
+    consented_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _ts()
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (UniqueConstraint("user_id", "source_kind", "source_ref", "field"),)
+
+
+class ReminderDeliveryRow(Base):
+    """One send of a reminder. (reminder_id, remind_at) is unique, and a row moves
+    pending → sending → sent under a row lock, so a beat tick that runs twice sends once."""
+
+    __tablename__ = "reminder_deliveries"
+    id: Mapped[uuid.UUID] = _pk()
+    reminder_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("reminders.id", ondelete="CASCADE"), index=True
+    )
+    remind_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_try_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (UniqueConstraint("reminder_id", "remind_at"),)
+
+
+class ReminderSettingsRow(Base):
+    """Per user: channel, quiet hours (minutes after midnight, IST), weekly digest, and
+    the delivery addresses, encrypted. The WhatsApp number is kept only while WhatsApp
+    reminders are on (D11); the push subscription only while push is on."""
+
+    __tablename__ = "reminder_settings"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    channel: Mapped[str] = mapped_column(String(16), default="push")
+    quiet_start: Mapped[int] = mapped_column(Integer, default=21 * 60)
+    quiet_end: Mapped[int] = mapped_column(Integer, default=8 * 60)
+    weekly_digest: Mapped[bool] = mapped_column(Boolean, default=False)
+    last_digest_on: Mapped[date | None] = mapped_column(Date)
+    push_ciphertext: Mapped[str | None] = mapped_column(Text)
+    whatsapp_ciphertext: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = _ts()
+
+
+class SafeWordRow(Base):
+    """The user's safe word, said in every reminder so a real Kural message can be told
+    from a fake. Encrypted to be said; an HMAC to check it without decrypting."""
+
+    __tablename__ = "safe_words"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    word_hash: Mapped[str] = mapped_column(String(64))
+    word_ciphertext: Mapped[str] = mapped_column(Text)
+    set_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

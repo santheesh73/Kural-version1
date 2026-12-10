@@ -29,6 +29,7 @@ per-channel ones from docs/v2-plan.md:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from dataclasses import asdict, dataclass, field
@@ -52,10 +53,19 @@ from kural.documents import service as documents
 from kural.executor.channels import k_events
 from kural.guard.confirm import classify
 from kural.guard.confirm import normalise as confirm_words
+from kural.reminders import service as reminders
+from kural.reminders import text as reminder_text
 from kural.voice.commands import detect
 
 Phase = Literal[
-    "listening", "clarifying", "running", "confirming", "secret", "guardian", "unlinking"
+    "listening",
+    "clarifying",
+    "running",
+    "confirming",
+    "secret",
+    "guardian",
+    "unlinking",
+    "reminding",
 ]
 ReplyKind = Literal["say", "confirm", "secret"]
 
@@ -91,6 +101,19 @@ _DELETE_DOCUMENT = {
 }
 
 
+# Whole-utterance phrases that cancel every reminder (docs/reminders.md).
+_STOP_REMINDERS = {
+    ("stop", "reminders"),
+    ("stop", "all", "reminders"),
+    ("stop", "my", "reminders"),
+    ("cancel", "reminders"),
+    ("cancel", "my", "reminders"),
+    ("நினைவூட்டல்களை", "நிறுத்து"),
+    ("நினைவூட்டல்களை", "நிறுத்துங்கள்"),
+    ("நினைவூட்டல்", "வேண்டாம்"),
+}
+
+
 @dataclass
 class Reply:
     kind: ReplyKind
@@ -117,6 +140,9 @@ class ConvState:
     rate: float = 1.0
     # The last document read here, for "delete that document".
     last_document_id: str | None = None
+    # A reminder offer waiting for yes/no: {"kind", "id", "field"}. The date is read
+    # again from the source on yes, never kept here.
+    offer: dict[str, str] | None = None
 
     def reset_run(self) -> None:
         self.phase, self.run_id, self.step_id, self.seen = "listening", None, None, 0
@@ -183,7 +209,7 @@ def _words(msg: ChannelMessage, phase: Phase) -> str:
     if msg.kind == "dtmf" and msg.dtmf is not None:
         # 1/2 answer any yes/no question (a read-back, "use your saved number?", unlink);
         # they are only words for the deterministic matcher.
-        if phase in ("confirming", "unlinking", "clarifying"):
+        if phase in ("confirming", "unlinking", "clarifying", "reminding"):
             return _DTMF_WORDS.get(msg.dtmf, msg.dtmf)
         return _DTMF_COMMANDS.get(msg.dtmf, "")
     return (msg.text or "").strip()
@@ -252,6 +278,13 @@ async def _turn(
         return await _confirm_turn(st, s, msg, words, state, user_id, assurance)
     if state.phase == "unlinking":
         return await _unlink_turn(st, s, adapter, msg, words, state, user_id, ref_h)
+    if state.phase == "reminding":
+        answered = await _reminder_turn(st, s, adapter, msg, words, state, user_id)
+        if answered is not None:
+            return answered
+    if tuple(confirm_words(words)) in _STOP_REMINDERS:
+        n = await reminders.cancel_all(st, s, user_id)
+        return [Reply("say", t("reminder.stopped" if n else "reminder.none_to_stop"))]
     if tuple(confirm_words(words)) in _DELETE_DOCUMENT:
         return await _delete_document(st, s, state, user_id)
     if tuple(confirm_words(words)) in _UNLINK and state.run_id is None:
@@ -334,6 +367,86 @@ async def _unlink_turn(
     return [Reply("say", t("channel.unlinked"))]
 
 
+async def _reminder_turn(
+    st: AppState,
+    s: AsyncSession,
+    adapter: ChannelAdapter,
+    msg: ChannelMessage,
+    words: str,
+    state: ConvState,
+    user_id: uuid.UUID,
+) -> list[Reply] | None:
+    """Yes or no to "Shall I remind you?". The same deterministic matcher as a
+    confirmation; anything else drops the offer and is handled as a new request."""
+    offer, state.offer, state.phase = state.offer, None, "listening"
+    verdict = classify(words, confidence=msg.confidence, silence=not words)
+    if offer is None or verdict not in ("yes", "no"):
+        return None
+    if verdict == "no":
+        return [Reply("say", t("reminder.declined"))]
+    channel = None
+    if adapter.name == "whatsapp":
+        # Agreed on WhatsApp: send it back here. The number is kept (encrypted) only for
+        # reminders and only while it is an active link of this user (D11).
+        await reminders.set_whatsapp(st, s, user_id, msg.channel_user_ref)
+        channel = "whatsapp"
+    try:
+        _, _ = await reminders.create(
+            st,
+            s,
+            user_id,
+            offer["kind"],
+            offer["id"],
+            offer["field"],
+            reminders.DEFAULT_DAYS_BEFORE,
+            f"voice:{adapter.name}",
+            state.lang,
+            channel,
+        )
+    except reminders.ReminderError as e:
+        key = f"reminder.{e}"
+        return [Reply("say", t(key if key in _REMINDER_KEYS else "reminder.failed"))]
+    o = (
+        await reminders.offer_for_document(st, s, user_id, offer["id"], dedupe=False)
+        if (offer["kind"] == "document")
+        else await reminders.offer_for_run(st, s, user_id, offer["id"], dedupe=False)
+    )
+    if o is None:
+        return [Reply("say", t("reminder.failed"))]
+    return [Reply("say", reminder_text.created(o.due_date, reminders.DEFAULT_DAYS_BEFORE))]
+
+
+_REMINDER_KEYS = {
+    "reminder.no_safe_word",
+    "reminder.no_address",
+    "reminder.too_late",
+    "reminder.too_many",
+}
+
+
+async def _offer_replies(
+    st: AppState, s: AsyncSession, state: ConvState, user_id: uuid.UUID, kind: str, source: str
+) -> list[Reply]:
+    """After a due date is read out: ask once whether to remind. Only a grounded date
+    (a document field or a skill's reminder_hints extract) is ever offered."""
+    if kind == "document":
+        o = await reminders.offer_for_document(st, s, user_id, source)
+    else:
+        # The executor says "finished" just before it stores the receipt the date is
+        # read from: give it a moment.
+        o = None
+        for _ in range(12):
+            o = await reminders.offer_for_run(st, s, user_id, source)
+            if o is not None or not await reminders.run_pending(s, source):
+                break
+            await asyncio.sleep(0.25)
+    if o is None:
+        return []
+    state.offer = {"kind": o.source_kind, "id": o.source_id, "field": o.field}
+    state.phase = "reminding"
+    return [Reply("confirm", o.say)]
+
+
 async def _delete_document(
     st: AppState, s: AsyncSession, state: ConvState, user_id: uuid.UUID
 ) -> list[Reply]:
@@ -362,6 +475,7 @@ async def tell_document(
     state = await load(st, adapter.name, ref_h) or ConvState(lang=await _account_lang(s, user_id))
     state.last_document_id = doc_id
     replies = [Reply("say", explanation)]
+    replies += await _offer_replies(st, s, state, user_id, "document", doc_id)
     state.last = [{"kind": r.kind, "say": r.say.model_dump()} for r in replies]
     await save(st, adapter.name, ref_h, state)
     await deliver(st, s, adapter, channel_user_ref, ref_h, user_id, state.lang, replies, state.rate)
@@ -471,6 +585,7 @@ async def sync_state(
     assurance: Assurance,
 ) -> list[Reply]:
     assert state.run_id is not None
+    rid = state.run_id
     run = await engine.own_run(s, state.run_id, user_id)
     raws = await st.redis.lrange(k_events(state.run_id), state.seen, -1)
     out: list[Reply] = []
@@ -485,6 +600,8 @@ async def sync_state(
             out.append(r)
         if state.run_id is None:
             break
+    if state.run_id is None and any(json.loads(r).get("type") == "result.ready" for r in raws):
+        out += await _offer_replies(st, s, state, user_id, "run", rid)
     return out
 
 

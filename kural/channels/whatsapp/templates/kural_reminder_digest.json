@@ -1,0 +1,11 @@
+{
+  "name": "kural_reminder_digest",
+  "category": "UTILITY",
+  "purpose": "The weekly list of coming due dates, for users who turned the digest on, outside the 24-hour window. Parameters: the safe word and the list (what and date in words only).",
+  "parameters": ["safe_word", "items"],
+  "body": {
+    "ta": "குரல் வார நினைவூட்டல். உங்கள் பாதுகாப்புச் சொல்: {{1}}. வரும் கடைசி தேதிகள்: {{2}}. குரல் நினைவூட்டலில் இணைப்பு அனுப்பாது, பணமோ PIN-ஓ OTP-யோ கேட்காது.",
+    "en": "Kural weekly reminder. Your safe word: {{1}}. Coming up: {{2}}. A Kural reminder never has a link and never asks for money, a PIN or an OTP."
+  },
+  "approval_status": "not_submitted"
+}

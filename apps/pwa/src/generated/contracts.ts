@@ -144,6 +144,7 @@ export interface Receipt {
   repaired?: boolean;
   screenshot_refs?: Array<string>;
   expires_at?: string | null;
+  due_dates?: Record<string, string>;
 }
 
 export interface ReceiptAction {

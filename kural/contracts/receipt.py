@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import Field
@@ -32,3 +32,6 @@ class Receipt(Strict):
     screenshot_refs: list[str] = Field(default_factory=list)
     # Receipts are deleted after this time per the retention policy.
     expires_at: datetime | None = None
+    # v2: due dates the signed skill marks as reminder_hints (typed date extracts only),
+    # so a reminder can be offered from this run. Never any other extracted value.
+    due_dates: dict[str, date] = Field(default_factory=dict)

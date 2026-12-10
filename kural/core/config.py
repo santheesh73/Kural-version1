@@ -131,6 +131,13 @@ class Settings(BaseSettings):
     document_timeout_s: float = 40.0
     document_retention_days: int = 7
     documents_per_hour: int = 20
+    # v2 reminders (docs/reminders.md). Times are IST; quiet hours are the defaults a
+    # user can change. A reminder is sent at most this many times before it is failed.
+    reminder_hour_ist: int = 10
+    reminder_max_attempts: int = 5
+    reminders_max_active: int = 30
+    # The once-a-minute send loop in the API process (tests drive ``deliver.tick``).
+    reminders_loop: bool = True
     celery_eager: bool = False
 
     # Executor pacing / politeness.

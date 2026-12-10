@@ -77,7 +77,9 @@ calls with a keypad PIN ([docs/channels.md](docs/channels.md)); the language fou
 with Malayalam, Telugu and Kannada blocked until native review
 ([docs/languages.md](docs/languages.md)); and the document reader, which reads out
 bills, results and letters from grounded fields only
-([docs/document-reader.md](docs/document-reader.md)).
+([docs/document-reader.md](docs/document-reader.md)); and reminders of due dates, only
+after the user says yes, each starting with their own safe word and never carrying a
+link ([docs/reminders.md](docs/reminders.md)).
 
 ## Roadmap ideas from v1
 1. **WhatsApp voice channel**: send a voice note, get the answer back, with the same

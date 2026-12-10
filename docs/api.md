@@ -89,6 +89,20 @@ CAPTCHA handoff (`docs/live-skills.md`):
 | `GET /documents/{id}` | the explanation and fields again; another user's id is `404` |
 | `DELETE /documents/{id}` | deletes the document and its facts (`204`) |
 
+## Reminders — see `docs/reminders.md`
+
+| Endpoint | Notes |
+|---|---|
+| `GET /reminders/offer?source_kind=run\|document&source_id=` | the question to ask ("… Shall I remind you 2 days before?") with the server-read due date; `404` when there's nothing to offer (no due date, unsure or conflicting, past, already agreed, or not yours) |
+| `POST /reminders {source_kind, source_id, days_before?}` | create after the user's yes (no date field: `422` if one is sent). `409 no_safe_word` / `no_address`, `422 too_late`, `429 too_many` (30 active) |
+| `GET /reminders` | the user's reminders (not cancelled), with status and next send time |
+| `DELETE /reminders/{id}` | cancel one (`204`; another user's is `404`) |
+| `POST /reminders/stop-all` | cancel all; `{cancelled: n}` |
+| `GET /reminders/settings` | channel, quiet hours, weekly list, and whether a safe word, push and WhatsApp are set (never the word or the number) |
+| `PUT /reminders/settings {channel, quiet_start, quiet_end, weekly_digest}` | quiet hours as `HH:MM` IST |
+| `PUT /reminders/safe-word {word}` | needs a fresh passkey/OTP check; 1–3 words of letters, else `422` |
+| `PUT /reminders/push {subscription}`, `DELETE /reminders/push` | web push on or off for this phone; only known push services, else `422` |
+
 ## Other
 
 | Endpoint | Notes |

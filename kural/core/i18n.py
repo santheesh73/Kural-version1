@@ -275,6 +275,38 @@ MESSAGES: dict[str, Bilingual] = {
         ),
     ),
     "document.deleted": Bilingual(ta="அந்த ஆவணத்தை நீக்கிவிட்டேன்.", en="I've deleted that document."),
+    "reminder.declined": Bilingual(ta="சரி, நினைவூட்டல் வேண்டாம்.", en="Okay, no reminder."),
+    "reminder.no_safe_word": Bilingual(
+        ta=(
+            "நினைவூட்டலுக்கு முன், குரல் செயலியில் ஒரு பாதுகாப்புச் சொல்லை அமையுங்கள். "
+            "ஒவ்வொரு நினைவூட்டலிலும் அதைச் சொல்வேன், போலிச் செய்திகளைக் கண்டுகொள்ள."
+        ),
+        en=(
+            "Before I can remind you, set a safe word in the Kural app. I say it in every "
+            "reminder, so you can tell a fake message from me."
+        ),
+    ),
+    "reminder.no_address": Bilingual(
+        ta="நினைவூட்டல்களை குரல் செயலியில் இயக்குங்கள், பிறகு மீண்டும் கேளுங்கள்.",
+        en="Turn on reminders in the Kural app first, then ask me again.",
+    ),
+    "reminder.too_late": Bilingual(
+        ta="கடைசி தேதி மிக அருகில் உள்ளது; நினைவூட்ட நேரம் இல்லை.",
+        en="The due date is too close for a reminder.",
+    ),
+    "reminder.too_many": Bilingual(
+        ta="ஏற்கெனவே நிறைய நினைவூட்டல்கள் உள்ளன. சிலவற்றை நீக்கிவிட்டு மீண்டும் கேளுங்கள்.",
+        en="You already have a lot of reminders. Remove some, then ask again.",
+    ),
+    "reminder.failed": Bilingual(
+        ta="நினைவூட்டலை அமைக்க முடியவில்லை.", en="I couldn't set that reminder."
+    ),
+    "reminder.stopped": Bilingual(
+        ta="எல்லா நினைவூட்டல்களையும் நிறுத்திவிட்டேன்.", en="I've stopped all your reminders."
+    ),
+    "reminder.none_to_stop": Bilingual(
+        ta="நிறுத்த வேண்டிய நினைவூட்டல் எதுவும் இல்லை.", en="You have no reminders to stop."
+    ),
     "document.none": Bilingual(
         ta="நீக்க வேண்டிய ஆவணம் எதுவும் இல்லை.", en="There's no document to delete."
     ),

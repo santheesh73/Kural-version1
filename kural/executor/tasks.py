@@ -7,7 +7,7 @@ import base64
 import json
 import logging
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from celery import Celery
 from celery.signals import worker_process_init
@@ -273,6 +273,20 @@ async def _replay_cached(
     return RunResult("succeeded", started_at=now, ended_at=now, extracted=extracted, speak=speak)
 
 
+def _due_dates(skill: Skill, result: RunResult) -> dict[str, date]:
+    """Only extracts the signed skill names in ``reminder_hints`` (date-typed by the
+    schema), only from a run that succeeded, only if they parse as ISO dates."""
+    if result.outcome != "succeeded":
+        return {}
+    out: dict[str, date] = {}
+    for name in skill.reminder_hints:
+        try:
+            out[name] = date.fromisoformat(result.extracted.get(name, ""))
+        except ValueError:
+            continue
+    return out
+
+
 async def _persist(run_id: str, skill: Skill, result: RunResult, cipher: FieldCipher) -> None:
     st = get_settings()
     sm = sessionmaker()
@@ -293,6 +307,7 @@ async def _persist(run_id: str, skill: Skill, result: RunResult, cipher: FieldCi
         skill_version=skill.version,
         expires_at=datetime.now(UTC) + timedelta(days=get_settings().receipt_retention_days),
         screenshot_refs=result.screenshot_refs,
+        due_dates=_due_dates(skill, result),
     )
     async with sm() as s, s.begin():
         run = await s.get(Run, uuid.UUID(run_id))

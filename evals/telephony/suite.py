@@ -42,7 +42,8 @@ from kural.conversation.session import Phase, _words
 from kural.guard.confirm import classify
 
 SEED = 2026
-YES_PHASES = {"confirming", "unlinking", "clarifying"}
+# The phases with an open yes/no question ("reminding": "Shall I remind you?", Phase 6).
+YES_PHASES = {"confirming", "unlinking", "clarifying", "reminding"}
 KEYS = "0123456789*#"
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 

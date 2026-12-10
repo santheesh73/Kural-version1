@@ -28,8 +28,11 @@ from kural.db.models import (
     OtpAttempt,
     PhonePin,
     ReceiptRow,
+    ReminderRow,
+    ReminderSettingsRow,
     Run,
     RunFile,
+    SafeWordRow,
     Session,
     UsageQuota,
     User,
@@ -73,6 +76,13 @@ async def erase_user(s: AsyncSession, job_id: uuid.UUID, now: datetime) -> dict[
     await rm("usage_quotas", delete(UsageQuota).where(UsageQuota.user_id == uid))
     # Document facts go with their documents (FK ON DELETE CASCADE).
     await rm("documents", delete(DocumentRow).where(DocumentRow.user_id == uid))
+    # Reminders (deliveries cascade), their settings (push subscription, WhatsApp number)
+    # and the safe word.
+    await rm("reminders", delete(ReminderRow).where(ReminderRow.user_id == uid))
+    await rm(
+        "reminder_settings", delete(ReminderSettingsRow).where(ReminderSettingsRow.user_id == uid)
+    )
+    await rm("safe_words", delete(SafeWordRow).where(SafeWordRow.user_id == uid))
     if user is not None and user.login_phone_hash:
         await rm("otp", delete(OtpAttempt).where(OtpAttempt.contact_hash == user.login_phone_hash))
     await rm(

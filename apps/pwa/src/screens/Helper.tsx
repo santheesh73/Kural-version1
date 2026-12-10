@@ -1,17 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Announcer } from "../components/Announcer";
 import type { LinkView } from "../generated/api";
-import {
-  decideLink,
-  helperPairStart,
-  helperPairVerify,
-  helperSecret,
-  vapidKey,
-  viewLink,
-} from "../lib/api";
+import { decideLink, helperPairStart, helperPairVerify, helperSecret, viewLink } from "../lib/api";
 import { t } from "../lib/i18n";
+import { pushSubscription } from "../lib/push";
 import { useSettings } from "../lib/settings";
-import { b64urlToBuf } from "../lib/webauthn";
 
 /** The link token lives in the URL fragment (never sent to a server). Read it once and
  *  drop it from the address bar/history so it isn't left lying around. */
@@ -28,21 +21,6 @@ function helperFile(u: string | undefined): string | null {
 }
 
 const input = "min-h-12 w-full rounded-xl bg-white px-3 text-xl text-black";
-
-async function pushSubscription(): Promise<PushSubscriptionJSON | undefined> {
-  // Optional: only where the browser supports it and the SW is installed (prod build).
-  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return undefined;
-  const reg = await navigator.serviceWorker.getRegistration();
-  if (!reg) return undefined;
-  if ((await Notification.requestPermission()) !== "granted") return undefined;
-  const { public_key } = await vapidKey();
-  if (!public_key) return undefined;
-  const sub = await reg.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: b64urlToBuf(public_key),
-  });
-  return sub.toJSON();
-}
 
 /** Helper pairing: phone + the code the user read out, then the WhatsApp OTP. */
 export function HelperPair() {

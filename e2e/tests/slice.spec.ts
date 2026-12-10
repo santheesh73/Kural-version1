@@ -286,6 +286,9 @@ test("axe (incl. color contrast) on every screen", async ({ page }) => {
     "Practice",
     "My details",
     "Helper",
+    "Documents",
+    "Reminders",
+    "Channels",
     "Settings",
     "Data & privacy",
   ]) {

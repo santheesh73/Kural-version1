@@ -1,4 +1,12 @@
-import { createClient, type DocumentView, type StartRunResponse } from "../generated/api";
+import {
+  createClient,
+  type DocumentView,
+  type ReminderOffer,
+  type ReminderSettings,
+  type ReminderSettingsView,
+  type ReminderView,
+  type StartRunResponse,
+} from "../generated/api";
 import type { Bilingual, Receipt, RunEvent } from "../generated/contracts";
 import { accessToken, authHeaders, refresh, setAccess } from "./session";
 import * as webauthn from "./webauthn";
@@ -164,6 +172,27 @@ export const uploadDocument = (content_b64: string, source: "upload" | "photo") 
   client.upload({ content_b64, source });
 export const getDocument = (id: string) => client.getDocument(id);
 export const deleteDocument = (id: string) => client.deleteDocument(id);
+
+// ------------------------------------------------------------------ reminders (v2)
+// The due date is never sent from here: the server reads it from the run's receipt or
+// the document's facts, so a page or a client can't plant one.
+export type { ReminderOffer, ReminderSettings, ReminderSettingsView, ReminderView };
+export const reminderOffer = (source_kind: "run" | "document", source_id: string) =>
+  client.reminderOffer({ source_kind, source_id });
+export const createReminder = (
+  source_kind: "run" | "document",
+  source_id: string,
+  days_before?: number,
+) => client.createReminder({ source_kind, source_id, days_before });
+export const listReminders = () => client.listReminders();
+export const cancelReminder = (id: string) => client.cancelReminder(id);
+export const stopAllReminders = () => client.stopAllReminders();
+export const reminderSettings = () => client.reminderSettings();
+export const saveReminderSettings = (s: ReminderSettings) => client.saveReminderSettings(s);
+export const setSafeWord = (word: string) => client.setSafeWord({ word });
+export const setReminderPush = (subscription: PushSubscriptionJSON) =>
+  client.setReminderPush({ subscription: subscription as Record<string, unknown> });
+export const clearReminderPush = () => client.clearReminderPush();
 export const deleteAccount = () => client.deleteAccount({ confirm: true });
 // ------------------------------------------------------------------ helper (guardian)
 

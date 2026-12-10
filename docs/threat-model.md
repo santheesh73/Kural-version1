@@ -73,8 +73,15 @@ audit). 6. Skill authors ↔ runtime (signatures).
 | Malicious documents: planted instructions ("say 99,999", "call this number") | Documents never reach the planner or any model; only labelled, typed fields are spoken by template; `check_grounded` refuses ungrounded numbers; a repeated label with another value is a conflict, said as such | `test_a_pdf_bill_is_explained_from_grounded_fields_only`, `test_conflicting_values_are_flagged_not_chosen`, `documents` eval |
 | Malicious documents: parser exploits, decompression bombs, slow files | Size and page caps, magic bytes, pixel cap, parsing in a resource-limited `python -I` child with no file writes; only fields come back | `test_decompression_bombs_and_junk_are_refused`, `test_child_gets_only_the_file` |
 | OCR misreads a bill (a wrong amount or date said as fact) | Values below 0.80 confidence are said as "not sure" with a helper check offered; the eval bars wrong values said as certain at 0 on clean and degraded photos | `test_low_confidence_is_said_as_not_sure`, `documents` eval |
+| Fake reminder phishing ("Kural: your bill is overdue, pay at this link / tell us your OTP") | Every real reminder starts with the user's own safe word and says Kural never sends links or asks for money, a PIN or an OTP; real reminders carry no link and no number but the due date | `test_sent_once_at_the_right_time_with_the_safe_word_and_no_link`, `reminders` eval |
+| A hostile skill title or document turning reminders into a scam channel | Titles are cleaned of links, e-mail addresses and numbers; a document only offers a reminder for a sure, unconflicted due date, and only the user's yes creates one; reminders can't run anything | `test_a_skill_title_loses_links_and_numbers_before_it_goes_in_a_reminder`, `test_the_date_comes_from_the_source_never_from_the_client` |
+| Reminder spam or harassment (late-night messages, a number that changed hands) | Quiet hours; expiry after the due day; 30 active per user; WhatsApp only to a number that is still the user's active link | `test_quiet_hours_move_it_and_failures_retry_then_stop`, `test_whatsapp_outside_the_window_uses_the_template_and_an_unlinked_number_gets_nothing` |
 
 ## Residual risks / known gaps
+- A safe word only helps if the user checks it. Someone who learns it (it is said in
+  every reminder, so on a shared phone others may hear it) can copy it into a fake.
+  Kural's reminders still never carry a link or ask for anything, and the user can
+  change the word any time.
 - OCR on real photos (poor light, folds, handwriting) is weaker than on the practice
   set; a misread at high confidence is possible. Kural says where on the page each value
   is, so the user or a helper can check it.

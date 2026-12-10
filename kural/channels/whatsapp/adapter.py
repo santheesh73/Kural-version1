@@ -125,6 +125,40 @@ class WhatsAppAdapter:
             )
         return True
 
+    async def send_template(self, ref: str, name: str, lang: Lang, params: list[str]) -> bool:
+        """An approved template (outside the window). Parameters are plain text."""
+        return await self._post(
+            {
+                "messaging_product": "whatsapp",
+                "to": ref,
+                "type": "template",
+                "template": {
+                    "name": name,
+                    "language": {"code": lang},
+                    "components": [
+                        {
+                            "type": "body",
+                            "parameters": [{"type": "text", "text": p[:1000]} for p in params],
+                        }
+                    ],
+                },
+            }
+        )
+
+    async def send_reminder(self, ref: str, text: str, lang: Lang) -> bool:
+        """Session text inside the window (True if it went); the caller sends the
+        reminder template otherwise."""
+        if not await self.in_window(ref):
+            return False
+        return await self._post(
+            {
+                "messaging_product": "whatsapp",
+                "to": ref,
+                "type": "text",
+                "text": {"body": text[:4096], "preview_url": False},
+            }
+        )
+
     async def send_text(self, ref: str, text: str, lang: Lang) -> None:
         if await self._outside_window(ref, lang):
             return

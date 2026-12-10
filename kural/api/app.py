@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -21,6 +23,7 @@ from kural.api.routers import (
     metrics,
     phone,
     receipts,
+    reminders,
     runs,
     scam,
     voice,
@@ -40,7 +43,16 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
         configure_logging()
         if not hasattr(app.state, "kural"):
             app.state.kural = state or build_state(settings, sessionmaker())
+        ticker = None
+        if settings.reminders_loop:
+            from kural.reminders.deliver import loop
+
+            ticker = asyncio.create_task(loop(app.state.kural))
         yield
+        if ticker is not None:
+            ticker.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await ticker
         await app.state.kural.redis.aclose()
 
     app = FastAPI(
@@ -98,6 +110,7 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
         channels.router,
         phone.router,
         documents.router,
+        reminders.router,
     ):
         app.include_router(r)
     return app
