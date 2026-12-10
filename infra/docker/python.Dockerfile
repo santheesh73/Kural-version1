@@ -1,4 +1,9 @@
 # Shared image for api / worker / practice_site. Non-root, no build tools at runtime.
+# axe-core (accessibility reports, docs/a11y-reports.md), pinned to the version in the
+# pnpm lockfile and fetched at build time only; the running worker has no internet.
+FROM node:22-slim AS axe
+RUN npm install --no-save --ignore-scripts --prefix /axe axe-core@4.14.1
+
 FROM python:3.12-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy \
     PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
@@ -32,6 +37,8 @@ FROM base AS worker
 RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
     && playwright install --with-deps chromium && chmod -R a+rX /opt/pw-browsers \
     && rm -rf /var/lib/apt/lists/*
+COPY --from=axe /axe/node_modules/axe-core/axe.min.js /opt/axe/axe.min.js
+ENV AXE_JS_PATH=/opt/axe/axe.min.js
 USER kural
 CMD ["celery", "-A", "kural.executor.tasks", "worker", "--loglevel=INFO", "--concurrency=1"]
 

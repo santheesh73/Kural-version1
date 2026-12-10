@@ -296,6 +296,56 @@ vi.mock("./api", () => {
     ]),
     reviewTranslation: vi.fn(async () => null),
     exportTranslations: vi.fn(async () => ({})),
+    getExploreRuns: vi.fn(async () => [
+      {
+        id: "e1",
+        origin: "http://practice.kural.local:8081",
+        topics: ["last date"],
+        status: "found",
+        steps: [
+          { path: "/notices", via: "" },
+          { path: "/notices/last-date", via: "Bill payment last date extended" },
+        ],
+        facts: [{ name: "due_date", type: "date", value: "2026-12-24" }],
+        refused: 2,
+        report_id: null,
+        created_at: "2026-12-10T00:00:00Z",
+      },
+    ]),
+    getExploreDraft: vi.fn(async () => ({ yaml: "# Draft\nid: explore_practice_x\n" })),
+    getA11yReports: vi.fn(async () => [
+      {
+        id: "a1",
+        host: "practice.kural.local",
+        url_path: "/notices",
+        trigger: "explore",
+        skill_id: null,
+        axe_ran: true,
+        issues: 1,
+        created_at: "2026-12-10T00:00:00Z",
+      },
+    ]),
+    getA11yReport: vi.fn(async () => ({
+      id: "a1",
+      host: "practice.kural.local",
+      url_path: "/notices",
+      trigger: "explore",
+      skill_id: null,
+      axe_ran: true,
+      created_at: "2026-12-10T00:00:00Z",
+      markdown: "",
+      violations: [
+        {
+          rule: "image-alt",
+          impact: "critical",
+          wcag: ["1.1.1"],
+          help: "Images must have alternate text",
+          help_url: "",
+          count: 2,
+        },
+      ],
+    })),
+    exportA11yReport: vi.fn(async () => new Blob(["x"])),
   };
 });
 
@@ -321,6 +371,8 @@ describe("admin: axe on every section", () => {
     ["Translations", /yes_words · draft/],
     ["Reports", /Said something wrong/],
     ["Members", /^nss_author$/],
+    ["Explore runs", /2 request\(s\) refused/],
+    ["Accessibility reports", /Explore mode struggled/],
   ];
   for (const [name, ready] of sections) {
     it(name, async () => {
@@ -334,6 +386,26 @@ describe("admin: axe on every section", () => {
 });
 
 describe("admin behaviour", () => {
+  it("explore: a run that found something becomes a draft to finish in Community", async () => {
+    const { container } = mount();
+    await userEvent.click(screen.getByRole("button", { name: "Explore runs" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Make a skill draft" }));
+    expect(api.getExploreDraft).toHaveBeenCalledWith("e1");
+    expect(await screen.findByRole("textbox", { name: "Draft YAML" })).toHaveValue(
+      "# Draft\nid: explore_practice_x\n",
+    );
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("accessibility: shows the issues with their WCAG criteria", async () => {
+    const { container } = mount();
+    await userEvent.click(screen.getByRole("button", { name: "Accessibility reports" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Show report" }));
+    const issues = await screen.findByRole("list", { name: "Issues" });
+    expect(issues).toHaveTextContent("image-alt (critical, WCAG 1.1.1)");
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
   it("evals: latest result per suite with its pass bar, then the history", async () => {
     mount();
     await userEvent.click(screen.getByRole("button", { name: "Evals" }));

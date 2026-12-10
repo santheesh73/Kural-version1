@@ -216,3 +216,30 @@ async def test_failure_before_any_submit_keeps_the_plain_message(setup) -> None:
     eng, ch, _, _ = make(bill, {"service_number": SN}, FakeDriver(post_ok=False))
     res = await eng.run()
     assert res.outcome == "failed" and res.speak != t("run.sent_unconfirmed")
+
+
+async def test_drift_hands_an_accessibility_report_on(setup) -> None:
+    make, _, _, bill = setup
+    d = FakeDriver(post_ok=False)
+    d.axe_result = [{"rule": "label", "impact": "serious", "wcag": ["4.1.2"], "count": 1}]
+    eng, ch, _, _ = make(bill, {"service_number": SN}, d)
+    got: list = []
+
+    async def hook(trigger, step_id, violations, evidence):
+        got.append((trigger, step_id, violations, evidence["url_path"]))
+
+    eng.a11y = hook
+    res = await eng.run()
+    assert res.outcome == "failed"
+    assert got == [("drift", "open_bill", d.axe_result, "/")]
+
+
+async def test_a11y_report_failure_never_changes_the_outcome(setup) -> None:
+    make, _, _, bill = setup
+    eng, ch, _, _ = make(bill, {"service_number": SN}, FakeDriver(post_ok=False))
+
+    async def broken(*a):
+        raise RuntimeError("db down")
+
+    eng.a11y = broken
+    assert (await eng.run()).outcome == "failed"

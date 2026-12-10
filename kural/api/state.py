@@ -40,6 +40,7 @@ class Dispatcher(Protocol):
     def dispatch_deletion(self, job_id: str) -> None: ...
     def dispatch_probe(self, item_id: str) -> None: ...
     def dispatch_sandbox(self, submission_id: str) -> None: ...
+    def dispatch_explore(self, run_id: str) -> None: ...
 
 
 class CeleryDispatcher:
@@ -61,6 +62,10 @@ class CeleryDispatcher:
     def dispatch_sandbox(self, submission_id: str) -> None:
         # Test a Forge submission on its own fixtures, on the isolated "forge" queue.
         self._c.send_task("kural.forge_sandbox", args=[submission_id], queue="forge")
+
+    def dispatch_explore(self, run_id: str) -> None:
+        # A read-only explore run, on the executor worker (browser + egress proxy).
+        self._c.send_task("kural.explore_run", args=[run_id])
 
 
 @dataclass

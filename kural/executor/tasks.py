@@ -8,6 +8,7 @@ import json
 import logging
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 
 from celery import Celery
 from celery.signals import worker_process_init
@@ -15,6 +16,7 @@ from prometheus_client import start_http_server
 from redis.asyncio import Redis
 from sqlalchemy import select
 
+from kural.a11y.store import record as record_a11y
 from kural.audit.store import DbAudit
 from kural.consent.deletion import erase_user, pending_jobs
 from kural.contracts.common import Bilingual
@@ -170,6 +172,24 @@ async def execute_run(run_id: str) -> str:
                 evidence=evidence,
             )
 
+    async def a11y(
+        trigger: str, step_id: str, violations: list[dict[str, Any]] | None, ev: dict[str, object]
+    ) -> None:
+        # A report meant for the site owner: rule-level results and the (scrubbed) path
+        # only. The live page can show the user's own details, so its tree is not kept.
+        host = host_of(next(s.url for s in ls.skill.steps if s.url))
+        async with sm() as s4, s4.begin():
+            await record_a11y(
+                s4,
+                host=host,
+                url_path=str(ev.get("url_path", "")),
+                trigger=trigger,
+                skill_id=ls.skill.id,
+                violations=violations,
+                snapshot="",
+                now=datetime.now(UTC),
+            )
+
     user_id = str(run.user_id)
 
     async def store(data: bytes, ctype: str, purpose: str) -> str:
@@ -246,6 +266,7 @@ async def execute_run(run_id: str) -> str:
                     audit,
                     cfg,
                     repair=repair,
+                    a11y=a11y,
                     store=store,
                 ).run()
             if ckey and result.outcome == "succeeded" and result.speak:
@@ -432,3 +453,10 @@ def forge_sandbox(submission_id: str) -> str:
 
     configure_logging()
     return asyncio.run(run_job(submission_id))
+
+
+@celery_app.task(name="kural.explore_run")  # type: ignore[untyped-decorator]
+def explore_run(run_id: str) -> str:
+    from kural.explore.task import run_explore_fail_closed
+
+    return asyncio.run(run_explore_fail_closed(run_id))

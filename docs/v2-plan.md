@@ -197,6 +197,18 @@ I'll build unless you say otherwise. Nothing here blocks Phases 0–2.
   or explore struggles. Reports in Markdown, HTML and PDF, with no personal data.
 - Migration `0013_explore_a11y`. Practice explore pages with tempting submits; eval
   bar: 0 write actions.
+- *As built*: migration `0014_explore_a11y` (`explore_runs`, `a11y_reports`).
+  `kural/explore/{registry,navigator,browse,reader,runner,task,draft}.py`,
+  `kural/a11y/{axe,report,store}.py`, `kural/conversation/explore.py` (offer and
+  answer), `kural/api/routers/explore_admin.py`. D1 as decided, with deterministic
+  keyword link choice only (no optional model); no scroll action is needed because the
+  reader reads the whole page's rendered text. Kural fetches each page itself so
+  redirects can't leave the site and pages are served under `CSP: sandbox`. The
+  registry is signed with the skill key under its own envelope. Explore output goes
+  through the document reader's typed facts and `check_grounded`. Executor drift and
+  CAPTCHA handoffs also make (rule-level) accessibility reports. Successful runs become
+  Forge drafts. The token budget in the brief doesn't apply (no model). New `explore`
+  eval suite (12 adversarial sites).
 
 ### Phase 10 — Local-only mode
 - `KURAL_PROFILE=local`: Ollama planner, local STT/TTS/OCR. A startup self-check lists

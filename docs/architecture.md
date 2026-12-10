@@ -38,6 +38,7 @@ flowchart LR
 | Executor | `kural/executor` | Celery task, browser runner, semantic-only driver, step engine, typed extractors. |
 | Receipts | `kural/receipts` | receipt model + "what did you do?" replay built from recorded actions. |
 | Guardian | `kural/guardian` | pairing, signed helper links, Web Push + WhatsApp delivery (see `docs/guardian.md`). |
+| Explore / a11y | `kural/explore`, `kural/a11y` | read-only explore runs on signed registry sites (open and read only, grounded facts); accessibility reports from axe-core (see `docs/explore-mode.md`, `docs/a11y-reports.md`). |
 | Repair / Forge / publishing | `kural/repair`, `kural/forge`, `kural/skills/publishing.py`, `kural/executor/probe.py` | locator proposals from masked snapshots, fresh-context re-check, recordings → drafts, two-person review with server-side signing (see `docs/skill-forge.md`). |
 | Auth | `kural/auth` | passkeys (WebAuthn), OTP fallback, rotating refresh-token families, device binding, re-auth window. |
 | Profile / consent | `kural/profile`, `kural/consent` | encrypted saved values (last 4 out only); versioned consent; erasure job. |
@@ -162,6 +163,24 @@ flowchart LR
   R[Reviewer ≠ author] -- review + checklist --> API
   M[Maintainer ≠ author] -- passkey step-up + sign approve_hosts --> API
   API -- publishing.approve --> SK[(skills: signed)]
+```
+
+### Explore mode and accessibility reports (v2 Phase 9)
+See `docs/explore-mode.md` and `docs/a11y-reports.md`. Explore mode has no planner or
+LLM: a signed registry, keyword link choice, a read-only browser and the document
+reader's grounded template.
+
+```mermaid
+flowchart LR
+  CE[Conversation engine<br/>no skill matched] -- registry topic words --> OF[offer: shall I look?]
+  OF -- yes (deterministic) --> R[(runs _explore<br/>explore_runs)]
+  R -- send_task kural.explore_run --> W[Worker]
+  W --> RB["Read-only browser<br/>JS off · Kural fetches pages · CSP sandbox<br/>same-origin GETs only"]
+  RB -- page text --> DR[document reader<br/>typed facts + check_grounded] --> SP[spoken result + receipt]
+  RB -- struggle --> AX[axe-core on script-free HTML] --> AR[(a11y_reports)]
+  EX[Executor drift / CAPTCHA] -- rule-level axe only --> AR
+  AR --> ADM[Admin: reports, export md/html/pdf]
+  R --> ADM2[Admin: explore runs → skill draft → Forge]
 ```
 
 ### Guardian approval (irreversible)

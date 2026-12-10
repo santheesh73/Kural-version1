@@ -546,7 +546,7 @@ export interface StartRunResponse {
   run_id?: string | null;
   skill_id?: string | null;
   dialog_id?: string | null;
-  expect?: "slot" | "profile_offer" | "confirm_skill" | "rephrase" | null;
+  expect?: "slot" | "profile_offer" | "confirm_skill" | "rephrase" | "explore_offer" | null;
   say?: Bilingual | null;
   form_id?: string | null;
 }
@@ -618,6 +618,21 @@ const qs = (q: Record<string, unknown>): string => {
 
 export function createClient(f: Fetcher) {
   return {
+    /** GET /admin/a11y-reports */
+    a11yReports: (query: { host?: string | null; limit?: number } = {}) =>
+      f<Array<Record<string, unknown>>>("GET", `/admin/a11y-reports` + qs(query)),
+    /** GET /admin/a11y-reports/{report_id} */
+    a11yReport: (report_id: string) =>
+      f<Record<string, unknown>>(
+        "GET",
+        `/admin/a11y-reports/${encodeURIComponent(String(report_id))}`,
+      ),
+    /** GET /admin/a11y-reports/{report_id}/export */
+    a11yExport: (report_id: string, query: { format?: "md" | "html" | "pdf" } = {}) =>
+      f<unknown>(
+        "GET",
+        `/admin/a11y-reports/${encodeURIComponent(String(report_id))}/export` + qs(query),
+      ),
     /** GET /admin/acl */
     aclStatus: () => f<Record<string, Array<string>>>("GET", `/admin/acl`),
     /** GET /admin/audit */
@@ -629,6 +644,15 @@ export function createClient(f: Fetcher) {
     deletionJobs: () => f<Array<Record<string, unknown>>>("GET", `/admin/deletion-jobs`),
     /** GET /admin/evals */
     evals: () => f<Array<Record<string, unknown>>>("GET", `/admin/evals`),
+    /** GET /admin/explore/runs */
+    exploreRuns: (query: { limit?: number } = {}) =>
+      f<Array<Record<string, unknown>>>("GET", `/admin/explore/runs` + qs(query)),
+    /** GET /admin/explore/runs/{explore_id}/draft */
+    exploreDraft: (explore_id: string) =>
+      f<Record<string, string>>(
+        "GET",
+        `/admin/explore/runs/${encodeURIComponent(String(explore_id))}/draft`,
+      ),
     /** GET /admin/forge/recordings */
     recordings: () => f<Array<Record<string, unknown>>>("GET", `/admin/forge/recordings`),
     /** POST /admin/forge/recordings */

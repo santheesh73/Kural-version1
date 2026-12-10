@@ -279,3 +279,17 @@ def test_captcha_event_data_keeps_only_file_ids() -> None:
     )
     out = sanitise_event(ev)
     assert out["data"] == {"image": REF, "audio": REF}
+
+
+async def test_unexpected_captcha_records_an_accessibility_report(mk, bill_yaml) -> None:
+    d = FakeDriver(texts=TEXTS, captcha=True)
+    eng, ch, _, _ = mk(d, bill_yaml)
+    eng.slots = {"service_number": SN}
+    got: list = []
+
+    async def hook(trigger, step_id, violations, evidence):
+        got.append(trigger)
+
+    eng.a11y = hook
+    assert (await eng.run()).reason == "captcha"
+    assert got == ["captcha"]

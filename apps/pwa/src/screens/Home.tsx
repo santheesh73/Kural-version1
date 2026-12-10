@@ -76,7 +76,10 @@ export function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const yesNo = pending?.expect === "profile_offer" || pending?.expect === "confirm_skill";
+  const yesNo =
+    pending?.expect === "profile_offer" ||
+    pending?.expect === "confirm_skill" ||
+    pending?.expect === "explore_offer";
   return (
     <section aria-labelledby="home-title" className="space-y-8">
       <h1 id="home-title" className="text-4xl font-black">

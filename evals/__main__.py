@@ -32,6 +32,7 @@ SUITES = (
     "reminders",
     "forms",
     "forge",
+    "explore",
 )
 RESULTS = ROOT / "evals" / "results"
 # Per-item detail stays in the JSON file; the DB row keeps the headline numbers.
@@ -83,6 +84,10 @@ def _runner(name: str, args: argparse.Namespace) -> Callable[[], Awaitable[Suite
         from evals.forge.suite import run_forge
 
         return run_forge
+    if name == "explore":
+        from evals.explore_pages.suite import run_explore
+
+        return run_explore
     raise ValueError(name)
 
 

@@ -34,7 +34,8 @@ export function ReportSkill({ runId }: { runId: string }) {
     };
   }, [runId]);
 
-  if (!skill) return null;
+  // Ids starting with "_" are Kural's own flows (explore mode), not a community skill.
+  if (!skill || skill.startsWith("_")) return null;
   if (outcome)
     return (
       <p role="status" className="text-xl">

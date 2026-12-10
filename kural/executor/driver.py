@@ -6,12 +6,13 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from playwright.async_api import FilePayload, Page
 from playwright.async_api import Locator as PwLocator
 from playwright.async_api import TimeoutError as PwTimeout
 
+from kural.a11y.axe import clean, run_axe
 from kural.contracts.skill import Locator, PostCondition
 from kural.core.filescan import CONTENT_TYPES, FileKind
 
@@ -47,6 +48,7 @@ class Driver(Protocol):
     async def has_captcha(self) -> bool: ...
     async def screenshot(self, mask: list[Locator]) -> bytes: ...
     async def snapshot(self) -> str: ...
+    async def axe(self) -> list[dict[str, Any]] | None: ...
     async def element_image(self, loc: Locator, timeout_ms: int) -> bytes: ...
     async def captcha_audio(self, loc: Locator, timeout_ms: int) -> tuple[bytes, str]: ...
     def current_url(self) -> str: ...
@@ -147,6 +149,11 @@ class PlaywrightDriver:
     async def snapshot(self) -> str:
         # Roles + accessible names only (no DOM, no CSS); masked by the engine.
         return await self.page.locator("body").aria_snapshot(timeout=5_000)
+
+    async def axe(self) -> list[dict[str, Any]] | None:
+        # Rule-level results only: selectors can carry page data, so they are dropped.
+        raw = await run_axe(self.page, timeout_ms=8_000)
+        return None if raw is None else clean(raw, keep_targets=False)
 
     async def check_post(self, post: PostCondition, timeout_ms: int) -> bool:
         if post.download_present and self.last_download is None:

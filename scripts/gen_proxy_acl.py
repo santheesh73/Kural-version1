@@ -20,14 +20,23 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from kural.crypto.keyring import KeyRing
+from kural.explore.registry import RegistryError, load_registry
 from kural.skills.loader import load_dir
 from scripts._env import load_env_files
+
+REGISTRY = Path(os.environ.get("EXPLORE_REGISTRY_PATH", "kural/explore/official_domains.yaml"))
 
 
 def build(skills_dir: Path, ring: KeyRing, include_practice: bool) -> list[str]:
     hosts: set[str] = set()
     for ls in load_dir(skills_dir, ring, acl=None).values():
         hosts.update(h.lower() for h in ls.skill.domain_allowlist)
+    # Explore mode reads only registry sites; the registry counts only if its signature
+    # verifies (an edited, unsigned file adds no host).
+    try:
+        hosts.update(site.host for site in load_registry(REGISTRY, ring))
+    except RegistryError as e:
+        print(f"explore registry skipped: {e}")
     if include_practice:
         hosts.add("practice.kural.local")
     return sorted(hosts)

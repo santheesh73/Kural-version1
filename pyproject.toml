@@ -156,6 +156,21 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "Explore only reads: no step engine, tokens, planner, forms, channels or publishing"
+type = "forbidden"
+source_modules = ["kural.explore", "kural.a11y"]
+forbidden_modules = [
+  "kural.executor.engine", "kural.executor.driver", "kural.guard.minting",
+  "kural.guard.tokens", "kural.guard.policy", "kural.planner",
+  "kural.llm", "kural.skills.publishing", "kural.forge", "kural.forms", "kural.channels",
+  "kural.reminders", "kural.api",
+]
+ignore_imports = [
+  # explore.task is the worker entry: it emits run events on the executor's Redis channel.
+  "kural.explore.task -> kural.executor.channels",
+]
+
+[[tool.importlinter.contracts]]
 name = "Only the API publishes or signs skills (server-side, after two-person review)"
 type = "forbidden"
 source_modules = [

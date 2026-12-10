@@ -35,6 +35,7 @@ from kural.contracts.common import Bilingual
 from kural.contracts.events import RunEvent
 from kural.contracts.form import FormView
 from kural.contracts.run import ConfirmRequest, StartRunRequest, StartRunResponse
+from kural.conversation import explore as explore_offer
 from kural.core.errors import KuralError, PolicyError
 from kural.core.i18n import t
 from kural.core.observability import GUARD_MISMATCH, PLANNER_OUTCOMES, TOKENS_MINTED
@@ -160,6 +161,20 @@ async def start(
         )
     )
     dialog_id = body.dialog_id or dialogs.new_id()
+    if body.dialog_id:
+        offered = await explore_offer.pending(st, uid, body.dialog_id)
+        if offered is not None:
+            return await explore_offer.answer(
+                st,
+                s,
+                user_id,
+                body.dialog_id,
+                offered,
+                body.utterance,
+                body.lang,
+                confidence=body.confidence,
+                silence=body.silence,
+            )
     try:
         if body.dialog_id:
             state = await dialogs.load(st, uid, body.dialog_id)
@@ -175,6 +190,16 @@ async def start(
         PLANNER_OUTCOMES.labels(outcome="llm_error").inc()
         return StartRunResponse(status="busy", say=t("dialog.busy"))
     PLANNER_OUTCOMES.labels(outcome=out.status).inc()
+    no_skill = (out.state is not None and out.state.expect == "rephrase") or (
+        out.status == "no_match" and out.say == t("dialog.no_match")
+    )
+    if no_skill:
+        # No skill fits. If an official site in the signed registry does, offer to look
+        # there (read only); otherwise carry on as before (rephrase, then give up).
+        offered_now = await explore_offer.offer(st, uid, body.utterance)
+        if offered_now is not None:
+            await dialogs.drop(st, uid, dialog_id)
+            return offered_now
     if out.state is not None:
         await dialogs.save(st, uid, dialog_id, out.state)
         return StartRunResponse(

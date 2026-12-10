@@ -41,7 +41,9 @@ class StartRunResponse(Strict):
     dialog_id: str | None = None
     # What kind of answer Kural is waiting for (the PWA shows yes/no buttons for
     # profile_offer and confirm_skill).
-    expect: Literal["slot", "profile_offer", "confirm_skill", "rephrase"] | None = None
+    expect: (
+        Literal["slot", "profile_offer", "confirm_skill", "rephrase", "explore_offer"] | None
+    ) = None
     say: Bilingual | None = None
     # status "form": the form copilot's session (docs/form-copilot.md).
     form_id: str | None = None

@@ -16,5 +16,6 @@ coverage/
 playwright-report/
 test-results/
 skills/**/*.sig
+kural/explore/official_domains.yaml.sig
 dump.rdb
 evals/results/
