@@ -53,6 +53,11 @@ def render_markdown(results: list[SuiteResult], stamp: str, sha: str | None) -> 
                 f"first feedback p95 {_ms(m['first_feedback'])} "
                 f"(budget {m['first_feedback_budget_ms']} ms), providers {m['providers']}"
             )
+            ch = m.get("channels") or {}
+            if ch:
+                head += "; first audio p95 " + ", ".join(
+                    f"{c} {_ms(v)} (< {v['budget_ms']} ms)" for c, v in ch.items()
+                )
         elif r.suite == "leak":
             head = (
                 f"{m['flows']} flows, {len(m['canaries'])} canaries, {len(m['sinks'])} sinks: "
@@ -166,6 +171,18 @@ def render_markdown(results: list[SuiteResult], stamp: str, sha: str | None) -> 
                 f"| {s} | {_ms(v['time_to_result'], 'p50_ms')} / {_ms(v['time_to_result'])} | "
                 f"{_ms(v['first_feedback'])} |"
             )
+        chans = by["latency"].metrics.get("channels") or {}
+        if chans:
+            out += [
+                "",
+                "**Time to first audio per channel** (end of the user's turn to the first "
+                "audio back; real ffmpeg, VAD wait and μ-law work; no network hops)",
+                "",
+                "| Channel | p50 | p95 | Target (p95) |",
+                "|---|---|---|---|",
+            ]
+            for c, v in chans.items():
+                out.append(f"| {c} | {_ms(v, 'p50_ms')} | {_ms(v)} | < {v['budget_ms']} ms |")
     if "injection" in by:
         out += [
             "",

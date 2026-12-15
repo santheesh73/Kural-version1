@@ -1,6 +1,11 @@
 """User-study analysis: SUS scores, completion rates and Kural vs usual-method timings.
 
-  python evals/user_study/analysis.py timing.csv sus.csv
+  python evals/user_study/analysis.py timing.csv sus.csv [trust.csv]
+
+Conditions in the timing sheet: ``kural`` (the app), ``kural_whatsapp``, ``kural_phone``
+(v2 channels), and the usual method: ``screen_reader`` (v1 kit) or ``usual`` (v2 kit:
+how the tester does it today, such as asking family or calling the office). Every Kural
+condition is paired with every usual one the same testers completed.
 
 Standard library only, so it runs anywhere the study data is kept (outside this repo).
 With 5–10 testers, report counts and medians; p-values are indicative only.
@@ -43,7 +48,14 @@ def completion(rows: list[dict[str, str]]) -> dict[str, dict[str, float]]:
     return out
 
 
-def paired_seconds(rows: list[dict[str, str]], task: str) -> list[tuple[float, float]]:
+KURAL = ("kural", "kural_whatsapp", "kural_phone")
+USUAL = ("screen_reader", "usual")
+TRUST_ITEMS = 6  # trust_questions.md
+
+
+def paired_seconds(
+    rows: list[dict[str, str]], task: str, kural: str = "kural", usual: str = "screen_reader"
+) -> list[tuple[float, float]]:
     """(kural, usual) seconds for testers who completed the task both ways."""
     done = {
         (r["participant"], r["condition"]): float(r["seconds"])
@@ -52,9 +64,9 @@ def paired_seconds(rows: list[dict[str, str]], task: str) -> list[tuple[float, f
     }
     people = {p for p, _ in done}
     return [
-        (done[(p, "kural")], done[(p, "screen_reader")])
+        (done[(p, kural)], done[(p, usual)])
         for p in sorted(people)
-        if (p, "kural") in done and (p, "screen_reader") in done
+        if (p, kural) in done and (p, usual) in done
     ]
 
 
@@ -88,7 +100,35 @@ def wilcoxon_exact(diffs: list[float]) -> tuple[float, float]:
     return w_plus, min(1.0, extreme / 2**n)
 
 
-def summary(timing_csv: Path, sus_csv: Path | None = None) -> dict[str, Any]:
+def _compare(pairs: list[tuple[float, float]]) -> dict[str, Any]:
+    diffs = [k - u for k, u in pairs]
+    res: dict[str, Any] = {
+        "pairs": len(pairs),
+        "median_kural_s": statistics.median(k for k, _ in pairs),
+        "median_usual_s": statistics.median(u for _, u in pairs),
+        "median_difference_s": statistics.median(diffs),
+    }
+    if len(pairs) >= 6:
+        w, p = wilcoxon_exact(diffs)
+        res.update({"wilcoxon_w_plus": w, "p_two_sided": round(p, 4)})
+    return res
+
+
+def trust(trust_csv: Path) -> dict[str, Any]:
+    """Mean answer (1-5) per trust question, and per channel where the sheet has one."""
+    rows = read_rows(trust_csv)
+    out: dict[str, Any] = {"n": len(rows)}
+    for i in range(1, TRUST_ITEMS + 1):
+        vals = [int(r[f"t{i}"]) for r in rows if r.get(f"t{i}", "").strip()]
+        if any(v not in (1, 2, 3, 4, 5) for v in vals):
+            raise ValueError("trust answers are 1 to 5")
+        out[f"t{i}"] = round(statistics.mean(vals), 2) if vals else None
+    return out
+
+
+def summary(
+    timing_csv: Path, sus_csv: Path | None = None, trust_csv: Path | None = None
+) -> dict[str, Any]:
     rows = read_rows(timing_csv)
     tasks = sorted({r["task"] for r in rows})
     out: dict[str, Any] = {
@@ -97,20 +137,16 @@ def summary(timing_csv: Path, sus_csv: Path | None = None) -> dict[str, Any]:
         "timing": {},
     }
     for t in tasks:
-        pairs = paired_seconds(rows, t)
-        if not pairs:
-            continue
-        diffs = [k - u for k, u in pairs]
-        res: dict[str, Any] = {
-            "pairs": len(pairs),
-            "median_kural_s": statistics.median(k for k, _ in pairs),
-            "median_usual_s": statistics.median(u for _, u in pairs),
-            "median_difference_s": statistics.median(diffs),
-        }
-        if len(pairs) >= 6:
-            w, p = wilcoxon_exact(diffs)
-            res.update({"wilcoxon_w_plus": w, "p_two_sided": round(p, 4)})
-        out["timing"][t] = res
+        for k, u in itertools.product(KURAL, USUAL):
+            pairs = paired_seconds(rows, t, k, u)
+            if not pairs:
+                continue
+            if (k, u) == ("kural", "screen_reader"):
+                out["timing"][t] = _compare(pairs)  # the v1 kit's shape
+            else:
+                out.setdefault("timing_by_channel", {}).setdefault(t, {})[f"{k} vs {u}"] = _compare(
+                    pairs
+                )
     if sus_csv is not None:
         scores = [sus_score([int(r[f"q{i}"]) for i in range(1, 11)]) for r in read_rows(sus_csv)]
         if scores:
@@ -120,6 +156,8 @@ def summary(timing_csv: Path, sus_csv: Path | None = None) -> dict[str, Any]:
                 "min": min(scores),
                 "max": max(scores),
             }
+    if trust_csv is not None:
+        out["trust"] = trust(trust_csv)
     return out
 
 
@@ -127,4 +165,5 @@ if __name__ == "__main__":
     args = [Path(a) for a in sys.argv[1:]]
     if not args:
         raise SystemExit(__doc__)
-    print(json.dumps(summary(args[0], args[1] if len(args) > 1 else None), indent=2))
+    sus = args[1] if len(args) > 1 else None
+    print(json.dumps(summary(args[0], sus, args[2] if len(args) > 2 else None), indent=2))

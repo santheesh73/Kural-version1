@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 
-from prometheus_client import Counter, Histogram
+from prometheus_client import Counter, Gauge, Histogram
 
 log = logging.getLogger("kural.observability")
 
@@ -61,6 +61,11 @@ def setup_tracing(service: str, endpoint: str) -> bool:
 # v2 phone channel: spend guards are metrics (alerts are set on them), never a third party.
 CALL_SECONDS = Counter("kural_call_seconds_total", "Phone call seconds", ["provider"])
 CALLS = Counter("kural_calls_total", "Phone calls by how they ended", ["provider", "outcome"])
+# v2 cost pass: global daily caps on model calls (kural/core/spend.py).
+SPEND_REFUSED = Counter(
+    "kural_spend_refused_total", "Model calls refused by the global daily cap", ["kind"]
+)
+SPEND_USED = Gauge("kural_spend_used", "Model calls counted against today's cap", ["kind"])
 REMINDERS = Counter(
     "kural_reminders_total", "Reminder sends by channel and outcome", ["channel", "outcome"]
 )

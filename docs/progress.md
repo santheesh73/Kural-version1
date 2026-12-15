@@ -701,3 +701,24 @@ CI. 141 unit + 9 integration + 14 frontend + 3 E2E tests green.
 - **Tests**: `tests/unit/test_local_profile.py` (28).
 - **Docs**: local-mode.md (new), CLAUDE.md, api.md, evals.md, security controls
   154–156, threat model, v2-plan.md (as built), README, `.env.example`.
+
+## v2 Phase 11 — Evals, hardening and docs
+
+- **Latency per channel** (`evals/latency/suite.py`): time from the end of the user's
+  turn to the first audio back on the PWA, WhatsApp (real ffmpeg decode of an OGG/Opus
+  voice note and encode of the reply) and the phone (the VAD's 800 ms end-of-speech
+  wait, 8 → 16 kHz, μ-law frames). All inside the v2 targets (PWA < 1.5 s, WhatsApp
+  < 6 s, phone < 2 s) with fake voice; network hops are not included.
+- **Cost pass**: global daily caps on STT, TTS and LLM calls across all users
+  (`kural/core/spend.py`, `SPEND_DAILY_*`), counted in Redis before a provider call; past
+  a cap voice falls back to the next provider and the planner to keywords; Prometheus
+  metrics `kural_spend_refused_total` and `kural_spend_used`. Control 157, 5 tests.
+- **Threat-model review**: every threat in the v2 brief is mapped to controls and
+  tests; a script checked that every test named in the threat model and security
+  controls exists (one stale name fixed).
+- **User-study kit v2**: protocol and task sheet for phone-only and WhatsApp-only
+  testers, six trust questions in Tamil and English, and analysis of per-channel
+  timings and trust (`evals/user_study/`).
+- **Docs**: v1 vs v2 table, performance and cost pass and known limitations in
+  `docs/evals.md`; README v2 section and v3 roadmap; v2-plan.md (as built);
+  `.env.example`.

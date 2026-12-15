@@ -259,6 +259,33 @@ def test_wilcoxon_exact_and_summary(tmp_path: Path) -> None:
     assert out["timing"]["1"]["median_difference_s"] == -60
     assert out["timing"]["1"]["p_two_sided"] == pytest.approx(0.0312, abs=1e-3)
     assert out["sus"]["mean"] == 75.0
+    assert "timing_by_channel" not in out
+
+
+def test_study_v2_channels_and_trust(tmp_path: Path) -> None:
+    from evals.user_study.analysis import summary
+
+    rows = ["participant,condition,task,start,end,seconds,completed,errors,assists,notes"]
+    for i in range(1, 4):
+        rows.append(f"P0{i},kural_phone,1,,,{60 + i},yes,0,0,")
+        rows.append(f"P0{i},kural_whatsapp,1,,,{120 + i},yes,0,0,")
+        rows.append(f"P0{i},usual,1,,,{300 + i},yes,0,1,")
+    t = tmp_path / "timing.csv"
+    t.write_text("\n".join(rows) + "\n")
+    tr = tmp_path / "trust.csv"
+    tr.write_text(
+        "participant,channel,t1,t2,t3,t4,t5,t6\nP01,phone,5,4,5,4,3,5\nP02,whatsapp,3,4,5,4,5,\n"
+    )
+    out = summary(t, None, tr)
+    by = out["timing_by_channel"]["1"]
+    assert by["kural_phone vs usual"]["median_difference_s"] == -240
+    assert by["kural_whatsapp vs usual"]["pairs"] == 3
+    assert "1" not in out["timing"]
+    assert out["trust"]["n"] == 2 and out["trust"]["t1"] == 4.0 and out["trust"]["t6"] == 5.0
+    bad = tmp_path / "bad.csv"
+    bad.write_text("participant,t1\nP01,7\n")
+    with pytest.raises(ValueError):
+        summary(t, None, bad)
 
 
 async def test_languages_suite_passes_and_manifests_are_balanced() -> None:

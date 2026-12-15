@@ -230,6 +230,14 @@ I'll build unless you say otherwise. Nothing here blocks Phases 0–2.
 - All suites, plus per-channel latency (PWA < 1.5 s, WhatsApp < 6 s, phone < 2 s to
   first feedback), the v1 vs v2 table, threat-model review, a performance and cost pass,
   the user-study kit v2 (phone-only and WhatsApp-only users), and the README v2 section.
+- **As built:** time to first audio per channel in the `latency` suite (real ffmpeg,
+  VAD wait and μ-law work; network hops left out); the v1 vs v2 table in
+  `docs/evals.md`; a threat-model review (every threat in the brief mapped; every test
+  the threat model and security controls name checked to exist, one stale name fixed);
+  a cost pass adding **global daily caps on STT, TTS and LLM calls**
+  (`kural/core/spend.py`, control 157); the study kit v2 (`protocol_v2.md`,
+  `task_sheet_v2.md`, `trust_questions.md`, per-channel and trust analysis); the README
+  v2 section and v3 roadmap. No migration.
 
 ## New files and docs (summary)
 `kural/{conversation,channels/{whatsapp,phone},documents,reminders,forms,explore,a11y}`,
