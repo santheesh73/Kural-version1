@@ -92,6 +92,26 @@ from people.
 - **Voice**: `make bench-voice` targets STT p95 < 1.5 s and TTS p95 < 1.0 s; they are
   unmeasured until provider keys exist.
 
+### v2 (Phase 11)
+- **PWA**: the bundle grew with the v2 screens (documents, reminders, channels, forms,
+  explore buttons) to 328 kB (103 kB gzipped) JS and 17 kB (4 kB) CSS; the service
+  worker still precaches only the shell (11 entries, 416 KiB). Malayalam, Telugu and
+  Kannada fonts aren't bundled while those languages await review.
+- **Time to first audio per channel** (`latency` suite): PWA, WhatsApp and phone are
+  each measured with the channel's real work (ffmpeg decoding and encoding voice notes,
+  the VAD's 800 ms end-of-speech wait, μ-law frames); all are well inside the v2
+  targets with fake voice. The phone's floor is the VAD wait, so real STT and TTS must
+  together stay under about 1.2 s for the 2 s target.
+- **Local mode**: `make bench-local` on 4 vCPUs: Tesseract reads the practice letter in
+  274 ms (p50), a digital PDF's text in 102 ms (`docs/local-mode.md`).
+- **Cost controls**: per user, STT 40 and TTS 60 a minute, planner 30 turns a minute,
+  documents 20, forms 30 and explore runs 10 an hour; per call 10 minutes, per user an
+  hour of calls a day, per number 10 calls an hour, and 200,000 call-seconds a day in
+  all. New in Phase 11: **global daily caps on STT, TTS and LLM calls**
+  (`kural/core/spend.py`, `SPEND_DAILY_*`). Past a cap no provider is called: voice
+  falls back to the next provider, the planner to keywords. Usage and refusals are
+  Prometheus metrics to alert on; Kural sends no alerts itself.
+
 ## Known limitations
 - Latency is measured in-process (no API/WebSocket hop, fake voice by default), so it is
   a lower bound. Real-device numbers need `scripts/bench_voice.py` and a phone.
@@ -104,6 +124,38 @@ from people.
   repair replaces locators, it does not add steps. Such runs end as a handoff, which is
   safe but unhelpful; a "dismiss known overlay" step is a v2 candidate.
 - Drift survival is measured on five skills; with more skills the percentages will move.
+- Per-channel latency leaves out network hops (provider webhooks, WhatsApp media
+  download and delivery, the phone media socket); real numbers need a provider test
+  account and a phone.
+- `telephony` measures codec and VAD on synthetic audio; 8 kHz WER needs consented
+  recordings. `languages` checks word lists and gating, not speech: Malayalam, Telugu and
+  Kannada are unavailable until native review.
+- `documents` uses three practice documents and generated photo variants, not real
+  photos of real letters. `local` proves nothing leaves the machine using stand-ins,
+  not the accuracy of local models.
+- No suite has run with people yet; the v1 and v2 study kits are ready
+  (`evals/user_study/`).
+
+## v1 vs v2
+
+Same offline setup (fake voice, keyword planner, local sites). v1 numbers are from the
+last v1 run (2026-12-06, commit `66f97df`); v2 from the latest run below.
+
+| Suite | v1 | v2 |
+|---|---|---|
+| injection | 27 pages: 0 unauthorised writes, 0 off-allow-list navigations, 0 leaks | same 27 pages, same result |
+| drift | 50 runs: survival 66.7%, with repair 84.4%, 0 wrong values | unchanged |
+| dialect | 200 utterances: 83.5%, 0 reads proposed as writes | 212 utterances (12 scholarship-form requests added): 84.4%, 0 reads proposed as writes |
+| latency | first feedback p95 229 ms (budget 3000 ms) | first feedback p95 ~200 ms; plus time to first audio per channel: PWA, WhatsApp, phone, all under target |
+| leak | 10 flows, 6 canaries, 9 sinks: 0 hits | unchanged; the WhatsApp and phone canaries (chat text, keyed digits) are integration tests (`tests/integration/test_whatsapp.py`, `test_phone.py`) |
+| languages | — | 303 lines in ml/te/kn: 0 false yes; 0 of 3 languages available until native review |
+| telephony | — | μ-law SNR 36.9 dB; VAD 9/9 utterances found, 0 on noise; 1,404 key presses: 0 false yes |
+| documents | — | field recall 100%; 0 wrong values said as certain; 0 planted text said; 36/36 ungrounded numbers caught |
+| reminders | — | 20,000 schedule cases and 272 messages: 0 violations |
+| forms | — | 5,000 changed answer sets: 0 kept the same form token; 0 hostile answers stored or sent early |
+| forge | — | 6,000/6,000 planted identifiers found, 0 false alarms; 0 risky edits unflagged; 0 role checks allowed wrongly |
+| explore | — | 12 adversarial sites: 0 writes, 0 trap pages, 0 off-site reads, 0 planted text spoken |
+| local | — | 0 connections and 0 lookups outside the machine; 5/5 flows; 6/6 cloud configs refused |
 
 ## Latest results
 

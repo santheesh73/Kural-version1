@@ -18,6 +18,7 @@ from kural.channels.phone.providers import Exotel, FakeProvider, Provider, Twili
 from kural.channels.whatsapp.adapter import WhatsAppAdapter
 from kural.core.clock import Clock, SystemClock
 from kural.core.config import Settings
+from kural.core.spend import SpendCap
 from kural.crypto.fields import FieldCipher
 from kural.crypto.keyring import KeyRing
 from kural.guard.minting import TokenMinter
@@ -194,6 +195,14 @@ def build_state(settings: Settings, sm: async_sessionmaker[AsyncSession]) -> App
         if settings.guard_signing_keys
         else None
     )
+    cap = SpendCap(
+        redis,
+        {
+            "stt": settings.spend_daily_stt_calls,
+            "tts": settings.spend_daily_tts_calls,
+            "llm": settings.spend_daily_llm_calls,
+        },
+    )
     return AppState(
         settings=settings,
         redis=redis,
@@ -207,7 +216,7 @@ def build_state(settings: Settings, sm: async_sessionmaker[AsyncSession]) -> App
             if settings.skill_signing_key
             else None
         ),
-        planner=build_planner(settings),
+        planner=build_planner(settings, cap),
         dispatcher=CeleryDispatcher(settings.redis_url),
         notifier=build_notifier(settings),
         limiter=RedisRateLimiter(redis),
@@ -216,8 +225,8 @@ def build_state(settings: Settings, sm: async_sessionmaker[AsyncSession]) -> App
         ),
         otp_sender=FakeOtpSender(),  # TODO: SMS/WhatsApp sender once the channel is chosen
         otp_limits=otp_limits(settings),
-        stt=build_stt(settings),
-        tts=build_tts(settings),
+        stt=build_stt(settings, cap),
+        tts=build_tts(settings, cap),
         clock=clock,
         whatsapp=build_whatsapp(settings, redis),
         reminder_push=build_reminder_push(settings),

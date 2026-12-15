@@ -116,6 +116,8 @@ Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if neede
   provider or notification is made by `egress_client` (never a bare `httpx.AsyncClient`),
   and every new cloud provider must be listed in `active_providers` so the start-up
   self-check refuses it. Only target-site traffic through the egress proxy is exempt.
+- Paid model calls (STT, TTS, LLM) are built by the factories with the global daily cap
+  (`kural/core/spend.py`); a new provider goes through them, never around them.
 - Accessibility reports (`kural/a11y`) hold no personal data: from the executor only
   rule-level axe results and a scrubbed path; selectors and the masked tree only from
   explore's public pages. Kural never sends a report anywhere.

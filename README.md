@@ -58,7 +58,7 @@ REST + WebSocket. See [docs/architecture.md](docs/architecture.md),
 | Skills | [format](docs/skill-format.md), [authoring](docs/skill-authoring.md), [Forge, review and repair](docs/skill-forge.md), [community Forge](docs/forge-community.md), [live skills](docs/live-skills.md) |
 | People | [accessibility](docs/accessibility.md), [guardian](docs/guardian.md), [user-study kit](evals/user_study/README.md) |
 | Quality | [evals and latest results](docs/evals.md), [progress](docs/progress.md) |
-| v2 | [baseline audit](docs/v2-baseline.md), [plan and decisions](docs/v2-plan.md), [channels](docs/channels.md), [languages](docs/languages.md), [document reader](docs/document-reader.md), [explore mode](docs/explore-mode.md), [accessibility reports](docs/a11y-reports.md) |
+| v2 | [baseline audit](docs/v2-baseline.md), [plan and decisions](docs/v2-plan.md), [channels](docs/channels.md), [languages](docs/languages.md), [document reader](docs/document-reader.md), [reminders](docs/reminders.md), [form copilot](docs/form-copilot.md), [explore mode](docs/explore-mode.md), [accessibility reports](docs/a11y-reports.md), [local mode](docs/local-mode.md) |
 
 ## Before real users
 1. One real TNPDCL lookup to finish its result page; real university/college targets.
@@ -66,46 +66,52 @@ REST + WebSocket. See [docs/architecture.md](docs/architecture.md),
    `make record-planner` and the dialect recordings for WER.
 3. An OTP channel, a published privacy notice and a grievance contact.
 4. TalkBack/NVDA checks and the user study.
+5. For the v2 channels: Meta approval of the WhatsApp templates (PIN lockout, update
+   ready, reminders and the weekly digest), a telephony account (Exotel or Twilio) with recording off and
+   DTMF kept out of logs, and native reviewers for Malayalam, Telugu and Kannada.
 
-## v2 (in progress)
-v2 adds WhatsApp and phone-call channels, a document reader, reminders, a form
-copilot, a community Skill Forge, Malayalam/Telugu/Kannada, local-only mode, accessibility
-reports and a read-only explore mode. Baseline: [docs/v2-baseline.md](docs/v2-baseline.md);
-plan and open decisions: [docs/v2-plan.md](docs/v2-plan.md). Built so far: one
-conversation engine for every channel, WhatsApp (text, voice notes, buttons) and phone
-calls with a keypad PIN ([docs/channels.md](docs/channels.md)); the language foundation,
-with Malayalam, Telugu and Kannada blocked until native review
-([docs/languages.md](docs/languages.md)); and the document reader, which reads out
-bills, results and letters from grounded fields only
-([docs/document-reader.md](docs/document-reader.md)); and reminders of due dates, only
-after the user says yes, each starting with their own safe word and never carrying a
-link ([docs/reminders.md](docs/reminders.md)); and a form copilot that fills long
-forms one question at a time, then reads the whole form back and sends it only with one
-form-scoped token (and the helper's approval)
-([docs/form-copilot.md](docs/form-copilot.md)); and a community Skill Forge where
-volunteers submit skills that are scanned for personal data, tested in a sealed sandbox,
-reviewed by someone else and signed by a maintainer with a passkey, plus native-speaker
-translation review ([docs/forge-community.md](docs/forge-community.md)); and a
-read-only explore mode that, with the user's yes, reads dates and amounts from a signed
-list of official sites without ever filling or sending anything
-([docs/explore-mode.md](docs/explore-mode.md)), with accessibility reports for pages
-Kural struggles with ([docs/a11y-reports.md](docs/a11y-reports.md)); and a local-only
-mode (`KURAL_PROFILE=local`) where speech, the planner and OCR run on the machine and
-start-up fails if anything would call a cloud service
-([docs/local-mode.md](docs/local-mode.md)).
+## v2
+v2 takes Kural from an app to a helper anyone can reach, by WhatsApp or a plain phone
+call, without weakening any v1 guarantee: the LLM still only proposes, every write
+still needs the user's single-use token (and the helper's for irreversible steps), and
+secrets still take one secure path, on every channel.
 
-## Roadmap ideas from v1
-1. **WhatsApp voice channel**: send a voice note, get the answer back, with the same
-   planner, Guard and tokens.
-2. **IVR / phone call**: for people without a smartphone.
-3. **Document reader**: read out a bill, letter or form photo (typed parsers, no free
-   text to the planner).
-4. **Reminders**: due dates from receipts, spoken in time.
-5. **Form copilot**: guided filling of long government forms, one question at a time.
-6. **Community Skill Forge**: volunteers record skills; same two-person review and
-   server-side signing.
-7. **More languages**: Telugu, Kannada, Malayalam, Hindi.
+- **One conversation engine for every channel**: the PWA, **WhatsApp** (text, voice
+  notes, Yes/No buttons; secrets and writes go to the app or the helper, never chat) and
+  **phone calls** (keypad PIN before anything personal, `1` = yes, keyed secrets only
+  where the provider keeps them out of recordings). [channels](docs/channels.md)
+- **Document reader**: bills, results and letters (PDF or photo) read out from
+  grounded, typed fields only; "not sure" when unsure. [document reader](docs/document-reader.md)
+- **Reminders** of due dates, only after the user's yes, each with their safe word and
+  never a link. [reminders](docs/reminders.md)
+- **Form copilot**: long forms one question at a time, a full read-back, one
+  form-scoped token. [form copilot](docs/form-copilot.md)
+- **Community Skill Forge**: volunteer contributors, PII scan, sealed sandbox runs,
+  review by someone else, maintainer signing with a passkey. [community Forge](docs/forge-community.md)
+- **Languages**: Malayalam, Telugu and Kannada end to end, blocked in code until two
+  native speakers review the confirmation and read-back text. [languages](docs/languages.md)
+- **Read-only explore mode** for requests with no skill, on a signed list of official
+  sites, plus **accessibility reports** for pages Kural struggles with.
+  [explore mode](docs/explore-mode.md), [a11y reports](docs/a11y-reports.md)
+- **Local-only mode** (`KURAL_PROFILE=local`): speech, planner and OCR on the machine;
+  start-up fails if anything would call a cloud service. [local mode](docs/local-mode.md)
+- **Cost controls**: per-user and per-call limits plus global daily caps on STT, TTS and
+  LLM calls.
 
-Smaller follow-ups: a known-overlay dismiss step (the drift fuzzer's `modal_overlay`
-gap), DPoP-style device binding, Trusted Types, admin passkey sign-in (done in v2 Phase 8), and an
-offline/HSM skill signer.
+Results: [v1 vs v2 eval table](docs/evals.md#v1-vs-v2). Decisions where the brief
+conflicted with a guarantee (D1–D15): [v2 plan](docs/v2-plan.md).
+
+## Roadmap (v3)
+1. **Real users first**: the items in *Before real users*, then the v1 and v2 user
+   studies (PWA, phone-only, WhatsApp-only testers).
+2. **Native review** of the Malayalam, Telugu and Kannada catalogues, then dialect
+   recordings and 8 kHz WER for each.
+3. **Known-overlay dismiss step**, so the drift fuzzer's `modal_overlay` case is
+   repaired instead of handed off.
+4. **Guardian-assisted onboarding** (D10) in a form the user owns from the start.
+5. **Device binding** (DPoP-style) and **Trusted Types** in the PWA; an offline or HSM
+   skill signer.
+6. **Local-mode hardware numbers** for Ollama and the AI4Bharat models on CPU and GPU
+   tiers (`make bench-local`), and a delivery path for helper approvals that works
+   offline.
+7. **Hindi**, and more official sites in the explore registry.

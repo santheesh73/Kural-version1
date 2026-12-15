@@ -126,6 +126,11 @@ class Settings(BaseSettings):
     phone_daily_seconds_per_user: int = 3600
     phone_calls_per_number_per_hour: int = 10
     phone_global_daily_seconds: int = 200_000
+    # Global daily caps on model calls across all users (kural/core/spend.py); 0 = off.
+    # Past a cap, voice falls back to the next provider and the planner to keywords.
+    spend_daily_stt_calls: int = 50_000
+    spend_daily_tts_calls: int = 100_000
+    spend_daily_llm_calls: int = 50_000
     phone_silence_prompt_s: float = 10.0
     # v2 document reader (docs/document-reader.md)
     document_max_bytes: int = 5_000_000

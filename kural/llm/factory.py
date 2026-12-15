@@ -4,7 +4,9 @@ only; nothing provider-specific is hard-coded in the planner."""
 from __future__ import annotations
 
 from kural.core.config import Settings
+from kural.core.spend import SpendCap
 from kural.llm.anthropic import AnthropicLLM
+from kural.llm.capped import CappedLLM
 from kural.llm.ollama import OllamaLLM
 from kural.llm.openai_compat import OpenAICompatLLM
 from kural.planner.llm import LLM
@@ -27,11 +29,11 @@ def build_llm(settings: Settings) -> LLM | None:
     return None
 
 
-def build_planner(settings: Settings) -> Planner:
+def build_planner(settings: Settings, cap: SpendCap | None = None) -> Planner:
     llm = build_llm(settings)
     if llm is None:
         return KeywordPlanner()
-    planner = LLMPlanner(llm)
+    planner = LLMPlanner(CappedLLM(llm, cap) if cap is not None else llm)
     return (
         FallbackPlanner(planner, KeywordPlanner()) if settings.planner_keyword_fallback else planner
     )
