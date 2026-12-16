@@ -185,9 +185,12 @@ def test_links_are_signed_kind_bound_and_die_with_revoke(client, auth) -> None:
     token = link_token(client)
     # Tampered token, and the approval link used as a secret link: refused.
     body, sig = token.split(".")
+    # Change the first signature character to a *different* one: a fixed "A" left the
+    # token untouched about one run in 64 (when the signature began with "A").
+    flipped = ("B" if sig[0] == "A" else "A") + sig[1:]
     assert (
         client.post(
-            "/helper/links/decide", json={"token": body + ".A" + sig[1:], "decision": "approve"}
+            "/helper/links/decide", json={"token": body + "." + flipped, "decision": "approve"}
         ).status_code
         == 400
     )
