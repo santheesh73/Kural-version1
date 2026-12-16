@@ -205,6 +205,22 @@ def auth(client: Any) -> dict[str, str]:
     return h
 
 
+@pytest.fixture(autouse=True)
+def _reset_ip_limits(stack: dict[str, Any]) -> None:
+    """Start every test with empty per-IP rate-limit buckets.
+
+    All tests share one client address and one Redis, and the auth bucket is 20 requests
+    a minute, so how many tests logged in within the same minute (CI speed) decided
+    whether a later ``dev-login`` got a 429. Clearing the counters is test hygiene only:
+    the limiter itself is unchanged, and tests that check it do so within one test.
+    """
+    import redis as sync_redis
+
+    r = sync_redis.Redis.from_url(ENV["REDIS_URL"])
+    for key in r.scan_iter("ip:*"):
+        r.delete(key)
+
+
 _ip = iter(range(1, 250))
 
 
