@@ -275,6 +275,21 @@ def auth(client: Any) -> dict[str, str]:
     return h
 
 
+def _clear_ip_buckets() -> None:
+    import redis as sync_redis
+
+    r = sync_redis.Redis.from_url(ENV["REDIS_URL"])
+    for key in r.scan_iter("ip:*"):
+        r.delete(key)
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _reset_ip_limits_per_module(stack: dict[str, Any]) -> None:
+    """Module-scoped fixtures (a module's own login) run before any per-test fixture, so
+    they need their own clean start; otherwise a fast run hits the 20/min auth bucket."""
+    _clear_ip_buckets()
+
+
 @pytest.fixture(autouse=True)
 def _reset_ip_limits(stack: dict[str, Any]) -> None:
     """Start every test with empty per-IP rate-limit buckets.
@@ -284,11 +299,7 @@ def _reset_ip_limits(stack: dict[str, Any]) -> None:
     whether a later ``dev-login`` got a 429. Clearing the counters is test hygiene only:
     the limiter itself is unchanged, and tests that check it do so within one test.
     """
-    import redis as sync_redis
-
-    r = sync_redis.Redis.from_url(ENV["REDIS_URL"])
-    for key in r.scan_iter("ip:*"):
-        r.delete(key)
+    _clear_ip_buckets()
 
 
 _ip = iter(range(1, 250))
