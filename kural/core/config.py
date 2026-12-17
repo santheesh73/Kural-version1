@@ -14,7 +14,10 @@ class Settings(BaseSettings):
         env_file=(".env", ".env.local"), env_prefix="", extra="ignore"
     )
 
-    kural_env: Literal["dev", "test", "prod"] = "dev"
+    # Fail closed (audit K-03): a deployment that forgets KURAL_ENV is production, where
+    # dev-login, fake providers and placeholder secrets are refused at start-up
+    # (kural/core/safety.py). Development sets KURAL_ENV=dev explicitly (.env.example).
+    kural_env: Literal["dev", "test", "prod"] = "prod"
     database_url: str = "postgresql+asyncpg://kural:kural@localhost:5432/kural"
     redis_url: str = "redis://localhost:6379/0"
     cors_origins: Annotated[list[str], NoDecode] = Field(

@@ -31,6 +31,7 @@ from kural.core.logging import configure_logging, run_id_var
 from kural.core.observability import RUN_SECONDS, RUNS, setup_tracing
 from kural.core.profile import self_check
 from kural.core.redaction import sensitive_values
+from kural.core.safety import enforce_production_safety
 from kural.crypto.fields import FieldCipher
 from kural.crypto.keyring import KeyRing
 from kural.db.models import (
@@ -58,6 +59,8 @@ log = logging.getLogger("kural.executor")
 settings = get_settings()
 # Local profile: the worker refuses to start with a cloud provider configured too.
 self_check(settings)
+# Production: the same start-up refusal as the API (kural/core/safety.py, audit K-03).
+enforce_production_safety(settings, "worker")
 celery_app = Celery("kural", broker=settings.redis_url)
 celery_app.conf.update(
     task_acks_late=True, worker_prefetch_multiplier=1, task_always_eager=settings.celery_eager

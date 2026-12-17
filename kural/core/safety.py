@@ -1,0 +1,164 @@
+"""Production safety check (audit K-03).
+
+``KURAL_ENV`` defaults to ``prod``. In prod the API, the worker and beat refuse to start
+while any development convenience is switched on, or while a secret looks like a
+placeholder. The point is that a deployment which forgot something fails loudly at
+start-up instead of running wide open: ``/auth/dev-login`` (a session for any display
+name, optionally an admin) is the clearest example, but it is only one of the things
+this refuses.
+
+``dev`` and ``test`` are never checked here (that is what they are for); they log one
+loud line so a development stack is never mistaken for a safe one.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import logging
+from urllib.parse import urlsplit
+
+from kural.core.config import Settings
+
+log = logging.getLogger("kural.safety")
+
+# Values people paste into a .env to "just make it start". A real secret is never one of
+# these, and never made of only a handful of distinct characters.
+_PLACEHOLDERS = (
+    "changeme",
+    "change-me",
+    "change_me",
+    "secret",
+    "password",
+    "dev",
+    "test",
+    "example",
+    "placeholder",
+    "insecure",
+    "default",
+    "kural",
+    "xxxxxxxx",
+    "00000000",
+)
+
+
+class UnsafeConfigurationError(RuntimeError):
+    """Production start-up refused: the configuration is unsafe."""
+
+
+def _weak_secret(value: str) -> str | None:
+    """Why ``value`` can't be a real secret, or None."""
+    v = value.strip().lower()
+    if not v:
+        return "is empty"
+    # Prefix/equality only: a random 64-character secret may contain "dev" by chance.
+    if any(v == p or v.startswith(p) for p in _PLACEHOLDERS):
+        return "looks like a placeholder"
+    if len(set(v)) < 10:
+        return "has too few distinct characters"
+    return None
+
+
+def _weak_aes_keys(keys: str) -> str | None:
+    """``<version>:<base64>`` list; every key must be 32 random-looking bytes."""
+    if not keys.strip():
+        return "is empty"
+    for part in keys.split(","):
+        _, _, b64 = part.strip().partition(":")
+        try:
+            raw = base64.b64decode(b64, validate=True)
+        except (binascii.Error, ValueError):
+            return "is not valid base64"
+        if len(raw) != 32:
+            return "is not 32 bytes"
+        if len(set(raw)) < 8:
+            return "is a repeating pattern, not a random key"
+    return None
+
+
+def _not_https(url: str) -> bool:
+    return urlsplit(url).scheme != "https"
+
+
+def production_problems(s: Settings) -> list[str]:
+    """Every reason ``s`` is unsafe for production (empty list = safe). Pure function of
+    the settings, so it can be tested without starting anything."""
+    if s.kural_env != "prod":
+        return []
+    out: list[str] = []
+
+    # 1. Development switches. Each one opens a door that production must not have.
+    if s.allow_solo_review:
+        out.append("ALLOW_SOLO_REVIEW is on (one admin could approve their own skill)")
+    if s.guardian_notifier == "fake":
+        out.append("GUARDIAN_NOTIFIER=fake (helper approvals would go to an in-memory outbox)")
+    if "fake" in s.voice_stt_providers or "fake" in s.voice_tts_providers:
+        out.append(
+            "a 'fake' voice provider is configured (VOICE_STT_PROVIDERS/VOICE_TTS_PROVIDERS)"
+        )
+    if s.telephony_provider == "fake":
+        out.append("TELEPHONY_PROVIDER=fake (test-only phone provider)")
+    if s.celery_eager:
+        out.append("CELERY_EAGER is on (tasks would run inside the API process)")
+    if s.browser_host_rules:
+        out.append("BROWSER_HOST_RULES is set (it remaps hostnames in the browser; dev only)")
+
+    # 2. Keys and secrets: not placeholders, not repeating patterns.
+    for name, value in (("JWT_SECRET", s.jwt_secret), ("AUDIT_PEPPER", s.audit_pepper)):
+        why = _weak_secret(value)
+        if why:
+            out.append(f"{name} {why}")
+    for i, prev in enumerate(s.jwt_previous_secrets):
+        why = _weak_secret(prev)
+        if why:
+            out.append(f"JWT_PREVIOUS_SECRETS[{i}] {why}")
+    why = _weak_aes_keys(s.field_encryption_keys)
+    if why:
+        out.append(f"FIELD_ENCRYPTION_KEYS {why}")
+    if not s.guard_public_keys.strip():
+        out.append("GUARD_PUBLIC_KEYS is empty (confirmation tokens could not be verified)")
+    if not s.skill_public_keys.strip():
+        out.append("SKILL_PUBLIC_KEYS is empty (skills could not be verified)")
+
+    # 3. Browser-facing origins: exact https origins, no wildcard, no localhost.
+    if not s.cors_origins:
+        out.append("CORS_ORIGINS is empty")
+    for o in s.cors_origins:
+        if "*" in o:
+            out.append(f"CORS_ORIGINS contains a wildcard ({o})")
+        elif _not_https(o):
+            out.append(f"CORS_ORIGINS has a non-https origin ({o})")
+    for o in s.webauthn_origins:
+        if "*" in o or _not_https(o):
+            out.append(f"WEBAUTHN_ORIGINS has a non-https origin ({o})")
+    if s.webauthn_rp_id in ("localhost", "127.0.0.1", ""):
+        out.append("WEBAUTHN_RP_ID is localhost (passkeys would be bound to the wrong site)")
+    if _not_https(s.public_app_url):
+        out.append("PUBLIC_APP_URL is not https (helper links would travel in clear text)")
+    if s.telephony_provider in ("twilio", "exotel") and _not_https(s.phone_public_base_url):
+        out.append("PHONE_PUBLIC_BASE_URL is not https")
+
+    # 4. Debug surfaces: the interactive API docs are tied to dev, never to prod.
+    #    (FastAPI docs/openapi are only mounted when is_dev; assert that stays true.)
+    if s.is_dev:  # pragma: no cover - defensive: kural_env == "prod" above
+        out.append("is_dev is true in prod (dev-login and API docs would be live)")
+    return out
+
+
+def enforce_production_safety(s: Settings, component: str) -> None:
+    """Call first thing at start-up of every Kural process."""
+    problems = production_problems(s)
+    if problems:
+        bullet = "\n  - ".join(problems)
+        raise UnsafeConfigurationError(
+            f"{component}: refusing to start in production with an unsafe configuration:\n"
+            f"  - {bullet}\n"
+            "Fix the values above, or set KURAL_ENV=dev for a local development stack."
+        )
+    if s.is_dev:
+        log.warning(
+            "%s starting with KURAL_ENV=%s: dev-login, API docs and fake providers are enabled; "
+            "never expose this stack to a network",
+            component,
+            s.kural_env,
+        )

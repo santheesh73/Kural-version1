@@ -57,6 +57,9 @@ packages = ["kural", "practice_site"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# audit/ is the independent auditor's harness (adversarial tests that are meant to fail
+# until a finding is fixed); it is run with audit/run_audit_tests.sh, not linted as product code.
+extend-exclude = ["audit"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "N", "SIM", "RUF"]
