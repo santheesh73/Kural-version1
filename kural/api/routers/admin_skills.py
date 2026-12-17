@@ -27,10 +27,11 @@ from kural.api.deps import (
     passkey_stepup,
 )
 from kural.api.state import AppState
-from kural.contracts.skill import Locator
+from kural.contracts.skill import Locator, Skill
 from kural.core.errors import KuralError
 from kural.crypto.signing import verify_skill
 from kural.db.models import EvalRun, ForgeRecording, ForgeSubmission, RepairQueue, Run, SkillRow
+from kural.forge import risk
 from kural.forge.compiler import ForgeError, Recording, compile_draft, validate_recording
 from kural.guard.allowlist import missing_from_acl, read_allowlist
 from kural.llm.factory import build_llm
@@ -94,6 +95,23 @@ async def review_view(
     except KuralError:
         missing = []
     solo = st.settings.allow_solo_review and st.settings.is_dev
+    # The same risk summary the Forge shows, so a plain admin review can't miss a
+    # lowered risk, a changed secret/allow-list/helper rule, or a new `lookup` click.
+    risk_summary: dict[str, Any] | None = None
+    try:
+        prev: Skill | None = None
+        old_unreadable = False
+        if old:
+            try:
+                prev = parse_skill(old)
+            except KuralError:
+                # An older version the stricter schema no longer accepts: compare against
+                # nothing, and say so, rather than hiding the review's risk summary.
+                old_unreadable = True
+        risk_summary = risk.summarise(prev, parse_skill(row.yaml))
+        risk_summary["previous_unreadable"] = old_unreadable
+    except KuralError:
+        risk_summary = None
     return {
         "id": skill_id,
         "version": version,
@@ -104,6 +122,7 @@ async def review_view(
         "has_todo": "TODO:" in row.yaml,
         "you_are_author": row.author_id == admin.id,
         "solo_review_allowed": solo,
+        "risk": risk_summary,
     }
 
 

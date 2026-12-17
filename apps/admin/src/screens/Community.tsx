@@ -12,10 +12,9 @@ import {
   withdrawSubmission,
   type ChecklistKey,
   type FixtureIn,
-  type Risk,
   type Submission,
 } from "../api";
-import { Diff, Feedback, Panel, btn, btnDanger, btnPrimary, reason } from "./ui";
+import { Diff, Feedback, Panel, RiskSummary, btn, btnDanger, btnPrimary, reason } from "./ui";
 
 const input = "w-full rounded border px-2 py-1";
 const STATUS: Record<string, string> = {
@@ -302,39 +301,6 @@ function Submit({ onDone }: { onDone: (id: string) => void }) {
   );
 }
 
-function RiskList({ risk }: { risk: Risk }) {
-  const rows: [string, string[] | undefined][] = [
-    ["New hosts (a maintainer must approve each)", risk.hosts_added],
-    ["Hosts removed", risk.hosts_removed],
-    ["Helper approval dropped from", risk.helper_dropped],
-    ["Secret steps added", risk.secret_steps_added],
-    ["Secret steps removed", risk.secret_steps_removed],
-    ["Spoken text extracts to check (new or changed pattern)", risk.text_extracts_to_check],
-    ["Personal slots spoken in full", risk.pii_spoken_in_full],
-    ["Write steps new or changed", risk.write_steps?.map((w) => Object.values(w).join(" "))],
-  ];
-  const shown = rows.flatMap(([k, v]): [string, string[]][] => (v?.length ? [[k, v]] : []));
-  return (
-    <div>
-      <h3 className="font-semibold">
-        Risk summary{risk.needs_attention ? " — needs attention" : ""}
-        {risk.first_version ? " (first version of this skill)" : ""}
-      </h3>
-      {shown.length ? (
-        <ul className="list-disc pl-6">
-          {shown.map(([k, v]) => (
-            <li key={k}>
-              <strong>{k}:</strong> {v.join(", ")}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p>No risky changes.</p>
-      )}
-    </div>
-  );
-}
-
 function Detail({ id, roles }: { id: string; roles: string[] }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["submission", id], queryFn: () => getSubmission(id) });
@@ -373,7 +339,7 @@ function Detail({ id, roles }: { id: string; roles: string[] }) {
           </ul>
         </div>
       )}
-      <RiskList risk={s.risk} />
+      <RiskSummary risk={s.risk} />
       <div>
         <h3 className="font-semibold">Sandbox test</h3>
         {!t ? (

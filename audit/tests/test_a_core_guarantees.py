@@ -167,6 +167,10 @@ def test_F_forge_risk_summary_flags_downgrade_write_to_read(submit_yaml):
     for st in d["steps"]:
         if st.get("risk") == "write":
             st["risk"] = "read"
+            # K-05 now refuses a submit-named click marked read, so the attacker also has
+            # to claim `lookup: true`. That is the residual attack this test models.
+            if st["action"] == "click":
+                st["lookup"] = True
     new = Skill.model_validate(d)
     assert summarise(old, new)["needs_attention"] is True
 

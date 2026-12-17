@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ApiError } from "../api";
+import { ApiError, type Risk } from "../api";
 
 export function Panel({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -56,5 +56,58 @@ export function Diff({ text, label }: { text: string; label: string }) {
         </span>
       ))}
     </pre>
+  );
+}
+
+/** What a reviewer must not miss: lowered risks, secret, allow-list and helper changes. */
+export function RiskSummary({ risk }: { risk: Risk | null | undefined }) {
+  if (!risk) return null;
+  const changes = (risk.risk_changes ?? []).map((c) => `${c.step}: ${c.from} → ${c.to}`);
+  const rows: [string, string[] | undefined, boolean][] = [
+    ["Risk LOWERED on (a write made to look like a read?)", risk.risk_lowered, true],
+    ["Every risk change", changes, false],
+    ["Write steps removed", risk.write_steps_removed, true],
+    ["Submit-named clicks allowed as read (`lookup`)", risk.lookup_steps_added, true],
+    ["Helper approval dropped from", risk.helper_dropped, true],
+    ["Helper approval added to", risk.helper_added, false],
+    ["Secret steps added", risk.secret_steps_added, true],
+    ["Secret steps removed", risk.secret_steps_removed, true],
+    ["New hosts (a maintainer must approve each)", risk.hosts_added, true],
+    ["Hosts removed", risk.hosts_removed, false],
+    ["Spoken text extracts to check (new or changed pattern)", risk.text_extracts_to_check, true],
+    ["Personal slots spoken in full", risk.pii_spoken_in_full, true],
+    ["Write steps new or changed", risk.write_steps?.map((w) => Object.values(w).join(" ")), false],
+  ];
+  const shown = rows.flatMap(([k, v, loud]): [string, string[], boolean][] =>
+    v?.length ? [[k, v, loud]] : [],
+  );
+  const attention = !!risk.needs_attention;
+  return (
+    <section
+      aria-labelledby="risk-h"
+      role={attention ? "alert" : undefined}
+      className={attention ? "border-4 border-red-800 bg-red-50 p-3" : "border p-3"}
+    >
+      <h3 id="risk-h" className="font-semibold">
+        {attention ? "NEEDS ATTENTION — " : ""}Risk summary
+        {risk.first_version ? " (first version of this skill)" : ""}
+      </h3>
+      {risk.previous_unreadable && (
+        <p className="font-semibold">
+          The previous version no longer passes the current rules, so nothing could be compared.
+        </p>
+      )}
+      {shown.length ? (
+        <ul className="list-disc pl-6">
+          {shown.map(([k, v, loud]) => (
+            <li key={k} className={loud ? "font-semibold text-red-800" : undefined}>
+              <strong>{k}:</strong> {v.join(", ")}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>No risky changes.</p>
+      )}
+    </section>
   );
 }

@@ -447,6 +447,40 @@ describe("admin behaviour", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it("review: a lowered risk, a lookup click and a dropped helper are shown as an alert (K-06)", async () => {
+    const base = await api.getReview("practice_bill_status", 2);
+    vi.mocked(api.getReview).mockResolvedValueOnce({
+      ...base,
+      you_are_author: false,
+      risk: {
+        needs_attention: true,
+        risk_changes: [{ step: "submit", from: "write", to: "read", direction: "lowered" }],
+        risk_lowered: ["submit"],
+        lookup_steps_added: ["submit"],
+        helper_dropped: ["submit"],
+        secret_steps_removed: ["otp"],
+        hosts_added: ["evil.example"],
+      },
+    });
+    const { container } = mount();
+    await userEvent.click(screen.getByRole("button", { name: "Skills & review" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Open practice_bill_status version 2" }),
+    );
+    const box = (await screen.findAllByRole("alert")).find((el) =>
+      el.textContent?.includes("NEEDS ATTENTION"),
+    ) as HTMLElement;
+    expect(box).toBeDefined();
+    expect(box).toHaveTextContent("NEEDS ATTENTION");
+    expect(box).toHaveTextContent("Risk LOWERED");
+    expect(box).toHaveTextContent("submit: write → read");
+    expect(box).toHaveTextContent("Submit-named clicks allowed as read");
+    expect(box).toHaveTextContent("Helper approval dropped from: submit");
+    expect(box).toHaveTextContent("Secret steps removed: otp");
+    expect(box).toHaveTextContent("New hosts");
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
   it("repair: masked evidence is shown as untrusted data; accept makes a draft", async () => {
     const { container } = mount();
     await userEvent.click(screen.getByRole("button", { name: "Repair queue" }));
