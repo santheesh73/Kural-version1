@@ -89,6 +89,13 @@ pass "doc-parser cannot reach postgres, redis, the proxy or the internet"
   || fail "api cannot reach doc-parser"
 pass "api reaches doc-parser on the parser network"
 
+# K-08: through nginx a forged X-Forwarded-For is dropped, so spending the login bucket as
+# "someone else" does not help; and a direct hit on the API port ignores the header.
+ax env | grep -q '^TRUSTED_PROXIES=.*/32' || fail "api does not trust the web containers"
+code=$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 203.0.113.77' "$API/healthz")
+[ "$code" = 200 ] || fail "health through nginx with a forged header returned $code"
+pass "api trusts only the web containers for the client address"
+
 PYGET='import sys,urllib.request as u
 h=u.ProxyHandler({"http":sys.argv[2]} if sys.argv[2] else {})
 try: print(u.build_opener(h).open(sys.argv[1],timeout=8).status)

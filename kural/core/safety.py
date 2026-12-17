@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import ipaddress
 import logging
 import os
 from collections.abc import Mapping
@@ -200,6 +201,12 @@ def production_problems(s: Settings, component: str = "api") -> list[str]:
         out.append("GUARD_PUBLIC_KEYS is empty (confirmation tokens could not be verified)")
     if not s.skill_public_keys.strip():
         out.append("SKILL_PUBLIC_KEYS is empty (skills could not be verified)")
+
+    # A trusted proxy that matches every address lets any client pick its own IP with a
+    # header, which switches the per-IP limits off (audit K-08).
+    for cidr in s.trusted_proxies:
+        if ipaddress.ip_network(cidr, strict=False).prefixlen == 0:
+            out.append(f"TRUSTED_PROXIES trusts every address ({cidr})")
 
     # 3. Browser-facing origins: exact https origins, no wildcard, no localhost.
     if not s.cors_origins:

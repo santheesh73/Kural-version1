@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 from functools import lru_cache
 from typing import Annotated, Literal
 
@@ -246,6 +247,14 @@ class Settings(BaseSettings):
     def _split(cls, v: object) -> object:
         if isinstance(v, str):
             return [o.strip() for o in v.split(",") if o.strip()]
+        return v
+
+    @field_validator("trusted_proxies", mode="after")
+    @classmethod
+    def _proxies_are_networks(cls, v: list[str]) -> list[str]:
+        # A typo here would otherwise only fail on the first request that carries the header.
+        for item in v:
+            ipaddress.ip_network(item, strict=False)
         return v
 
     @property

@@ -64,6 +64,10 @@ services:
     environment:
       # Hostile files are parsed in their own container (audit K-02), never in this process.
       DOCUMENT_PARSER_URL: http://doc-parser:9000
+      # Only the two nginx containers (fixed addresses on `frontend`) may say who the real
+      # client is. A direct hit on the published port arrives from the Docker gateway, which is
+      # not listed, so a header sent there is ignored (audit K-08).
+      TRUSTED_PROXIES: "${FRONTEND_PREFIX:-172.31.250}.10/32,${FRONTEND_PREFIX:-172.31.250}.11/32"
     volumes: [./skills:/app/skills:ro, ./infra/squid/allowlist.txt:/app/infra/squid/allowlist.txt:ro]
     ports: ["8000:8000"]
     # The API holds the Guard signing key and takes untrusted uploads: same lockdown as the
@@ -193,13 +197,17 @@ services:
     build: { context: ., dockerfile: infra/docker/web.Dockerfile, args: { APP: pwa } }
     depends_on: [api]
     ports: ["5173:8080"]
-    networks: [frontend]
+    networks:
+      frontend:
+        ipv4_address: "${FRONTEND_PREFIX:-172.31.250}.10"
 
   admin:
     build: { context: ., dockerfile: infra/docker/web.Dockerfile, args: { APP: admin } }
     depends_on: [api]
     ports: ["5174:8080"]
-    networks: [frontend]
+    networks:
+      frontend:
+        ipv4_address: "${FRONTEND_PREFIX:-172.31.250}.11"
 
   # Optional self-hosted STT/TTS: `docker compose --profile voice-local up`, then set
   # VOICE_STT_PROVIDERS=local,sarvam (or local only). Internal network only: audio
@@ -231,7 +239,12 @@ networks:
   sites: { internal: true }
   # API <-> document parser only: no database, no Redis, no internet (audit K-02).
   parser: { internal: true }
-  frontend: {}
+  # The two web containers (nginx) get fixed addresses so the API can trust exactly them
+  # to say who the real client is (X-Forwarded-For), and nobody else (audit K-08). Override
+  # FRONTEND_PREFIX (first three octets) only if the subnet clashes with a network you already use.
+  frontend:
+    ipam:
+      config: [{ subnet: "${FRONTEND_PREFIX:-172.31.250}.0/24" }]
   internet: {}
 
 volumes:

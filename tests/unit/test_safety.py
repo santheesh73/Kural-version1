@@ -70,6 +70,8 @@ def test_a_clean_production_configuration_has_no_problems() -> None:
     ("over", "needle"),
     [
         ({"allow_solo_review": True}, "ALLOW_SOLO_REVIEW"),
+        ({"trusted_proxies": ["0.0.0.0/0"]}, "TRUSTED_PROXIES trusts every address"),
+        ({"trusted_proxies": ["10.0.0.0/8", "::/0"]}, "TRUSTED_PROXIES trusts every address"),
         ({"guardian_notifier": "fake"}, "GUARDIAN_NOTIFIER"),
         ({"voice_stt_providers": ["fake"]}, "fake' voice provider"),
         ({"voice_tts_providers": ["sarvam", "fake"]}, "fake' voice provider"),
@@ -195,3 +197,9 @@ def test_the_worker_refuses_to_start_in_prod_with_an_unsafe_configuration() -> N
         {**{k_: v for k_, v in common.items() if k_ != "KURAL_ENV"}, "JWT_SECRET": "changeme" * 5}
     )
     assert default.returncode != 0 and "JWT_SECRET" in default.stderr
+
+
+def test_a_specific_trusted_proxy_is_fine_and_a_typo_fails_at_load() -> None:
+    assert production_problems(prod(trusted_proxies=["172.31.250.10/32", "10.0.0.0/8"])) == []
+    with pytest.raises(ValueError, match="does not appear to be an IPv4 or IPv6 network"):
+        prod(trusted_proxies=["not-an-address"])
