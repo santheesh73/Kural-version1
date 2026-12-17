@@ -1,0 +1,21 @@
+== ruff-check
+ruff-check exit=0
+== ruff-format
+ruff-format exit=0
+== import-linter
+import-linter exit=0
+== mypy
+mypy exit=0
+== pnpm-lint
+pnpm-lint exit=0
+== pnpm-format
+pnpm-format exit=0
+== pnpm-typecheck
+pnpm-typecheck exit=0
+== unit-py
+unit-py exit=1
+== unit-fe
+unit-fe exit=0
+== integration
+integration exit=0
+ALLDONE

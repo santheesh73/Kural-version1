@@ -1,0 +1,289 @@
+# Kural audit report
+
+Audited commit: `main` @ `5936d0f` (v1 + v2 phases 0-11 + Windows quick start), 2026-12-17. Auditor-written files are only under `audit/`; no application code was changed. Run every adversarial test with `audit/run_audit_tests.sh` (failures are expected: each is a finding).
+
+## Executive summary
+- **Verdict: Ready for demo only.** Not ready for real users.
+- The core design is real and well tested: Ed25519 single-use tokens bound to values, a deterministic yes/no matcher, a pure planner, import-linter boundaries, signed skills, a deny-by-default proxy. 737 unit, 143 integration, 8 E2E tests and 13/13 eval suites pass; gitleaks and pip-audit are clean; every route either rejects anonymous callers or is public by design; cross-user access to documents, forms, runs and receipts is refused.
+- Three High findings undermine the headline guarantee in the stated threat model: the executor worker holds the JWT secret (K-01), the document parser sits beside the Guard signing key without real isolation (K-02), and `KURAL_ENV` defaults to `dev`, so dev-login is open by default (K-03).
+- Several documented controls are weaker than documented: admin role comes from the token not the DB (K-04), a write can be authored as `risk: read` and the Forge summary hides it (K-05/K-06), the audit chain is not tamper-proof against the app's own DB role (K-07).
+- Nothing here was tested against real WhatsApp, telephony, speech/LLM providers, a real device, Docker, or real websites.
+
+## Scorecard (0-10)
+| Area | Score | Why |
+|---|---|---|
+| Core guarantees | 7 | Token/confirm/planner/import boundaries hold under 52 adversarial tests; K-01, K-02, K-05/06 give indirect routes around them |
+| Security | 5 | Good primitives (WebAuthn UV, HMAC webhooks, AES-GCM, RBAC 404s) but fail-open default, shared secrets, unhardened API, no CSP header, shared rate bucket |
+| Privacy | 7 | No audio stored, last-4 only, field encryption, erasure works for tested tables; retention sweep has gaps (K-12/K-13) |
+| Accessibility | 7 | axe clean on every screen in E2E, 48 px targets, live regions, reduced motion; nothing tested with real TalkBack/NVDA |
+| Reliability | 7 | Fail-closed error handling, post-conditions, drift fuzzer; unaided drift survival 66.7%, modal overlay unrepaired |
+| Evals honesty | 8 | Docs state limits (no WER without audio); suites real; datasets small and fake-provider based |
+| Code quality | 8 | mypy strict, 21 import contracts, small typed modules; 213 `Any` mentions, 35 `type: ignore` |
+| Docs accuracy | 7 | 295/295 test references resolve; a few false claims (K-19) |
+| Portfolio readiness | 8 | Strong architecture, security story and docs; clone-to-demo path unverified here |
+
+## Findings by severity
+Critical 0 | High 3 | Medium 7 | Low 9 | Info 3 (22 total)
+
+## Findings table
+| ID | Severity | Area | Title | File:line | Status |
+|---|---|---|---|---|---|
+| K-01 | High | Sandbox/Core guarantee | Executor worker holds the JWT secret, field-encryption keys, audit pepper and DB-owner credentials | `docker-compose.yml` 51-70 (worker env) | CONFIRMED |
+| K-02 | High | Sandbox | Document parser child can read the API process's environment (Guard signing keys) and open network sockets; API container is not hardened | `kural/documents/extract.py` extract.py:37-60 | CONFIRMED |
+| K-03 | High | AuthN | KURAL_ENV defaults to 'dev', which enables unauthenticated /auth/dev-login (account takeover by display name, admin creation) | `kural/core/config.py` config.py:17,237-238 | CONFIRMED |
+| K-04 | Medium | AuthZ | Admin role is read from the JWT claim, not the database per request (docs and CLAUDE.md say the opposite) | `kural/api/deps.py` deps.py:25-45,108-111 | CONFIRMED |
+| K-05 | Medium | Core guarantee | Schema accepts click/select/upload steps declared risk: read, which skips the Guard entirely | `kural/contracts/skill.py` skill.py:170-215 | CONFIRMED |
+| K-06 | Medium | Forge review | Forge risk summary does not flag a write->read downgrade | `kural/forge/risk.py` 38-79 | CONFIRMED |
+| K-07 | Medium | Audit log | Audit chain is tamper-evident only against naive edits: unkeyed hash, no external anchor, owner role can disable the append-only triggers | `kural/audit/chain.py` chain.py:56-75 | CONFIRMED |
+| K-08 | Medium | Abuse/Availability | Behind the PWA nginx every user shares one rate-limit bucket (no X-Forwarded-For, TRUSTED_PROXIES empty) | `infra/docker/nginx.conf` nginx.conf:12-14 | CONFIRMED |
+| K-09 | Medium | Infra defaults | Redis has no password, Postgres uses kural:kural, API port bound on all interfaces | `docker-compose.yml` 12-48 | CONFIRMED |
+| K-10 | Medium | Cost abuse | One free account can exhaust the global daily STT budget | `kural/core/config.py` 131,183 | CONFIRMED |
+| K-11 | Low | Web security | nginx sends no Content-Security-Policy or HSTS header (CSP only as <meta>, which cannot set frame-ancestors) | `infra/docker/nginx.conf` nginx.conf:1-20 | CONFIRMED |
+| K-12 | Low | Privacy/Retention | Retention sweep misses tables with expiry columns (otp_attempts, sessions, guardian_requests) | `kural/executor/tasks.py` 378-400 | CONFIRMED |
+| K-13 | Low | Privacy/Erasure | erase_user does not cover forge_recordings and other author-keyed Forge rows | `kural/consent/deletion.py` 40-120 | UNVERIFIED |
+| K-14 | Low | AuthN (phone) | Phone PIN lockout is per account: a caller who spoofs the victim's number can lock them out and trigger helper alerts; 4-digit PINs allowed | `kural/conversation/phone_pin.py` 9-10,32,59-69 | UNVERIFIED |
+| K-15 | Low | Scam shield / Live skills | Built-in OFFICIAL_DOMAINS list disagrees with the live skill's domains; real-world correctness of both is unverified offline | `kural/guard/scam_shield.py` scam_shield.py:14 | UNVERIFIED |
+| K-16 | Low | Info leak/DoS | /readyz and /metrics are unauthenticated; /readyz is exempt from rate limiting and re-verifies all skill signatures per call | `kural/api/routers/health.py` health.py:36- | CONFIRMED |
+| K-17 | Low | Input handling | HardeningMiddleware crashes (500) on a non-numeric Content-Length and buffers the whole body before checking size | `kural/api/middleware.py` 44-49 | CONFIRMED |
+| K-18 | Low | Dependencies | 20 pnpm advisories (4 critical) in dev tooling; CI only audits --prod | `apps/admin/package.json` - | CONFIRMED |
+| K-19 | Low | Docs accuracy | Documentation claims that the code does not meet | `CLAUDE.md` CLAUDE.md:104 | CONFIRMED |
+| K-20 | Info | Evals honesty | Evals are real and pass, but datasets are small, fake-provider based, and some layers are not run by default | `evals/` - | CONFIRMED |
+| K-21 | Info | Not verifiable here | Items that could not be verified in this sandbox | `-` - | UNVERIFIED |
+| K-22 | Info | Infra | beat service has no resource limits (worker and sandbox have) | `docker-compose.yml` beat service | CONFIRMED |
+
+## Finding details
+### K-01 - Executor worker holds the JWT secret, field-encryption keys, audit pepper and DB-owner credentials
+**Severity:** High | **Area:** Sandbox/Core guarantee | **Status:** CONFIRMED
+
+- **Where:** docker-compose.yml (51-70 (worker env); kural/core/config.py:23)
+- **Evidence:** `docker compose config` renders JWT_SECRET (64 chars), FIELD_ENCRYPTION_KEYS, AUDIT_PEPPER, DATABASE_URL (kural:kural owner) into the worker; only GUARD_SIGNING_KEYS/SKILL_SIGNING_KEY are blanked. Settings require jwt_secret in every process. test_A01/test_A01b fail.
+- **Impact:** The design premise is that a compromised executor cannot approve anything. With the JWT secret a compromised worker can forge any user's access token and call POST /runs/{id}/steps/{step}/confirm; the Guard then mints the user token itself. For write steps this is self-approval. It can also decrypt profile fields and, as DB owner, disable the audit triggers. Needs prior code execution in the worker, so High, not Critical.
+- **Fix:** Give the worker its own minimal settings model (no jwt_secret, no field keys except the profile-decrypt key it needs, no audit pepper); run it under a DB role limited to the tables the executor touches; add a startup assertion that the worker's env contains none of the API-only secrets.
+- **Test that proves the fix:** audit/tests/test_b_infra_static.py::test_A01_*, ::test_A01b_* (fail today)
+
+### K-02 - Document parser child can read the API process's environment (Guard signing keys) and open network sockets; API container is not hardened
+**Severity:** High | **Area:** Sandbox | **Status:** CONFIRMED
+
+- **Where:** kural/documents/extract.py; kural/documents/_child.py:7-8; docker-compose.yml:41-50 (extract.py:37-60; _child.py:7-8; compose api service)
+- **Evidence:** The child only gets rlimits and a scrubbed OWN env (extract.py:37-60). As uid 65534 it still read /proc/<ppid>/environ and opened a socket (`environ_readable=True socket=ok`). The `api` service has no read_only/cap_drop/no-new-privileges/limits and holds GUARD_SIGNING_KEYS while parsing hostile PDFs/images (PyMuPDF, Pillow, Tesseract). _child.py's docstring claims 'no network, no database, no keys'. test_A07/A07b/A07c fail.
+- **Impact:** A parser exploit in an uploaded PDF/photo (WhatsApp media included) gives code execution next to the Guard private key: it can mint any token. This defeats guarantee #1 through the document path.
+- **Fix:** Run the child in its own PID+net namespace (bwrap/unshare or a separate no-key container), or drop the key from the parsing process; add seccomp + read_only/cap_drop to the api service; keep the parse worker key-less like the executor.
+- **Test that proves the fix:** audit/tests/test_c_sandbox_audit_chain.py::test_A07b_*, ::test_A07c_*; test_b_infra_static.py::test_A07_*
+
+### K-03 - KURAL_ENV defaults to 'dev', which enables unauthenticated /auth/dev-login (account takeover by display name, admin creation)
+**Severity:** High | **Area:** AuthN | **Status:** CONFIRMED
+
+- **Where:** kural/core/config.py; kural/api/routers/auth.py (config.py:17,237-238; auth.py:166-190)
+- **Evidence:** Fresh `Settings()` with no env prints `dev True`. dev-login takes only a display_name: an existing name returns that user's session; a new name with admin:true creates an admin. Compose publishes the API on 0.0.0.0:8000. Settings has no prod-only fail-fast (E3, E3b, test_A02).
+- **Impact:** A deployment that forgets KURAL_ENV=prod is fully open: any caller becomes any user or an admin. A security control that fails open.
+- **Fix:** Make the default 'prod' (or require KURAL_ENV explicitly); refuse to start with dev-login enabled when a non-loopback bind or real provider keys are present; prod validator for secrets and public keys.
+- **Test that proves the fix:** audit/tests/integration/test_e_authz_privacy.py::test_E3_*; test_b_infra_static.py::test_A02_*
+
+### K-04 - Admin role is read from the JWT claim, not the database per request (docs and CLAUDE.md say the opposite)
+**Severity:** Medium | **Area:** AuthZ | **Status:** CONFIRMED
+
+- **Where:** kural/api/deps.py; kural/forge/community.py (deps.py:25-45,108-111; community.py:65)
+- **Evidence:** `admin_user` trusts `claims['adm']`. Demoting a user in the DB leaves the old token working: GET /admin/audit/verify returned 200 after is_admin=false (E4). CLAUDE.md:104 and docs/api.md:149 claim roles come from the DB per request.
+- **Impact:** A demoted or compromised admin keeps admin (including Forge and publishing paths that only check the claim) for up to the access-token lifetime (15 min). Mitigated: signing needs a fresh passkey step-up.
+- **Fix:** Resolve is_admin (and Forge roles) from the DB in `current_user`/`admin_user`, cached for seconds; or revoke the session family on demotion.
+- **Test that proves the fix:** audit/tests/integration/test_e_authz_privacy.py::test_E4_*
+
+### K-05 - Schema accepts click/select/upload steps declared risk: read, which skips the Guard entirely
+**Severity:** Medium | **Area:** Core guarantee | **Status:** CONFIRMED
+
+- **Where:** kural/contracts/skill.py; kural/executor/engine.py (skill.py:170-215; engine.py:387 _authorise (only write/irreversible))
+- **Evidence:** A skill with a submit click marked `risk: read` validates and runs without any token (test_F_click_submit_marked_read_is_accepted_by_schema fails). Risk is author-declared; no structural rule ties action kinds to a minimum risk.
+- **Impact:** The guarantee holds only if review/signing catches a mislabelled step. A malicious or careless contributor skill, or a repair, can hide a write as a read.
+- **Fix:** In `Step` validation: click on a non-allow-listed 'safe' target, select, upload, fill with a value => at least `write` unless the step type is explicitly a read-only navigation; compiler already defaults to write, enforce it in the schema.
+- **Test that proves the fix:** audit/tests/test_a_core_guarantees.py::test_F_click_submit_marked_read_is_accepted_by_schema
+
+### K-06 - Forge risk summary does not flag a write->read downgrade
+**Severity:** Medium | **Area:** Forge review | **Status:** CONFIRMED
+
+- **Where:** kural/forge/risk.py (38-79)
+- **Evidence:** summarise() lists steps whose NEW risk is a write risk; a step changed from write to read disappears from the review summary (test_F_forge_risk_summary_flags_downgrade_write_to_read fails).
+- **Impact:** The one change a reviewer most needs to see is the one that is not shown. Combined with K-05 it is a path to an unconfirmed write.
+- **Fix:** Report any risk change in either direction, highlighted when risk decreases; block publish without an explicit reviewer acknowledgement.
+- **Test that proves the fix:** audit/tests/test_a_core_guarantees.py::test_F_forge_risk_summary_flags_downgrade_write_to_read
+
+### K-07 - Audit chain is tamper-evident only against naive edits: unkeyed hash, no external anchor, owner role can disable the append-only triggers
+**Severity:** Medium | **Area:** Audit log | **Status:** CONFIRMED
+
+- **Where:** kural/audit/chain.py; kural/db/migrations/versions/0001_initial_schema.py (chain.py:56-75; 0001:264-295)
+- **Evidence:** Tail truncation and a full re-hash both pass verify_chain (test_A14). The connecting role (table owner, same one used by API and worker) can `ALTER TABLE audit_log DISABLE TRIGGER USER` (E7). The least-privilege `kural_app` role is optional and not created by compose. `detail` is stored outside the hash (K-07b, Low).
+- **Impact:** 'Append-only, hash-chained' holds against accidents and casual edits, not against anyone with the app DB credentials (see K-01).
+- **Fix:** HMAC the chain with a key the DB role cannot read; periodically publish the head hash outside the DB (log line + file); run API/worker as a non-owner role with INSERT/SELECT only; include `detail` in the hashed payload.
+- **Test that proves the fix:** audit/tests/test_c_sandbox_audit_chain.py::test_A14_*; integration test_E7_*
+
+### K-08 - Behind the PWA nginx every user shares one rate-limit bucket (no X-Forwarded-For, TRUSTED_PROXIES empty)
+**Severity:** Medium | **Area:** Abuse/Availability | **Status:** CONFIRMED
+
+- **Where:** infra/docker/nginx.conf; kural/guard/ip_limit.py (nginx.conf:12-14)
+- **Evidence:** Only Upgrade/Connection/Host headers are proxied; the limiter keys on the socket IP, i.e. nginx. Auth limit 20/min total (test_A09 fails).
+- **Impact:** One script exhausts login/OTP for everybody; conversely per-IP limiting protects nobody.
+- **Fix:** Forward X-Forwarded-For/X-Real-IP, set TRUSTED_PROXIES to the nginx address, add per-account limits.
+- **Test that proves the fix:** audit/tests/test_b_infra_static.py::test_A09_*
+
+### K-09 - Redis has no password, Postgres uses kural:kural, API port bound on all interfaces
+**Severity:** Medium | **Area:** Infra defaults | **Status:** CONFIRMED
+
+- **Where:** docker-compose.yml (12-48)
+- **Evidence:** Redis runs `redis-server --save '' --appendonly no` without requirepass; secrets (30 s), nonces and pending state live there. test_A08 and the published-port test fail.
+- **Impact:** Anyone on the network of a non-local deployment can read in-flight secrets or reset replay nonces. The repo says 'local only', so Low for a laptop, Medium the moment it is hosted.
+- **Fix:** requirepass + env-provided DB password; bind 127.0.0.1 by default; prod validator refuses default credentials.
+- **Test that proves the fix:** audit/tests/test_b_infra_static.py::test_A08_*, ::test_api_published_port_*
+
+### K-10 - One free account can exhaust the global daily STT budget
+**Severity:** Medium | **Area:** Cost abuse | **Status:** CONFIRMED
+
+- **Where:** kural/core/config.py (131,183)
+- **Evidence:** voice_stt_per_min=40 -> 57,600 calls/day for one user vs spend_daily_stt_calls=50,000 global cap. Self-signup is open (passkey, IP limits only). Established by arithmetic on the shipped defaults, not by a load test.
+- **Impact:** Voice stops for every user (denial of service / paid-API cost), by design of the cap.
+- **Fix:** Per-user daily caps well under the global cap; sign-up friction (phone verification); alerting on a single-user share of spend.
+- **Test that proves the fix:** new unit test: simulate one user at the per-minute limit for 24 h against the cap
+
+### K-11 - nginx sends no Content-Security-Policy or HSTS header (CSP only as <meta>, which cannot set frame-ancestors)
+**Severity:** Low | **Area:** Web security | **Status:** CONFIRMED
+
+- **Where:** infra/docker/nginx.conf; apps/pwa/index.html (nginx.conf:1-20)
+- **Evidence:** test_A10 fails; Permissions-Policy has `camera=()` while Documents/Form use `<input capture>` (likely unaffected, UNVERIFIED on a device).
+- **Impact:** Clickjacking protection and defence in depth missing; low because the app has no inline scripts and X-Frame-Options-style protection should be checked.
+- **Fix:** Send CSP (incl. frame-ancestors 'none'), HSTS (behind TLS) and X-Content-Type-Options from nginx.
+- **Test that proves the fix:** test_b_infra_static.py::test_A10_*
+
+### K-12 - Retention sweep misses tables with expiry columns (otp_attempts, sessions, guardian_requests)
+**Severity:** Low | **Area:** Privacy/Retention | **Status:** CONFIRMED
+
+- **Where:** kural/executor/tasks.py (378-400)
+- **Evidence:** purge_expired() covers run_files, receipts, channel_messages, documents, form_sessions. A 399-day-expired otp_attempts row survived the sweep (E8). sessions and guardian_requests also carry expires_at and are only removed on account erasure.
+- **Impact:** Pseudonymous contact hashes and session metadata kept indefinitely; contradicts data-minimisation claims.
+- **Fix:** Add the three tables to purge_expired (and a test per expiry column).
+- **Test that proves the fix:** audit/tests/integration/test_e_authz_privacy.py::test_E8_*
+
+### K-13 - erase_user does not cover forge_recordings and other author-keyed Forge rows
+**Severity:** Low | **Area:** Privacy/Erasure | **Status:** UNVERIFIED
+
+- **Where:** kural/consent/deletion.py (40-120)
+- **Evidence:** Programmatic diff of user-linked tables vs erase_user: forge_recordings.author_id, forge_reviews, forge_submissions, skill_translations, skills.author_id/reviewer_id are not erased (reviews/submissions are documented as retained and anonymised; recordings are not mentioned). Dynamic delete test for seeded user data PASSED (users row anonymised, no keyed rows left).
+- **Impact:** Only matters if recordings contain personal data; the recorder is designed not to store values. UNVERIFIED which.
+- **Fix:** Document or erase forge_recordings; add a test enumerating every user-linked table against an explicit keep-list.
+- **Test that proves the fix:** extend test_E6 with a Forge contributor
+
+### K-14 - Phone PIN lockout is per account: a caller who spoofs the victim's number can lock them out and trigger helper alerts; 4-digit PINs allowed
+**Severity:** Low | **Area:** AuthN (phone) | **Status:** UNVERIFIED
+
+- **Where:** kural/conversation/phone_pin.py (9-10,32,59-69)
+- **Evidence:** Code reading (lockout on the account row, 5 failures -> 1 h). Not exercised dynamically against a spoofed-caller scenario.
+- **Impact:** Nuisance/lockout DoS; 4-digit PIN offline-guessable if the hash leaks (Argon2id 19 MiB mitigates).
+- **Fix:** Require 6 digits; lock per (account, source) with an exponential back-off; notify helper once per window.
+- **Test that proves the fix:** unit test: 5 wrong PINs from caller A do not lock caller B's channel session
+
+### K-15 - Built-in OFFICIAL_DOMAINS list disagrees with the live skill's domains; real-world correctness of both is unverified offline
+**Severity:** Low | **Area:** Scam shield / Live skills | **Status:** UNVERIFIED
+
+- **Where:** kural/guard/scam_shield.py; skills/live/tnpdcl_bill_status.yaml (scam_shield.py:14; skill official_domains)
+- **Evidence:** check_url('https://www.tnpdcl.org/') returns 'unknown' while the live skill lists www.tnpdcl.org and www.tnebltd.gov.in as official (test_A17 fails). tos_reviewed is a self-asserted YAML record dated 2026-12-06; I could not fetch the sites to verify.
+- **Impact:** Scam shield may call a legitimate official link 'unknown'; if the skill domain were wrong the allow-list would trust it.
+- **Fix:** Single source of truth for official domains (registry file) used by skills, scam shield and proxy ACL; human verification record with evidence link.
+- **Test that proves the fix:** audit/tests/test_d_scam_shield.py::test_A17_*
+
+### K-16 - /readyz and /metrics are unauthenticated; /readyz is exempt from rate limiting and re-verifies all skill signatures per call
+**Severity:** Low | **Area:** Info leak/DoS | **Status:** CONFIRMED
+
+- **Where:** kural/api/routers/health.py (health.py:36-)
+- **Evidence:** Route map: both routes have no dependency; readyz reports provider and feature names.
+- **Impact:** Reconnaissance and a cheap amplification path.
+- **Fix:** Return minimal ok/not-ok to the public; detailed status behind a token or internal network; cache the signature check.
+- **Test that proves the fix:** route-map test with an allow-list of public routes (E2b) plus a content test for /readyz
+
+### K-17 - HardeningMiddleware crashes (500) on a non-numeric Content-Length and buffers the whole body before checking size
+**Severity:** Low | **Area:** Input handling | **Status:** CONFIRMED
+
+- **Where:** kural/api/middleware.py (44-49)
+- **Evidence:** `int(content-length)` unguarded: ValueError -> 500 in-app (E9). Real servers reject malformed Content-Length before the app (h11), so practical exposure is low; body is read in full before the post-read size check for chunked requests.
+- **Impact:** Robustness; potential memory pressure for chunked bodies.
+- **Fix:** try/except -> 400; enforce a streaming limit.
+- **Test that proves the fix:** audit/tests/integration/test_e_authz_privacy.py::test_E9_*
+
+### K-18 - 20 pnpm advisories (4 critical) in dev tooling; CI only audits --prod
+**Severity:** Low | **Area:** Dependencies | **Status:** CONFIRMED
+
+- **Where:** apps/admin/package.json; apps/pwa/package.json (-)
+- **Evidence:** `pnpm audit`: vite/vitest/tinypool/@vitest/mocker/glob/minimatch via apps/admin and apps/pwa (vite-plugin-pwa). `pnpm audit --prod`: 0. pip-audit: 0. gitleaks full history (73 commits): 0.
+- **Impact:** Developer-machine/CI risk only (dev server RCE, test worker prototype pollution); not shipped in the built apps.
+- **Fix:** Bump vite/vitest; add a non-blocking full `pnpm audit` job.
+- **Test that proves the fix:** CI job
+
+### K-19 - Documentation claims that the code does not meet
+**Severity:** Low | **Area:** Docs accuracy | **Status:** CONFIRMED
+
+- **Where:** CLAUDE.md; docs/api.md; kural/documents/_child.py; README.md (CLAUDE.md:104; api.md:149; _child.py:7-8; README.md:1)
+- **Evidence:** 'Roles come from the database per request' (false, K-04); parser child 'no network, no database, no keys' (not enforced, K-02); README title still 'Kural v1'; `test_executor_has_no_minting_code_path` is a string grep (the import contract is the real control). All 295 test names and 186 file references in docs/security-controls.md do resolve.
+- **Impact:** Overstates assurance to reviewers and auditors.
+- **Fix:** Fix the claims or the code; replace string-grep tests with import-graph assertions.
+- **Test that proves the fix:** doc-claim lint in CI
+
+### K-20 - Evals are real and pass, but datasets are small, fake-provider based, and some layers are not run by default
+**Severity:** Info | **Area:** Evals honesty | **Status:** CONFIRMED
+
+- **Where:** evals/ (-)
+- **Evidence:** 13/13 suites PASS. injection 27 pages; drift 50 runs (66.7% unaided, 84.4% repaired, modal_overlay 0%); dialect 212 typed lines with a keyword planner (intent 84.4%, WER not measured - stated honestly in docs/evals.md); latency uses fake providers; leak scan stack layer `ran: false` in `make eval`; documents has 3 documents; the `wrong_values: 1` metric counts a non-confident photo variant (confident_wrong is empty), a confusing name. No metric in the docs lacked code.
+- **Impact:** Evidence supports 'works on the practice site', not real-world accuracy.
+- **Fix:** Run the stack leak layer in CI; record real dialect audio WER; rename metric.
+- **Test that proves the fix:** -
+
+### K-21 - Items that could not be verified in this sandbox
+**Severity:** Info | **Area:** Not verifiable here | **Status:** UNVERIFIED
+
+- **Where:** - (-)
+- **Evidence:** No Docker daemon: `make up`, Squid egress denial from the worker, container runtime hardening, compose-smoke, the Windows start.ps1 (only dry-run with a fake docker), clone-to-demo in 15 minutes, real TalkBack/NVDA, real WhatsApp/telephony/STT providers.
+- **Impact:** Egress isolation and container hardening are verified by config reading and CI, not by me.
+- **Fix:** See manual checks in REPORT.md.
+- **Test that proves the fix:** -
+
+### K-22 - beat service has no resource limits (worker and sandbox have)
+**Severity:** Info | **Area:** Infra | **Status:** CONFIRMED
+
+- **Where:** docker-compose.yml (beat service)
+- **Evidence:** Resource-limit assertion for beat relaxed in test_b_infra_static (read-only/cap_drop present).
+- **Impact:** Minor.
+- **Fix:** Add mem/cpu limits.
+- **Test that proves the fix:** -
+
+## Claims check
+| Claim | Verdict | Evidence |
+|---|---|---|
+| No write without a Guard token | Works | Token matrix (no token, expired, replay, value swap, wrong run/step/user, tampered payload/signature, guardian-only) all refused; but see K-05 (risk:read) |
+| Ed25519, executor holds only the public key | Works | `GUARD_SIGNING_KEYS` blank in worker; import contract; but worker has the JWT secret (K-01) |
+| Deterministic yes/no, fail-closed | Works | `guard/confirm.py`, negation/mixed/low-confidence/silence tests; no LLM or network imports |
+| Planner proposes only `{skill_id, slots}`, pure | Works | Import test, strict validation rejects unknown skill/slot |
+| Page/document text never reaches the planner | Works (static + evals) | Injection 27/27, leak suite 0 hits, documents grounding 36/36 |
+| Secrets only via the secure path, per channel | Works | Canary tests for PWA, WhatsApp chat and phone DTMF; leak eval in-process layer. Stack layer not in `make eval` (K-20) |
+| Receipts / "what did you do" from real record | Works | Receipts encrypted, replay tied to run; cross-user replay refused |
+| Append-only hash-chained audit | Partial | Triggers + chain detect naive edits; owner can disable triggers, tail truncation undetected (K-07) |
+| Sandboxed browsers behind egress allow-list | Partial / UNVERIFIED | Compose/squid config is deny-by-default and worker is hardened; no Docker here to test denial |
+| Roles from the DB per request | Missing | K-04 |
+| Document parsing is isolated (no network/keys) | Fake (comment only) | K-02 |
+| Prod fails fast on bad config | Partial | Secret length/public keys required; no prod mode guard (K-03) |
+| Retention and delete-my-data | Partial | Erasure passes for seeded data; sweep misses 3 tables (K-12) |
+| WCAG 2.2 AA | Partial | Automated axe + keyboard E2E pass; no assistive-tech test |
+| Explore mode makes 0 writes | Works (eval) | 12 adversarial cases, 0 writes, 0 traps fetched |
+| Local mode makes 0 cloud calls | Works (eval) | 0 outside connections, 6/6 cloud configs refused |
+| New languages blocked until reviewed | Works | `languages_available: 0`, false-yes 0 |
+| Eval numbers in docs are produced by code | Works | Every number traced to `evals/results/latest.json` |
+
+## What is genuinely good (keep)
+- Token design: values-hash binding, 60 s TTL, nonce claimed last, Guard recomputes the read-back itself.
+- Confirmation matcher that fails closed in every language and channel.
+- Import-linter contracts that make the planner/executor/forge-sandbox separations structural.
+- Worker, sandbox and beat containers: read-only, cap_drop, no-new-privileges.
+- WebAuthn with user verification; WhatsApp HMAC verify that rejects when no secret is set; channels that refuse to take secrets in chat.
+- Forge RBAC returning 404 for invisible objects; two-person rule with step-up signing.
+- Honest evals and documentation of limits; 0 production dependency advisories; clean secret history.
+
+## Manual checks for the developer
+1. **TalkBack (Android) and NVDA/Chrome (Windows):** with the app at 5173, sign in with a passkey; hold-to-talk by keyboard (Space) and by touch; confirm a write via the alertdialog (focus must start on No; Escape = No); secret entry keypad; Documents camera capture (`<input capture>` vs nginx `camera=()`); Reminders; Form copilot; Tamil and English `lang` pronunciation of numbers.
+2. **Docker:** `docker compose up`, then from inside the worker container `curl https://example.com` must fail; confirm the `api` container user and read-only state; confirm Squid denies a non-allow-listed host.
+3. **Clean-clone timing:** time `scripts/windows/start.ps1` on a Windows laptop and `make setup keys up migrate seed` on Linux/macOS.
+4. **Real providers (in a private account):** WhatsApp webhook signature, template approval, 24-hour window; telephony DTMF not appearing in provider recordings; Sarvam STT/TTS with no-retention terms.
+5. **Real sites:** verify official domains and ToS/CAPTCHA decision for each live skill by hand; the repository's `tos_reviewed` record is self-asserted.
