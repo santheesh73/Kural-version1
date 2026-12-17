@@ -8,11 +8,13 @@ from datetime import UTC, datetime
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWTError
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kural.api.state import AppState
 from kural.auth.jwt import decode
 from kural.auth.sessions import is_revoked
+from kural.db.models import User
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -29,8 +31,9 @@ async def get_session(st: AppState = Depends(get_state)) -> AsyncIterator[AsyncS
 
 @dataclass(frozen=True)
 class CurrentUser:
+    # Identity only. Roles are NOT in the token: a stolen or stale token must never carry
+    # a privilege (audit K-04); admin/maintainer are read from the database per request.
     id: uuid.UUID
-    admin: bool
     sid: str | None = None  # refresh-token family; None only for dev-login tokens
     auth_at: datetime | None = None  # last passkey/OTP check
 
@@ -41,7 +44,6 @@ def _claims_user(st: AppState, token: str) -> CurrentUser:
         aat = claims.get("aat")
         return CurrentUser(
             uuid.UUID(str(claims["sub"])),
-            bool(claims.get("adm")),
             str(claims["sid"]) if claims.get("sid") else None,
             datetime.fromtimestamp(aat, UTC) if isinstance(aat, int) else None,
         )
@@ -105,14 +107,26 @@ async def passkey_stepup(
     return u
 
 
-def admin_user(u: CurrentUser = Depends(current_user)) -> CurrentUser:
-    if not u.admin:
+async def is_admin_now(s: AsyncSession, user_id: uuid.UUID) -> bool:
+    """The admin flag as it is in the database right now (a demoted or erased admin loses
+    access on the next request, whatever token they hold)."""
+    return bool(
+        await s.scalar(select(User.is_admin).where(User.id == user_id, User.deleted_at.is_(None)))
+    )
+
+
+async def admin_user(
+    u: CurrentUser = Depends(current_user), s: AsyncSession = Depends(get_session)
+) -> CurrentUser:
+    if not await is_admin_now(s, u.id):
         raise HTTPException(403, "admin only")
     return u
 
 
-def admin_recent(u: CurrentUser = Depends(recently_authenticated)) -> CurrentUser:
+async def admin_recent(
+    u: CurrentUser = Depends(recently_authenticated), s: AsyncSession = Depends(get_session)
+) -> CurrentUser:
     """Admin changes (publish/retire, roles, repairs) need admin + a recent re-auth."""
-    if not u.admin:
+    if not await is_admin_now(s, u.id):
         raise HTTPException(403, "admin only")
     return u

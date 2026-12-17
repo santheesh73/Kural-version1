@@ -26,7 +26,6 @@ def issue(
     user_id: str,
     ttl_s: int,
     *,
-    admin: bool = False,
     sid: str | None = None,
     auth_at: datetime | None = None,
 ) -> str:
@@ -44,7 +43,6 @@ def issue(
         {
             **extra,
             "sub": user_id,
-            "adm": admin,
             "iat": now,
             "exp": now + timedelta(seconds=ttl_s),
             "aud": AUDIENCE,

@@ -57,7 +57,6 @@ def _access(st: AppState, user: User, issued: sessions.Issued) -> str:
         st.settings.jwt_secret,
         str(user.id),
         st.settings.jwt_ttl_seconds,
-        admin=user.is_admin,
         sid=str(issued.family_id),
         auth_at=issued.auth_at,
     )
@@ -183,7 +182,6 @@ async def dev_login(
             st.settings.jwt_secret,
             str(user.id),
             st.settings.jwt_ttl_seconds,
-            admin=user.is_admin,
             auth_at=st.clock.now(),
         ),
         "user_id": str(user.id),
@@ -435,7 +433,6 @@ def _reauthed(st: AppState, u: CurrentUser, user: User) -> ReauthResult:
             st.settings.jwt_secret,
             str(user.id),
             st.settings.jwt_ttl_seconds,
-            admin=user.is_admin,
             sid=u.sid,
             auth_at=now,
         ),

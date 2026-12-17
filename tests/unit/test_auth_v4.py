@@ -62,9 +62,9 @@ def _st(now: datetime, window: int = 300) -> SimpleNamespace:
 
 def test_reauth_window() -> None:
     now = datetime(2026, 12, 5, 10, 0, tzinfo=UTC)
-    fresh = CurrentUser(uuid4(), False, "sid", now - timedelta(seconds=60))
-    stale = CurrentUser(uuid4(), False, "sid", now - timedelta(seconds=301))
-    never = CurrentUser(uuid4(), False, "sid", None)
+    fresh = CurrentUser(uuid4(), "sid", now - timedelta(seconds=60))
+    stale = CurrentUser(uuid4(), "sid", now - timedelta(seconds=301))
+    never = CurrentUser(uuid4(), "sid", None)
     assert recently_authenticated(fresh, _st(now)) is fresh  # type: ignore[arg-type]
     for u in (stale, never):
         with pytest.raises(HTTPException) as e:

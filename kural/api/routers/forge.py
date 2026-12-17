@@ -61,7 +61,7 @@ def member(need: Role, *, recent: bool = False) -> Callable[..., Awaitable[Membe
     base = recently_authenticated if recent else current_user
 
     async def dep(u: CurrentUser = Depends(base), s: AsyncSession = Depends(get_session)) -> Member:
-        roles = await community.roles_of(s, u.id, u.admin)
+        roles = await community.roles_of(s, u.id)
         if not holds(roles, need):
             raise HTTPException(403, f"{need} only")
         return Member(u, frozenset(roles))
@@ -72,7 +72,7 @@ def member(need: Role, *, recent: bool = False) -> Callable[..., Awaitable[Membe
 async def maintainer_signing(
     u: CurrentUser = Depends(passkey_stepup), s: AsyncSession = Depends(get_session)
 ) -> Member:
-    roles = await community.roles_of(s, u.id, u.admin)
+    roles = await community.roles_of(s, u.id)
     if not holds(roles, "maintainer"):
         raise HTTPException(403, "maintainer only")
     return Member(u, frozenset(roles))
@@ -93,7 +93,7 @@ def _refuse(e: ForgeRuleError) -> HTTPException:
 async def forge_me(
     u: CurrentUser = Depends(current_user), s: AsyncSession = Depends(get_session)
 ) -> dict[str, Any]:
-    roles = await community.roles_of(s, u.id, u.admin)
+    roles = await community.roles_of(s, u.id)
     c = await s.get(ForgeContributor, u.id)
     return {
         "handle": c.handle if c else None,
@@ -116,7 +116,7 @@ async def forge_members(
                 "user_id": str(c.user_id),
                 "handle": c.handle,
                 "languages": c.languages,
-                "roles": sorted(await community.roles_of(s, c.user_id, False)),
+                "roles": sorted(await community.roles_of(s, c.user_id, include_admin=False)),
             }
         )
     return out
