@@ -1,0 +1,4 @@
+# Keep LF everywhere. Without this, Git on Windows rewrites files to CRLF, which breaks
+# the shell scripts and the squid config that are mounted into Linux containers.
+* text=auto eol=lf
+*.ps1 text eol=lf
