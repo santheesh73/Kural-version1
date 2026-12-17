@@ -56,7 +56,7 @@ steps:
   - {id: captcha, action: captcha, locator: {placeholder: "Enter Captcha"}, risk: read,
      timeout_ms: 15000,
      captcha: {image: {role: img, name: "Image not found"}}}
-  - {id: lookup, action: click, locator: {role: button, name: "Submit"}, risk: read,
+  - {id: lookup, action: click, locator: {role: button, name: "Submit"}, risk: read, lookup: true,
      progress: {ta: "கட்டணத்தைப் பார்க்கிறேன்", en: "Looking up the bill"},
      timeout_ms: 20000,
      post: {element_visible: {role: status, name: "Bill Amount"}}}

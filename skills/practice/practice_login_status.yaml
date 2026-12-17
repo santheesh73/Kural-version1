@@ -31,7 +31,7 @@ steps:
      progress: {ta: "உள்நுழைவு பக்கத்தைத் திறக்கிறேன்", en: "Opening the login page"},
      post: {text_visible: "Account login"}}
   - {id: enter_phone, action: fill, locator: {label: "Mobile number"}, value: "{phone}", risk: read}
-  - {id: send_otp, action: click, locator: {role: button, name: "Send OTP"}, risk: read,
+  - {id: send_otp, action: click, locator: {role: button, name: "Send OTP"}, risk: read, lookup: true,
      post: {text_visible: "Enter the one-time password"}}
   - {id: enter_otp, action: fill, locator: {label: "One-time password"}, secret: true, risk: read,
      secret_prompt: {ta: "உங்களுக்கு வந்த OTP எண்ணைச் சொல்லுங்கள் அல்லது தட்டச்சு செய்யுங்கள்",

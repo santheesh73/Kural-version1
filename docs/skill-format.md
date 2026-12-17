@@ -40,7 +40,7 @@ otherwise (`docs/planner.md`). A `pii` slot may not be `speak_as: full`.
 `id`, `action: goto|fill|click|select|check|wait_for|extract|download|captcha`, `url?`
 (goto only), `locator?` (required for fill/click/select/check/extract/download/captcha),
 `value?` (template: `{slot_name}` only — no attribute access, format specs or conversions),
-`risk: read|write|irreversible`, `secret: bool`, `guardian_required: bool`,
+`risk: read|write|irreversible`, `lookup: bool` (read clicks only), `secret: bool`, `guardian_required: bool`,
 `progress?: {ta, en}` (spoken while the step runs), `post?` `{url_matches?,
 text_visible?, element_visible?, download_present?}`, `timeout_ms` (100–120000),
 `extract_as?` (extract steps), `secret_prompt?: {ta, en}` + `input_kind: numeric|text`
@@ -119,3 +119,11 @@ Skills made or fixed in the admin app (Skill Forge, repair, uploaded versions) g
 through two-person review and are signed by the API: see `docs/skill-forge.md`.
 
 Either way the executor re-verifies signature + status + ACL on **every** run.
+
+## Risk is checked against the target (K-05)
+
+The schema does not trust the `risk` label. A click or tick whose own words pay, delete,
+confirm, cancel, apply, book, register (and the Tamil equivalents) cannot be `risk: read`.
+A click named like a submit button (submit, send, save, continue, next…) can be `risk:
+read` only when the author also writes `lookup: true` ("this only runs a read-only
+lookup"); the Forge review shows every such step. "Sign in" is a login and is not caught.

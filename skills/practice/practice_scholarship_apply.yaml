@@ -109,7 +109,7 @@ steps:
   - {id: choose_district, action: select, locator: {label: "District"}, value: "{district}", risk: read}
   - {id: enter_occupation, action: fill, locator: {label: "Parent's occupation"}, value: "{parent_occupation}", risk: read}
   - {id: attach_certificate, action: upload, locator: {label: "Income certificate"}, value: "{income_certificate}", risk: read}
-  - {id: to_review, action: click, locator: {role: button, name: "Continue to review"}, risk: read,
+  - {id: to_review, action: click, locator: {role: button, name: "Continue to review"}, risk: read, lookup: true,
      post: {text_visible: "Check your application"}}
   - {id: submit, action: click, locator: {role: button, name: "Submit application"}, risk: write,
      guardian_required: true,

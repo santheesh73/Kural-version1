@@ -153,6 +153,65 @@ class CaptchaSpec(Strict):
         return self
 
 
+# --- What a control says it does (audit K-05) ----------------------------------------------
+# A step's `risk` is what decides whether the Guard demands a confirmation token, and it used
+# to be only the author's label: a "Submit request" click marked `risk: read` skipped the
+# Guard entirely. The target's own accessible name is not the author's to choose (the
+# locator must match what the page really calls the control), so the schema classifies it:
+#   HARD words (pay, delete, confirm, cancel, ...): never a read, with no exception.
+#   SOFT words (submit, send, save, go, next, ...): a read only if the step says
+#   `lookup: true` (a search form that happens to say "Submit"), which the Forge shows the
+#   reviewer as its own risk line.
+# Words are matched as whole tokens, in English and Tamil.
+_COMMIT_HARD = frozenset(
+    {
+        "pay", "payment", "paynow", "purchase", "buy", "order", "checkout", "book", "reserve",
+        "delete", "remove", "cancel", "revoke", "terminate", "deactivate", "unsubscribe",
+        "confirm", "approve", "authorise", "authorize", "sign", "withdraw", "deposit",
+        "transfer", "donate", "register", "enrol", "enroll", "apply", "subscribe",
+        "செலுத்து", "செலுத்தவும்", "பணம்", "உறுதி", "உறுதிசெய்", "ரத்து", "நீக்கு",
+        "விண்ணப்பி", "விண்ணப்பிக்கவும்", "பதிவுசெய்", "முன்பதிவு", "அங்கீகரி",
+    }
+)  # fmt: skip
+_COMMIT_SOFT = frozenset(
+    {
+        "submit", "send", "save", "update", "change", "proceed", "go", "continue", "next",
+        "ok", "okay", "done", "finish", "complete", "yes", "accept", "agree", "post",
+        "சமர்ப்பி", "சமர்ப்பிக்கவும்", "அனுப்பு", "அனுப்பவும்", "சேமி", "தொடர்", "சரி",
+    }
+)  # fmt: skip
+_WORD = re.compile(r"[\w\u0B80-\u0BFF]+", re.UNICODE)
+
+
+def _target_words(loc: Locator | None) -> set[str]:
+    if loc is None:
+        return set()
+    text = " ".join(v for v in (loc.name, loc.label, loc.text, loc.placeholder) if v)
+    words = [w.casefold() for w in _WORD.findall(text)]
+    # "Sign in"/"Log in" opens a session; it is not signing a document. Only the
+    # exact "sign in" pair is let through, so "Sign the form" is still a hard word.
+    keep = [w for i, w in enumerate(words) if not (w == "sign" and words[i + 1 : i + 2] == ["in"])]
+    return set(keep)
+
+
+def commit_kind(action: Action, loc: Locator | None) -> Literal["hard", "soft", ""]:
+    """How strongly this step's target says it commits something ("" = nothing it says).
+
+    Judged from the action and the target's own words, never from the author's `risk`
+    label: that label is exactly what a hostile or careless draft gets wrong (K-05).
+    A submit-like word (soft) only matters on a click: ticking "I agree" fills a field,
+    it does not send the form.
+    """
+    if action not in (Action.CLICK, Action.CHECK):
+        return ""
+    words = _target_words(loc)
+    if words & _COMMIT_HARD:
+        return "hard"
+    if action == Action.CLICK and words & _COMMIT_SOFT:
+        return "soft"
+    return ""
+
+
 _NEEDS_LOCATOR = (
     Action.CAPTCHA,
     Action.FILL,
@@ -183,6 +242,9 @@ class Step(Strict):
     secret_prompt: Bilingual | None = None
     input_kind: Literal["numeric", "text"] = "numeric"
     captcha: CaptchaSpec | None = None
+    # A click that only runs a read-only lookup but is labelled like a commit ("Submit" on a
+    # search form). Valid only on a read click; the Forge review lists every such step.
+    lookup: bool = False
 
     @model_validator(mode="after")
     def _shape(self) -> Step:
@@ -207,6 +269,20 @@ class Step(Strict):
             # The answer only ever comes from a human via the secret channel, and getting
             # past a challenge is never itself a write.
             raise ValueError(f"step {self.id}: captcha steps are read, with no value")
+        kind = commit_kind(self.action, self.locator)
+        if self.lookup and (self.action != Action.CLICK or self.risk != Risk.READ):
+            raise ValueError(f"step {self.id}: lookup is only for a read click")
+        if self.risk == Risk.READ and kind == "hard":
+            raise ValueError(
+                f"step {self.id}: its target ({_target_words(self.locator)}) pays, deletes, "
+                "confirms or applies, so it cannot be risk: read; mark it write or irreversible"
+            )
+        if self.risk == Risk.READ and kind == "soft" and not self.lookup:
+            raise ValueError(
+                f"step {self.id}: a click named like a submit button cannot be risk: read; "
+                "mark it write, or if it only runs a read-only lookup set `lookup: true` "
+                "(the Forge review will show it)"
+            )
         if self.risk == Risk.IRREVERSIBLE and not self.guardian_required:
             # Irreversible actions always need a second human (Guarantee 2).
             raise ValueError(f"step {self.id}: irreversible steps must set guardian_required")
