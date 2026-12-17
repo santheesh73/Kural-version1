@@ -1,0 +1,11 @@
+# Keeps the build context small (matters on Windows) and keeps secrets out of images.
+.git
+.env
+.env.local
+.env.*.local
+.venv
+**/node_modules
+**/__pycache__
+**/dist
+evals/results
+*.log

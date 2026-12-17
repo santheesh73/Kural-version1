@@ -29,6 +29,8 @@ make up           # postgres, redis, api, worker, squid, practice site, pwa, adm
 make migrate
 make seed         # dev user + encrypted profile + published practice skills
 ```
+On Windows, with only Docker Desktop: see [docs/windows.md](docs/windows.md).
+
 Open the PWA at http://localhost:5173 and type *"my bill"* (dev text fallback), or try
 *"submit a meter check request"* to see the PIN entry and confirmation flow.
 Admin (Skill Forge) is at http://localhost:5174.
