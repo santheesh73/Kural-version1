@@ -7,6 +7,7 @@ and nothing else: its own database role and only the secrets in PROCESS_ENV (aud
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -32,9 +33,22 @@ def process_env(component: str, root: Path = ROOT) -> dict[str, str]:
         "PYTHONPATH": str(root),
     }
     # Non-secret settings the E2E stack passes through (proxy, skills dir, host rules...).
-    for k in ("SKILLS_DIR", "PROXY_ALLOWLIST_PATH", "BROWSER_HOST_RULES", "CHROMIUM_PATH"):
-        if keys.get(k):
-            env[k] = keys[k]
+    # The process runs from an empty directory, so repo-relative paths become absolute.
+    for k, default in (
+        ("SKILLS_DIR", "skills"),
+        ("PROXY_ALLOWLIST_PATH", "infra/squid/allowlist.txt"),
+        ("EXPLORE_REGISTRY_PATH", "kural/explore/official_domains.yaml"),
+    ):
+        env[k] = str((root / keys.get(k, default)).resolve())
+    # Non-secret knobs a developer sets in the shell for the local browser.
+    for k in ("BROWSER_HOST_RULES", "CHROMIUM_PATH", "PROXY_URL", "PLAYWRIGHT_BROWSERS_PATH"):
+        v = os.environ.get(k) or keys.get(k)
+        if v:
+            env[k] = v
+    # The process gets an empty HOME, so tell Playwright where the installed browsers are.
+    cache = Path.home() / ".cache" / "ms-playwright"
+    if "PLAYWRIGHT_BROWSERS_PATH" not in env and cache.is_dir():
+        env["PLAYWRIGHT_BROWSERS_PATH"] = str(cache)
     env.update({n: keys[n] for n in names})
     return env
 

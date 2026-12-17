@@ -10,8 +10,10 @@ ROOT="$PWD"
 set -a; [ -f .env ] && . ./.env; [ -f .env.local ] && . ./.env.local; set +a
 EMPTY="$(mktemp -d)"
 exec_proc() { # component queue concurrency
-  (cd "$EMPTY" && env -i PATH="$PATH" HOME="$EMPTY" \
-    $(cd "$ROOT" && uv run python -m scripts.executor_env "$1") \
+  # One KEY=value per line (values may hold spaces, e.g. BROWSER_HOST_RULES).
+  local -a vars
+  mapfile -t vars < <(cd "$ROOT" && uv run python -m scripts.executor_env "$1")
+  (cd "$EMPTY" && env -i PATH="$PATH" HOME="$EMPTY" "${vars[@]}" \
     "$ROOT/.venv/bin/celery" -A kural.executor.tasks worker -Q "$2" \
     --loglevel=WARNING --concurrency="$3" -n "$1@%h" &)
 }
