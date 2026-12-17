@@ -24,12 +24,16 @@ Prerequisites: Python 3.12 + [uv](https://docs.astral.sh/uv/), Node 22 + pnpm, D
 
 ```bash
 make setup        # deps + .env from .env.example
-make keys         # dev keys -> .env.local (gitignored), signs skills, builds proxy ACL
+make keys         # dev keys + generated Postgres/Redis passwords -> .env.local (gitignored), signs skills, builds proxy ACL
 make up           # postgres, redis, api, worker, squid, practice site, pwa, admin
 make migrate
 make seed         # dev user + encrypted profile + published practice skills
 ```
 On Windows, with only Docker Desktop: see [docs/windows.md](docs/windows.md).
+
+Postgres and Redis have no default password: `make keys` generates them, and Kural refuses
+to start without them in every environment. If you upgrade a stack that was created with the
+old fixed password, run `docker compose down -v` once (it deletes only development data).
 
 Open the PWA at http://localhost:5173 and type *"my bill"* (dev text fallback), or try
 *"submit a meter check request"* to see the PIN entry and confirmation flow.

@@ -22,6 +22,7 @@ from collections.abc import Mapping
 from urllib.parse import urlsplit
 
 from kural.core.config import Settings
+from kural.core.urls import password_of, weakness
 
 log = logging.getLogger("kural.safety")
 
@@ -142,6 +143,33 @@ def missing_required(s: Settings, component: str) -> list[str]:
     return out
 
 
+def credential_problems(
+    s: Settings, component: str, environ: Mapping[str, str] | None = None
+) -> list[str]:
+    """Redis and Postgres must be reached with a real password (audit K-09).
+
+    Checked in EVERY environment, dev and test included: Redis holds the 30-second secrets,
+    confirmation tokens and replay nonces, so "no password on the dev stack" is how a
+    password-less Redis ends up behind a real one. The password may sit in the URL or, for
+    the least-privilege executor roles, in ``PGPASSWORD`` (kural/db/roles.py, K-01).
+    """
+    env = os.environ if environ is None else environ
+    out: list[str] = []
+    bad = weakness(password_of(s.redis_url))
+    if not password_of(s.redis_url):
+        out.append("REDIS_PASSWORD (or a password in REDIS_URL) is not set")
+    elif bad:
+        out.append(f"the Redis password is {bad}")
+    if component != "beat":  # the scheduler talks to Redis alone
+        db_pw = password_of(s.database_url) or env.get("PGPASSWORD", "")
+        bad = weakness(db_pw)
+        if not db_pw:
+            out.append("the database password (in DATABASE_URL or PGPASSWORD) is not set")
+        elif bad:
+            out.append(f"the database password is {bad}")
+    return out
+
+
 def enforce_component_secrets(s: Settings, component: str) -> None:
     """Fail fast: the API must have its secrets; every other process must NOT have the
     API's. Called first thing at start-up (all environments)."""
@@ -151,6 +179,13 @@ def enforce_component_secrets(s: Settings, component: str) -> None:
     if missing:
         raise UnsafeConfigurationError(
             f"{component}: missing required setting(s): {', '.join(missing)}"
+        )
+    weak = credential_problems(s, component)
+    if weak:
+        raise UnsafeConfigurationError(
+            f"{component}: refusing to start without proper database/Redis credentials: "
+            + "; ".join(weak)
+            + ". `make keys` generates them."
         )
     if component != "api":
         held = forbidden_secrets_held(s)
@@ -275,6 +310,7 @@ PARSER_FORBIDDEN_ENV: tuple[str, ...] = (
     "SKILL_PUBLIC_KEYS",
     "DATABASE_URL",
     "PGPASSWORD",
+    "REDIS_PASSWORD",
     "WORKER_DB_PASSWORD",
     "SANDBOX_DB_PASSWORD",
     "MAINT_DB_PASSWORD",

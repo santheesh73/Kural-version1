@@ -35,6 +35,18 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\start.ps1 -Down
 powershell -ExecutionPolicy Bypass -File scripts\windows\start.ps1
 ```
 
+## Upgrading from an earlier version
+
+The database and Redis now use generated passwords instead of a fixed one. A database made by
+an earlier version keeps its old password and will say `password authentication failed`. Run
+this once (it deletes only the practice data, which the script recreates):
+
+```powershell
+docker compose down -v
+```
+
+Then run `scripts\windows\start.ps1` again.
+
 ## If something goes wrong
 - **"Docker is not running":** open Docker Desktop and wait for it to start.
 - **"port is already allocated":** something else uses 5173, 5174 or 8000; close it.

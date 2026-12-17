@@ -24,6 +24,36 @@ WORK = Path(os.environ.get("KURAL_IT_WORKDIR", "/tmp/kural-it"))
 LOGS = WORK / "logs"
 
 
+def _dev_credentials() -> dict[str, str]:
+    """The generated Postgres/Redis passwords of this checkout (`make keys`), if any."""
+    from scripts.gen_keys import read_env
+
+    path = ROOT / ".env.local"
+    return read_env(path) if path.exists() else {}
+
+
+def _test_urls() -> tuple[str, str]:
+    """Database and Redis URLs for the suite, with real credentials (audit K-09).
+
+    From TEST_DATABASE_URL / TEST_REDIS_URL (CI sets them), else built from the passwords in
+    this checkout's .env.local. There is deliberately no default password to fall back on.
+    """
+    dev = _dev_credentials()
+    db = os.environ.get("TEST_DATABASE_URL")
+    if db is None and dev.get("POSTGRES_PASSWORD"):
+        db = f"postgresql+asyncpg://kural:{dev['POSTGRES_PASSWORD']}@localhost:5432/kural_test"
+    redis = os.environ.get("TEST_REDIS_URL")
+    if redis is None and dev.get("REDIS_PASSWORD"):
+        redis = f"redis://:{dev['REDIS_PASSWORD']}@localhost:6379/1"
+    if not db or not redis:
+        pytest.exit(
+            "integration tests need TEST_DATABASE_URL and TEST_REDIS_URL (with passwords), "
+            "or `make keys` to generate them into .env.local",
+            returncode=2,
+        )
+    return db, redis
+
+
 def _setup_env() -> dict[str, str]:
     sys.path.insert(0, str(ROOT))
     from scripts.gen_keys import generate
@@ -33,13 +63,16 @@ def _setup_env() -> dict[str, str]:
     (WORK / "skills").mkdir(parents=True)
     LOGS.mkdir()
     env = generate()
+    db_url, redis_url = _test_urls()
+    from kural.core.urls import password_of
+
     env.update(
         {
             "KURAL_ENV": "test",
-            "DATABASE_URL": os.environ.get(
-                "TEST_DATABASE_URL", "postgresql+asyncpg://kural:kural@localhost:5432/kural_test"
-            ),
-            "REDIS_URL": os.environ.get("TEST_REDIS_URL", "redis://localhost:6379/1"),
+            "DATABASE_URL": db_url,
+            "PGPASSWORD": password_of(db_url),
+            "REDIS_URL": redis_url,
+            "REDIS_PASSWORD": password_of(redis_url),
             "SKILLS_DIR": str(WORK / "skills"),
             "PROXY_ALLOWLIST_PATH": str(WORK / "allowlist.txt"),
             "BROWSER_HOST_RULES": "MAP practice.kural.local 127.0.0.1",

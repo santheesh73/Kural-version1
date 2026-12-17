@@ -6,8 +6,10 @@ import ipaddress
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+from kural.core.urls import with_password
 
 
 class Settings(BaseSettings):
@@ -19,8 +21,12 @@ class Settings(BaseSettings):
     # dev-login, fake providers and placeholder secrets are refused at start-up
     # (kural/core/safety.py). Development sets KURAL_ENV=dev explicitly (.env.example).
     kural_env: Literal["dev", "test", "prod"] = "prod"
-    database_url: str = "postgresql+asyncpg://kural:kural@localhost:5432/kural"
+    # No credentials in these defaults, on purpose (audit K-09): the password comes from
+    # DATABASE_URL itself or PGPASSWORD, and from REDIS_PASSWORD, and kural/core/safety.py
+    # refuses to start without one (in every environment, dev included).
+    database_url: str = "postgresql+asyncpg://kural@localhost:5432/kural"
     redis_url: str = "redis://localhost:6379/0"
+    redis_password: str = ""
     cors_origins: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["http://localhost:5173"]
     )
@@ -248,6 +254,11 @@ class Settings(BaseSettings):
         if isinstance(v, str):
             return [o.strip() for o in v.split(",") if o.strip()]
         return v
+
+    @model_validator(mode="after")
+    def _redis_password_into_url(self) -> Settings:
+        self.redis_url = with_password(self.redis_url, self.redis_password)
+        return self
 
     @field_validator("trusted_proxies", mode="after")
     @classmethod

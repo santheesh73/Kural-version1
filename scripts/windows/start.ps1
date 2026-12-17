@@ -56,8 +56,9 @@ try {
     if (-not (Test-Path .env)) { Copy-Item .env.example .env -ErrorAction Stop }
     # docker compose reads these env files at start-up, so they must exist before the keys
     # are made (the keys step then fills them: .env.worker/.sandbox/.maint hold only what
-    # that container may have, never the JWT secret or a private key).
-    foreach ($f in @(".env.local", ".env.worker", ".env.sandbox", ".env.maint")) {
+    # that container may have, never the JWT secret or a private key; .env.redis and
+    # .env.postgres hold one generated password each).
+    foreach ($f in @(".env.local", ".env.worker", ".env.sandbox", ".env.maint", ".env.redis", ".env.postgres")) {
         if (-not (Test-Path $f)) { New-Item -ItemType File $f -ErrorAction Stop | Out-Null }
     }
 
@@ -91,6 +92,9 @@ catch {
     Write-Host ""
     Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
     Write-Host "If you are stuck, copy everything above and send it to whoever is helping you." -ForegroundColor Yellow
+    Write-Host "If it says 'password authentication failed': the practice database was made by an older" -ForegroundColor Yellow
+    Write-Host "Kural that used a fixed password. Run  docker compose down -v  (this deletes only the" -ForegroundColor Yellow
+    Write-Host "practice data), then run this script again." -ForegroundColor Yellow
     if (Quiet "docker info") {
         Write-Host "--- container status ---"
         docker compose ps 2>&1 | Out-Host

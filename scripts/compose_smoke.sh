@@ -96,6 +96,17 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 203.0.113.77'
 [ "$code" = 200 ] || fail "health through nginx with a forged header returned $code"
 pass "api trusts only the web containers for the client address"
 
+# K-09: Redis and Postgres refuse a client without the generated password; the API port is
+# published on loopback only.
+rc() { docker compose exec -T redis redis-cli "$@" 2>&1; }
+rc ping | grep -q NOAUTH || fail "redis answered without a password"
+docker compose exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping' | grep -q PONG \
+  || fail "redis does not accept its own password"
+docker compose exec -T postgres sh -c 'PGPASSWORD=kural psql -h 127.0.0.1 -U kural -d kural -c "select 1"' \
+  >/dev/null 2>&1 && fail "postgres accepted the old default password"
+docker compose port api 8000 | grep -q '^127.0.0.1:' || fail "api port is not bound to loopback"
+pass "redis and postgres need their generated passwords; api port is loopback-only"
+
 PYGET='import sys,urllib.request as u
 h=u.ProxyHandler({"http":sys.argv[2]} if sys.argv[2] else {})
 try: print(u.build_opener(h).open(sys.argv[1],timeout=8).status)

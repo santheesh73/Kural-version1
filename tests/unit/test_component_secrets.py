@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -40,8 +41,16 @@ def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(name.upper(), raising=False)
 
 
+# Real-looking credentials: since K-09 no process starts without them, in any environment.
+_DB_PW, _REDIS_PW = secrets.token_hex(12), secrets.token_hex(12)
+CREDS = {
+    "database_url": f"postgresql+asyncpg://kural_worker:{_DB_PW}@db:5432/kural",
+    "redis_url": f"redis://:{_REDIS_PW}@redis:6379/0",
+}
+
+
 def settings(**kw: str) -> Settings:
-    return Settings(_env_file=None, kural_env="test", **kw)  # type: ignore[call-arg]
+    return Settings(_env_file=None, kural_env="test", **{**CREDS, **kw})  # type: ignore[arg-type,call-arg]
 
 
 def test_the_api_starts_with_its_secrets_and_refuses_without() -> None:
@@ -108,7 +117,8 @@ def test_a_celery_worker_holding_the_jwt_secret_refuses_to_start() -> None:
         FIELD_ENCRYPTION_KEYS=GOOD_API["field_encryption_keys"],
         GUARD_PUBLIC_KEYS=GOOD_API["guard_public_keys"],
         SKILL_PUBLIC_KEYS=GOOD_API["skill_public_keys"],
-        REDIS_URL="redis://127.0.0.1:1/0",
+        REDIS_URL=f"redis://:{_REDIS_PW}@127.0.0.1:1/0",
+        DATABASE_URL=f"postgresql+asyncpg://kural_worker:{_DB_PW}@127.0.0.1:1/kural",
         PYTHONPATH=os.getcwd(),
     )
     with tempfile.TemporaryDirectory() as tmp:  # no repo .env to leak in

@@ -59,6 +59,23 @@ def generate() -> dict[str, str]:
         "WORKER_DB_PASSWORD": secrets.token_urlsafe(24),
         "SANDBOX_DB_PASSWORD": secrets.token_urlsafe(24),
         "MAINT_DB_PASSWORD": secrets.token_urlsafe(24),
+        **_service_passwords(),
+    }
+
+
+def _service_passwords() -> dict[str, str]:
+    """Postgres owner and Redis passwords (audit K-09): generated, never a default.
+
+    Hex, so they are safe inside a URL and a shell. ``PGPASSWORD`` is what the api container
+    hands the driver (its URL has no password, so the same env file works for any host);
+    ``DATABASE_URL`` below is for a native (non-Docker) dev setup.
+    """
+    pg, redis = secrets.token_hex(24), secrets.token_hex(24)
+    return {
+        "POSTGRES_PASSWORD": pg,
+        "PGPASSWORD": pg,
+        "DATABASE_URL": f"postgresql+asyncpg://kural:{pg}@localhost:5432/kural",
+        "REDIS_PASSWORD": redis,
     }
 
 
@@ -69,10 +86,22 @@ PROCESS_ENV: dict[str, tuple[str, tuple[str, ...]]] = {
     # file -> (database role, secrets copied from .env.local)
     ".env.worker": (
         "worker",
-        ("FIELD_ENCRYPTION_KEYS", "AUDIT_PEPPER", "GUARD_PUBLIC_KEYS", "SKILL_PUBLIC_KEYS"),
+        (
+            "FIELD_ENCRYPTION_KEYS",
+            "AUDIT_PEPPER",
+            "GUARD_PUBLIC_KEYS",
+            "SKILL_PUBLIC_KEYS",
+            "REDIS_PASSWORD",
+        ),
     ),
-    ".env.sandbox": ("sandbox", ("AUDIT_PEPPER",)),
-    ".env.maint": ("maint", ("AUDIT_PEPPER",)),
+    ".env.sandbox": ("sandbox", ("AUDIT_PEPPER", "REDIS_PASSWORD")),
+    ".env.maint": ("maint", ("AUDIT_PEPPER", "REDIS_PASSWORD")),
+}
+# Services that need exactly one password and nothing else (K-09): the Redis server and the
+# beat scheduler (broker only), and the Postgres server (its owner password).
+SERVICE_ENV: dict[str, tuple[str, ...]] = {
+    ".env.redis": ("REDIS_PASSWORD",),
+    ".env.postgres": ("POSTGRES_PASSWORD",),
 }
 DB_HOST = "postgres:5432"  # the compose service (internal-only backend network)
 
@@ -88,6 +117,11 @@ def process_env_files(keys: dict[str, str], directory: Path) -> list[Path]:
         lines += [f"{n}={keys[n]}\n" for n in names]
         path = directory / name
         path.write_text("".join(lines))
+        path.chmod(0o600)
+        written.append(path)
+    for name, names in SERVICE_ENV.items():
+        path = directory / name
+        path.write_text("".join(f"{n}={keys[n]}\n" for n in names))
         path.chmod(0o600)
         written.append(path)
     return written

@@ -4,7 +4,9 @@ name: kural
 x-py-env: &py-env
   env_file: [.env, .env.local]
   environment:
-    DATABASE_URL: postgresql+asyncpg://kural:kural@postgres:5432/kural
+    # No password in the URLs (audit K-09): the database one arrives as PGPASSWORD and the
+    # Redis one as REDIS_PASSWORD, both from the generated .env.local (`make keys`).
+    DATABASE_URL: postgresql+asyncpg://kural@postgres:5432/kural
     REDIS_URL: redis://redis:6379/0
     BROWSER_HOST_RULES: ""
 
@@ -28,7 +30,14 @@ x-no-api-secrets: &no-api-secrets
 services:
   postgres:
     image: postgres:16-alpine
-    environment: { POSTGRES_USER: kural, POSTGRES_PASSWORD: kural, POSTGRES_DB: kural }
+    # The owner password is generated (`make keys` -> .env.postgres), never a default, and
+    # it applies when the data volume is first created: after upgrading from a stack that
+    # used the old default, remove the volume (`docker compose down -v`, development data).
+    env_file: [.env.postgres]
+    environment:
+      POSTGRES_USER: kural
+      POSTGRES_DB: kural
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
     volumes: [pgdata:/var/lib/postgresql/data]
     # backend is internal-only, so no host port: `make migrate/seed` run inside the api container.
     networks: [backend]
@@ -38,9 +47,18 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: ["redis-server", "--save", "", "--appendonly", "no"]  # secrets must not persist
+    # Secrets (30 s), confirmation tokens, nonces and pending read-backs live here, so it needs
+    # the password (audit K-09); the shell only expands it from its own env file. Nothing
+    # persists.
+    env_file: [.env.redis]
+    command:
+      - sh
+      - -c
+      - exec redis-server --save "" --appendonly no --requirepass "$$REDIS_PASSWORD"
     networks: [backend]
-    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s }
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 5s
 
   practice_site:
     build: { context: ., dockerfile: infra/docker/python.Dockerfile, target: practice_site }
@@ -69,7 +87,9 @@ services:
       # not listed, so a header sent there is ignored (audit K-08).
       TRUSTED_PROXIES: "${FRONTEND_PREFIX:-172.31.250}.10/32,${FRONTEND_PREFIX:-172.31.250}.11/32"
     volumes: [./skills:/app/skills:ro, ./infra/squid/allowlist.txt:/app/infra/squid/allowlist.txt:ro]
-    ports: ["8000:8000"]
+    # Loopback only (audit K-09): the PWA's nginx reaches the API on the compose network, so the
+    # published port is a developer convenience that must not face a LAN.
+    ports: ["127.0.0.1:8000:8000"]
     # The API holds the Guard signing key and takes untrusted uploads: same lockdown as the
     # executor (audit K-02). Writable scratch only in tmpfs, owned by the non-root user.
     read_only: true
@@ -179,6 +199,7 @@ services:
   # env file, no database, no keys (kural/executor/beat.py reads REDIS_URL alone).
   beat:
     build: { context: ., dockerfile: infra/docker/python.Dockerfile, target: worker }
+    env_file: [.env.redis]  # the broker password and nothing else
     environment:
       REDIS_URL: redis://redis:6379/0
     command: ["celery", "-A", "kural.executor.beat", "beat", "--loglevel=INFO",
