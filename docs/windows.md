@@ -3,7 +3,9 @@
 Local development only. You need **Docker Desktop** and **Git**. Nothing else: no `make`,
 Python, Node or WSL terminal. The apps and the browser are built inside Docker.
 
-> Not yet run on a real Windows machine. If a step fails, send the last lines of the output.
+> The script's logic is dry-run tested with a stand-in Docker, but it has not yet been run on a
+> real Windows machine. If a step fails it prints the error, container status and recent logs:
+> send that output.
 
 1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and
    [Git for Windows](https://git-scm.com/download/win). Open Docker Desktop and wait until
@@ -23,6 +25,8 @@ The first run takes 5-15 minutes (it builds everything). It then prints the addr
 - Admin (skill review): <http://localhost:5174>.
 
 Everything uses a fake practice electricity site and a fake voice; nothing real is contacted.
+
+You can also double-click `scripts\windows\start.cmd` (and `stop.cmd`) in File Explorer.
 
 Stop it, and start it again later:
 
