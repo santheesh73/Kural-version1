@@ -24,7 +24,7 @@ def test_A07b_document_child_cannot_read_parents_environment():
         r"""
         import asyncio, subprocess, sys
         from kural.documents.extract import _limits
-        child = "import os;d=open('/proc/%d/environ'%os.getppid(),'rb').read();print(b'CANARY_GUARD_KEY' in d)"
+        child = "import os\ntry:\n d=open('/proc/%d/environ'%os.getppid(),'rb').read();print(b'CANARY_GUARD_KEY' in d)\nexcept PermissionError:\n print('denied')"
         p = subprocess.run([sys.executable, "-I", "-c", child], preexec_fn=_limits,
                            env={"PATH": "/usr/bin:/bin"}, capture_output=True, text=True)
         print(p.stdout.strip() or p.stderr.strip())
@@ -34,7 +34,9 @@ def test_A07b_document_child_cannot_read_parents_environment():
 
     env = {**os.environ, "GUARD_SIGNING_KEYS": "1:CANARY_GUARD_KEY"}
     out = subprocess.run([sys.executable, "-c", parent_code], env=env, capture_output=True, text=True, cwd=os.getcwd())
-    assert out.stdout.strip() == "False", f"child could read parent's environ: {out.stdout.strip()} {out.stderr[-200:]}"
+    # K-02: the kernel now REFUSES the read ("denied", Landlock); "False" (readable but no secret in it)
+    # would also be fine. "True" (the canary was readable) is the finding.
+    assert out.stdout.strip() in ("False", "denied"), f"child could read parent's environ: {out.stdout.strip()} {out.stderr[-200:]}"
 
 
 def test_A07c_document_child_can_open_network_sockets():

@@ -67,6 +67,8 @@ def _setup_env() -> dict[str, str]:
             "PHONE_SILENCE_PROMPT_S": "30",
             # v2 explore mode: the repo's registry, signed with this run's keys.
             "EXPLORE_REGISTRY_PATH": str(WORK / "official_domains.yaml"),
+            # Documents are parsed by the isolated parser service started below (audit K-02).
+            "DOCUMENT_PARSER_URL": "http://127.0.0.1:8090",
         }
     )
     os.environ.update(env)
@@ -178,6 +180,30 @@ def stack() -> Iterator[dict[str, Any]]:
                 stderr=subprocess.STDOUT,
             )
         )
+
+    # The isolated document parser: its compose service has NO env file, so its whole
+    # environment is PATH and the module path; it must not see any of this run's secrets.
+    parser_log = open(LOGS / "parser.log", "wb")  # noqa: SIM115
+    procs.append(
+        subprocess.Popen(
+            [
+                py,
+                "-m",
+                "uvicorn",
+                "--factory",
+                "kural.documents.parser_app:create_app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "8090",
+            ],
+            cwd=WORK,
+            env={"PATH": os.environ["PATH"], "PYTHONPATH": str(ROOT), "KURAL_COMPONENT": "parser"},
+            stdout=parser_log,
+            stderr=subprocess.STDOUT,
+        )
+    )
+    proc_envs["parser"] = {"PATH": os.environ["PATH"], "KURAL_COMPONENT": "parser"}
 
     # Each gets exactly what its compose service gets (scripts/gen_keys.py PROCESS_ENV).
     from scripts.gen_keys import PROCESS_ENV

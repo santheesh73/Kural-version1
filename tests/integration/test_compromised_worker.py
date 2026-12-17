@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -210,3 +211,24 @@ def test_the_maintenance_login_can_clear_but_never_set_the_admin_flag(
     finally:
         with psycopg.connect(ENV["DATABASE_URL"].replace("+asyncpg", ""), autocommit=True) as o:
             o.execute("DELETE FROM users WHERE id = %s", (uid,))
+
+
+def test_the_running_parser_process_holds_no_secret_and_no_database_login(
+    stack: dict[str, Any],
+) -> None:
+    """K-02, on the real stack: the parser the API talks to was started with an empty
+    environment (as in compose), and /proc says so."""
+    import subprocess as sp
+
+    pid = sp.run(
+        ["pgrep", "-f", "kural.documents.parser_app:create_app"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()[0]
+    environ = Path(f"/proc/{pid}/environ").read_bytes().decode()
+    from kural.core.safety import PARSER_FORBIDDEN_ENV
+
+    held = [n for n in PARSER_FORBIDDEN_ENV if f"{n}=" in environ]
+    assert held == [], held
+    assert ENV["JWT_SECRET"] not in environ and ENV["GUARD_SIGNING_KEYS"] not in environ

@@ -56,7 +56,9 @@ Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if neede
   never start a run, reminder or message. Speak only labelled, typed fields by template;
   every spoken number must pass `check_grounded`; low confidence is "not sure", a
   repeated label with another value is a conflict. Parse only in the limited child
-  (`_child.py`); never store the file; ids leave the server as last 4.
+  (`_child.py`, kernel-confined: `kural/core/sandbox.py`) and, in production, only in the
+  isolated parser container (`parser_app.py`: no secrets, no database, no internet; K-02);
+  never store the file; ids leave the server as last 4.
 - **Never** let the planner import side-effectful modules; never "fix up" invalid proposals.
 - **Every new write/irreversible step needs token tests** (no token, wrong values, replay,
   and guardian where irreversible) — copy the patterns in `tests/unit/test_engine.py`.

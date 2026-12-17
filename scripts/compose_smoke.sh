@@ -62,6 +62,33 @@ for svc in forge-sandbox maintenance; do
 done
 pass "forge-sandbox and maintenance hold no JWT secret or Guard key"
 
+# K-02: the API is hardened like the executor, and documents are parsed in their own container.
+ax() { docker compose exec -T api "$@"; }
+[ "$(ax id -u)" = 10001 ] || fail "api not running as uid 10001"
+ax sh -c 'touch /app/x' 2>/dev/null && fail "api root FS is writable"
+[ "$(ax sh -c 'grep CapEff /proc/self/status' | awk '{print $2}')" = 0000000000000000 ] \
+  || fail "api has capabilities"
+pass "api runs non-root, read-only, with no capabilities"
+px() { docker compose exec -T doc-parser "$@"; }
+[ "$(px id -u)" = 10001 ] || fail "doc-parser not running as uid 10001"
+px sh -c 'touch /app/x' 2>/dev/null && fail "doc-parser root FS is writable"
+for k in JWT_SECRET GUARD_SIGNING_KEYS GUARD_PUBLIC_KEYS AUDIT_PEPPER FIELD_ENCRYPTION_KEYS \
+         DATABASE_URL PGPASSWORD LLM_API_KEY SKILL_SIGNING_KEYS; do
+  [ -z "$(px sh -c "printenv $k" 2>/dev/null)" ] || fail "doc-parser holds $k"
+done
+pass "doc-parser holds no secret, database login or key"
+PGET='import sys,socket
+try: socket.create_connection((sys.argv[1], int(sys.argv[2])), timeout=3); print("connected")
+except Exception as e: print("unreachable")'
+for hp in "postgres 5432" "redis 6379" "proxy 3128"; do
+  [ "$(px python -c "$PGET" $hp)" = unreachable ] || fail "doc-parser can reach $hp"
+done
+[ "$(px python -c "$PGET" example.com 80)" = unreachable ] || fail "doc-parser has internet"
+pass "doc-parser cannot reach postgres, redis, the proxy or the internet"
+[ "$(ax python -c "import urllib.request as u;print(u.urlopen('http://doc-parser:9000/healthz',timeout=5).status)")" = 200 ] \
+  || fail "api cannot reach doc-parser"
+pass "api reaches doc-parser on the parser network"
+
 PYGET='import sys,urllib.request as u
 h=u.ProxyHandler({"http":sys.argv[2]} if sys.argv[2] else {})
 try: print(u.build_opener(h).open(sys.argv[1],timeout=8).status)

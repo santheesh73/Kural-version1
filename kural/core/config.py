@@ -146,6 +146,11 @@ class Settings(BaseSettings):
     document_max_bytes: int = 5_000_000
     document_max_pages: int = 10
     document_timeout_s: float = 40.0
+    # Where files are parsed (audit K-02). A URL = the isolated parser service (its own
+    # container: no secrets, no database, no egress; `kural.documents.parser_app`). Empty =
+    # a confined child of this process, for a developer machine and tests; production
+    # refuses it (kural/core/safety.py).
+    document_parser_url: str = ""
     document_retention_days: int = 7
     documents_per_hour: int = 20
     # v2 form copilot (docs/form-copilot.md): drafts (encrypted answers) expire after

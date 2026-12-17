@@ -61,9 +61,39 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+    environment:
+      # Hostile files are parsed in their own container (audit K-02), never in this process.
+      DOCUMENT_PARSER_URL: http://doc-parser:9000
     volumes: [./skills:/app/skills:ro, ./infra/squid/allowlist.txt:/app/infra/squid/allowlist.txt:ro]
     ports: ["8000:8000"]
-    networks: [backend, frontend]
+    # The API holds the Guard signing key and takes untrusted uploads: same lockdown as the
+    # executor (audit K-02). Writable scratch only in tmpfs, owned by the non-root user.
+    read_only: true
+    tmpfs: ["/tmp:size=256m,mode=1777", "/home/kural:size=64m,uid=10001,gid=10001,mode=0700"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 2g, pids: 512 }
+    networks: [backend, frontend, parser]
+
+  # The isolated document parser: bytes in, words out. NO env_file and no secret of any
+  # kind (it refuses to start with one); its only network is `parser`, shared with the API
+  # alone: no Postgres, no Redis, no internet.
+  doc-parser:
+    build: { context: ., dockerfile: infra/docker/python.Dockerfile, target: parser }
+    environment:
+      KURAL_COMPONENT: parser
+      KURAL_PARSER_SANDBOX: required
+      PARSER_CONCURRENCY: "2"
+    read_only: true
+    tmpfs: ["/tmp:size=256m,mode=1777", "/home/kural:size=64m,uid=10001,gid=10001,mode=0700"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 2g, pids: 256 }
+    networks: [parser]
 
   worker:
     build: { context: ., dockerfile: infra/docker/python.Dockerfile, target: worker }
@@ -199,6 +229,8 @@ networks:
   backend: { internal: true }
   egress: { internal: true }
   sites: { internal: true }
+  # API <-> document parser only: no database, no Redis, no internet (audit K-02).
+  parser: { internal: true }
   frontend: {}
   internet: {}
 

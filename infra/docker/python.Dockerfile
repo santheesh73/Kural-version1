@@ -21,15 +21,27 @@ ENV PATH="/app/.venv/bin:$PATH"
 FROM base AS api
 # ffmpeg: WhatsApp voice notes (OGG/Opus <-> WAV), run sandboxed with rlimits and a
 # timeout (kural/channels/whatsapp/media.py). Media is decoded in memory, never stored.
-# tesseract (Tamil + English): OCR for photographed documents, run only inside the
-# limited parsing child (kural/documents/_child.py); the file is never stored.
+# Documents are NOT parsed here (audit K-02): no PDF/OCR tooling in the image that holds the
+# Guard key; they go to the `parser` image below.
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
-    tesseract-ocr tesseract-ocr-tam tesseract-ocr-eng \
     && rm -rf /var/lib/apt/lists/*
 USER kural
 EXPOSE 8000
 HEALTHCHECK CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz')"
 CMD ["uvicorn", "--factory", "kural.api.app:create_app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+
+FROM base AS parser
+# The isolated document parser (kural/documents/parser_app.py): hostile PDFs and photos are
+# parsed here, in a container that holds none of Kural's secrets, has no database or Redis
+# on its network and no way out. tesseract (Tamil + English) does the OCR, inside the
+# kernel-confined child (kural/core/sandbox.py).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    tesseract-ocr tesseract-ocr-tam tesseract-ocr-eng \
+    && rm -rf /var/lib/apt/lists/*
+USER kural
+EXPOSE 9000
+HEALTHCHECK CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:9000/healthz')"
+CMD ["uvicorn", "--factory", "kural.documents.parser_app:create_app", "--host", "0.0.0.0", "--port", "9000"]
 
 FROM base AS worker
 # Chromium + its OS deps installed at build time; the running container has no internet.

@@ -40,6 +40,7 @@ PROD: dict[str, Any] = {
     "celery_eager": False,
     "allow_solo_review": False,
     "jwt_previous_secrets": [],
+    "document_parser_url": "http://doc-parser:9000",
 }
 
 
@@ -74,6 +75,7 @@ def test_a_clean_production_configuration_has_no_problems() -> None:
         ({"voice_tts_providers": ["sarvam", "fake"]}, "fake' voice provider"),
         ({"telephony_provider": "fake"}, "TELEPHONY_PROVIDER"),
         ({"celery_eager": True}, "CELERY_EAGER"),
+        ({"document_parser_url": ""}, "DOCUMENT_PARSER_URL"),
         ({"browser_host_rules": "MAP a 127.0.0.1"}, "BROWSER_HOST_RULES"),
         ({"jwt_secret": "changeme" * 5}, "JWT_SECRET"),
         ({"jwt_secret": "dev-secret-dev-secret-dev-secret-dev"}, "JWT_SECRET"),

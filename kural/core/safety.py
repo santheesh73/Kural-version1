@@ -16,6 +16,8 @@ from __future__ import annotations
 import base64
 import binascii
 import logging
+import os
+from collections.abc import Mapping
 from urllib.parse import urlsplit
 
 from kural.core.config import Settings
@@ -159,7 +161,7 @@ def enforce_component_secrets(s: Settings, component: str) -> None:
             )
 
 
-def production_problems(s: Settings) -> list[str]:
+def production_problems(s: Settings, component: str = "api") -> list[str]:
     """Every reason ``s`` is unsafe for production (empty list = safe). Pure function of
     the settings, so it can be tested without starting anything."""
     if s.kural_env != "prod":
@@ -217,6 +219,18 @@ def production_problems(s: Settings) -> list[str]:
     if s.telephony_provider in ("twilio", "exotel") and _not_https(s.phone_public_base_url):
         out.append("PHONE_PUBLIC_BASE_URL is not https")
 
+    # 3b. Hostile files are parsed in their own container, never inside the API (K-02).
+    if component == "api":
+        if not s.document_parser_url:
+            out.append(
+                "DOCUMENT_PARSER_URL is empty (documents would be parsed inside the API "
+                "process, next to the Guard key; use the isolated parser service)"
+            )
+        if os.environ.get("KURAL_PARSER_SANDBOX", "required") != "required":
+            out.append(
+                "KURAL_PARSER_SANDBOX is not 'required' (the parsing child may run unconfined)"
+            )
+
     # 4. Debug surfaces: the interactive API docs are tied to dev, never to prod.
     #    (FastAPI docs/openapi are only mounted when is_dev; assert that stays true.)
     if s.is_dev:  # pragma: no cover - defensive: kural_env == "prod" above
@@ -226,7 +240,7 @@ def production_problems(s: Settings) -> list[str]:
 
 def enforce_production_safety(s: Settings, component: str) -> None:
     """Call first thing at start-up of every Kural process."""
-    problems = production_problems(s)
+    problems = production_problems(s, component)
     if problems:
         bullet = "\n  - ".join(problems)
         raise UnsafeConfigurationError(
@@ -241,3 +255,25 @@ def enforce_production_safety(s: Settings, component: str) -> None:
             component,
             s.kural_env,
         )
+
+
+# The document parser holds NOTHING of Kural's: no keys, no database login, no tokens. It
+# is a pure function bytes -> words (kural/documents/parser_app.py), so an environment that
+# carries any of these means a mistaken env_file and the service refuses to start.
+PARSER_FORBIDDEN_ENV: tuple[str, ...] = (
+    *(n.upper() for n in EXECUTOR_FORBIDDEN),
+    "AUDIT_PEPPER",
+    "FIELD_ENCRYPTION_KEYS",
+    "GUARD_PUBLIC_KEYS",
+    "SKILL_PUBLIC_KEYS",
+    "DATABASE_URL",
+    "PGPASSWORD",
+    "WORKER_DB_PASSWORD",
+    "SANDBOX_DB_PASSWORD",
+    "MAINT_DB_PASSWORD",
+)
+
+
+def parser_environment_problems(environ: Mapping[str, str]) -> list[str]:
+    """Names (never values) of secrets present in the parser service's environment."""
+    return [n for n in PARSER_FORBIDDEN_ENV if environ.get(n)]
