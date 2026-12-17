@@ -16,6 +16,9 @@ Guard, bound to the exact values typed (`values_hash`). Irreversible steps need 
 - `kural.executor` must not import `kural.planner`; it holds only the Guard **public** key.
 - Only `kural.guard.minting` mints tokens; only the API (Guard) process imports it and
   only it gets `GUARD_SIGNING_KEYS`. The worker container gets an empty value.
+  Every executor process (worker, Forge sandbox, maintenance) also holds no `JWT_SECRET`
+  or provider key, runs on its own least-privilege DB role (`kural/db/roles.py`) and
+  refuses to start if it has an API secret (`kural/core/safety.py`, K-01).
 - `kural.contracts` is the source of truth; TS types are generated (`make gen-types`).
 
 ## Layout

@@ -23,7 +23,10 @@ class Settings(BaseSettings):
     cors_origins: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["http://localhost:5173"]
     )
-    jwt_secret: str = Field(min_length=32)
+    # API only (audit K-01): it signs sessions and file links. The executor worker, the
+    # forge sandbox and the maintenance worker never hold it, so a compromised browser
+    # process cannot mint a session. Required for the API by kural/core/safety.py.
+    jwt_secret: str = ""
     # Rotation: tokens signed with these are still accepted until they expire (15 min).
     jwt_previous_secrets: Annotated[list[str], NoDecode] = Field(default_factory=list)
     # Access tokens are short (15 min); the refresh token (httpOnly cookie, rotated on
@@ -55,13 +58,13 @@ class Settings(BaseSettings):
     # Keys: "<version>:<base64>" comma-separated. Never committed.
     # Only the API (Guard) process gets the private key; the executor container does not.
     guard_signing_keys: str = ""
-    guard_public_keys: str
+    guard_public_keys: str = ""
     # API only (server-side signing after review) + scripts/sign_skill.py. Never the worker.
     skill_signing_key: str = ""
     # Dev/test only: let an admin review their own skill (audited as a warning). Ignored
     # in prod, where two different admins are always required.
     allow_solo_review: bool = False
-    skill_public_keys: str
+    skill_public_keys: str = ""
     # Guardian approval links (API only). Empty in the worker container.
     guardian_link_keys: str = ""
     guardian_link_public_keys: str = ""
@@ -85,8 +88,12 @@ class Settings(BaseSettings):
     public_app_url: str = "http://localhost:5173"
     guardian_pair_ttl_s: int = 900
     guardian_pair_max_attempts: int = 5
-    field_encryption_keys: str
-    audit_pepper: str = Field(min_length=16)
+    # Which process this is, for the per-component secret rules in kural/core/safety.py:
+    # api | worker | sandbox | maintenance. Empty = decided by the entry point (the API
+    # app is "api"; a Celery process defaults to "worker").
+    kural_component: Literal["", "api", "worker", "sandbox", "maintenance"] = ""
+    field_encryption_keys: str = ""
+    audit_pepper: str = ""
 
     skills_dir: str = "skills"
     proxy_url: str = ""

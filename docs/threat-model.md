@@ -12,7 +12,9 @@ injection); network attackers; a compromised component (planner/LLM, executor, D
 
 ## Trust boundaries
 1. Browser ↔ API (auth, CORS, hardening). 2. API (Guard, holds private key) ↔ worker
-(public key only). 3. Worker ↔ internet (Squid ACL + browser route filter). 4. LLM/planner
+(public key only; no JWT secret, its own least-privilege database login, refuses to start
+if it holds an API secret: a compromised worker cannot mint a session or a token, cannot
+become a user in the database and cannot rewrite the audit log; K-01). 3. Worker ↔ internet (Squid ACL + browser route filter). 4. LLM/planner
 ↔ everything (planner is pure; output validated). 5. App ↔ DB (ciphertext PII, append-only
 audit). 6. Skill authors ↔ runtime (signatures).
 

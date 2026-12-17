@@ -8,6 +8,23 @@ x-py-env: &py-env
     REDIS_URL: redis://redis:6379/0
     BROWSER_HOST_RULES: ""
 
+x-no-api-secrets: &no-api-secrets
+  # Belt and braces (audit K-01): even if one of these ever lands in `.env`, the executor
+  # containers see it EMPTY, and kural/core/safety.py refuses to start with any value.
+  JWT_SECRET: ""
+  JWT_PREVIOUS_SECRETS: ""
+  GUARD_SIGNING_KEYS: ""
+  SKILL_SIGNING_KEY: ""
+  GUARDIAN_LINK_KEYS: ""
+  VAPID_PRIVATE_KEY: ""
+  LLM_API_KEY: ""
+  SARVAM_API_KEY: ""
+  WHATSAPP_TOKEN: ""
+  WHATSAPP_APP_SECRET: ""
+  WHATSAPP_VERIFY_TOKEN: ""
+  TWILIO_AUTH_TOKEN: ""
+  EXOTEL_STREAM_SECRET: ""
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -50,21 +67,18 @@ services:
 
   worker:
     build: { context: ., dockerfile: infra/docker/python.Dockerfile, target: worker }
-    env_file: [.env, .env.local]
+    # ONLY its own env file (audit K-01): never .env.local, which holds the JWT secret and
+    # every private key. The file carries the field/audit/public keys it needs and its own
+    # least-privilege database role (kural/db/roles.py; password via PGPASSWORD). The container starts only if it
+    # holds none of the API's secrets (kural/core/safety.py).
+    env_file: [.env, .env.worker]
     environment:
-      DATABASE_URL: postgresql+asyncpg://kural:kural@postgres:5432/kural
+      <<: *no-api-secrets
+      KURAL_COMPONENT: worker
+      DATABASE_URL: postgresql+asyncpg://kural_worker@postgres:5432/kural
       REDIS_URL: redis://redis:6379/0
       PROXY_URL: http://proxy:3128
       BROWSER_HOST_RULES: ""
-      # The executor never holds private signing keys: it can verify, never mint.
-      GUARD_SIGNING_KEYS: ""
-      SKILL_SIGNING_KEY: ""
-      GUARDIAN_LINK_KEYS: ""
-      VAPID_PRIVATE_KEY: ""
-      # Provider keys stay with the API (planner + voice); the worker never needs them.
-      LLM_API_KEY: ""
-      SARVAM_API_KEY: ""
-      WHATSAPP_TOKEN: ""
     depends_on: [postgres, redis, proxy]
     volumes: [./infra/squid/allowlist.txt:/app/infra/squid/allowlist.txt:ro]
     read_only: true
@@ -84,19 +98,14 @@ services:
   # submission, answered in memory. No keys, no provider credentials.
   forge-sandbox:
     build: { context: ., dockerfile: infra/docker/python.Dockerfile, target: worker }
-    env_file: [.env, .env.local]
+    env_file: [.env, .env.sandbox]
     environment:
-      DATABASE_URL: postgresql+asyncpg://kural:kural@postgres:5432/kural
+      <<: *no-api-secrets
+      KURAL_COMPONENT: sandbox
+      DATABASE_URL: postgresql+asyncpg://kural_sandbox@postgres:5432/kural
       REDIS_URL: redis://redis:6379/0
       PROXY_URL: ""
       BROWSER_HOST_RULES: ""
-      GUARD_SIGNING_KEYS: ""
-      SKILL_SIGNING_KEY: ""
-      GUARDIAN_LINK_KEYS: ""
-      VAPID_PRIVATE_KEY: ""
-      LLM_API_KEY: ""
-      SARVAM_API_KEY: ""
-      WHATSAPP_TOKEN: ""
     command: ["celery", "-A", "kural.executor.tasks", "worker", "-Q", "forge",
               "--loglevel=INFO", "--concurrency=1"]
     depends_on: [postgres, redis]
@@ -110,29 +119,44 @@ services:
         limits: { cpus: "1", memory: 1g, pids: 256 }
     networks: [backend]
 
-  # Scheduler for retention (purges expired receipts/downloads/screenshots). No browser,
-  # no egress, no private keys: it only enqueues the purge task.
+  # Retention and account erasure (queue "maintenance"): no browser, no egress, no keys
+  # beyond the audit pepper, and its own database role (delete/anonymise only).
+  maintenance:
+    build: { context: ., dockerfile: infra/docker/python.Dockerfile, target: worker }
+    env_file: [.env, .env.maint]
+    environment:
+      <<: *no-api-secrets
+      KURAL_COMPONENT: maintenance
+      DATABASE_URL: postgresql+asyncpg://kural_maint@postgres:5432/kural
+      REDIS_URL: redis://redis:6379/0
+    command: ["celery", "-A", "kural.executor.tasks", "worker", "-Q", "maintenance",
+              "--loglevel=INFO", "--concurrency=1"]
+    depends_on: [postgres, redis]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777", "/home/kural:size=32m,uid=10001,gid=10001,mode=0700"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 512m, pids: 128 }
+    networks: [backend]
+
+  # Scheduler: it only enqueues task names. It gets the broker URL and NOTHING else: no
+  # env file, no database, no keys (kural/executor/beat.py reads REDIS_URL alone).
   beat:
     build: { context: ., dockerfile: infra/docker/python.Dockerfile, target: worker }
-    env_file: [.env, .env.local]
     environment:
-      DATABASE_URL: postgresql+asyncpg://kural:kural@postgres:5432/kural
       REDIS_URL: redis://redis:6379/0
-      GUARD_SIGNING_KEYS: ""
-      SKILL_SIGNING_KEY: ""
-      GUARDIAN_LINK_KEYS: ""
-      VAPID_PRIVATE_KEY: ""
-      # Provider keys stay with the API (planner + voice); the worker never needs them.
-      LLM_API_KEY: ""
-      SARVAM_API_KEY: ""
-      WHATSAPP_TOKEN: ""
-    command: ["celery", "-A", "kural.executor.tasks", "beat", "--loglevel=INFO",
+    command: ["celery", "-A", "kural.executor.beat", "beat", "--loglevel=INFO",
               "--schedule=/tmp/celerybeat-schedule"]
     depends_on: [redis]
     read_only: true
     tmpfs: ["/tmp:size=16m,mode=1777"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 256m, pids: 64 }
     networks: [backend]
 
   pwa:

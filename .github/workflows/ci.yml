@@ -79,6 +79,7 @@ jobs:
         run: |
           PGPASSWORD=kural psql -h localhost -U kural -d kural_test -c "CREATE DATABASE kural"
           uv run alembic upgrade head
+          uv run python scripts/db_roles.py
           uv run python scripts/seed.py
           pnpm --filter @kural/e2e exec playwright install chromium
           pnpm --filter @kural/e2e test

@@ -36,7 +36,7 @@ from kural.core.config import Settings, get_settings
 from kural.core.logging import configure_logging
 from kural.core.observability import setup_tracing
 from kural.core.profile import self_check
-from kural.core.safety import enforce_production_safety
+from kural.core.safety import enforce_component_secrets, enforce_production_safety
 from kural.db.session import sessionmaker
 
 
@@ -44,6 +44,8 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
     settings = settings or get_settings()
     # Local profile: refuse to start with any cloud provider (docs/local-mode.md).
     self_check(settings)
+    # The API must hold its secrets (JWT, keys); other processes must not (K-01).
+    enforce_component_secrets(settings, "api")
     # Production: refuse dev switches, placeholder secrets and permissive origins (K-03).
     enforce_production_safety(settings, "api")
 

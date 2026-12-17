@@ -55,7 +55,51 @@ def generate() -> dict[str, str]:
         "GUARDIAN_LINK_PUBLIC_KEYS": f"1:{l_pub}",
         "VAPID_PRIVATE_KEY": v_priv,
         "VAPID_PUBLIC_KEY": v_pub,
+        # Passwords of the least-privilege database roles (kural/db/roles.py, K-01).
+        "WORKER_DB_PASSWORD": secrets.token_urlsafe(24),
+        "SANDBOX_DB_PASSWORD": secrets.token_urlsafe(24),
+        "MAINT_DB_PASSWORD": secrets.token_urlsafe(24),
     }
+
+
+# What each non-API process may be given, and nothing more (audit K-01). Compose hands a
+# container ONLY its own file, never .env.local, so the JWT secret, the Guard and skill
+# private keys and the provider keys are physically absent from the executor.
+PROCESS_ENV: dict[str, tuple[str, tuple[str, ...]]] = {
+    # file -> (database role, secrets copied from .env.local)
+    ".env.worker": (
+        "worker",
+        ("FIELD_ENCRYPTION_KEYS", "AUDIT_PEPPER", "GUARD_PUBLIC_KEYS", "SKILL_PUBLIC_KEYS"),
+    ),
+    ".env.sandbox": ("sandbox", ("AUDIT_PEPPER",)),
+    ".env.maint": ("maint", ("AUDIT_PEPPER",)),
+}
+DB_HOST = "postgres:5432"  # the compose service (internal-only backend network)
+
+
+def process_env_files(keys: dict[str, str], directory: Path) -> list[Path]:
+    """Write .env.worker / .env.sandbox / .env.maint from the full key set."""
+    written = []
+    for name, (role, names) in PROCESS_ENV.items():
+        pw = keys[f"{role.upper()}_DB_PASSWORD"]
+        # The URL (role, host) is in docker-compose.yml, where it overrides any DATABASE_URL a
+        # shared .env carries; only the password lives here, read by the driver as PGPASSWORD.
+        lines = [f"PGPASSWORD={pw}\n"]
+        lines += [f"{n}={keys[n]}\n" for n in names]
+        path = directory / name
+        path.write_text("".join(lines))
+        path.chmod(0o600)
+        written.append(path)
+    return written
+
+
+def read_env(path: Path) -> dict[str, str]:
+    out = {}
+    for ln in path.read_text().splitlines():
+        if "=" in ln and not ln.lstrip().startswith("#"):
+            k, _, v = ln.partition("=")
+            out[k.strip()] = v.strip()
+    return out
 
 
 def main() -> int:
@@ -73,6 +117,7 @@ def main() -> int:
         with out.open("a") as f:
             f.write("".join(f"{k}={v}\n" for k, v in new.items()))
         out.chmod(0o600)
+        process_env_files(read_env(out), out.resolve().parent)
         print(f"added {len(new)} missing key(s) to {out}: {', '.join(new) or 'none'}")
         return 0
     if out.exists() and not a.force:
@@ -80,7 +125,8 @@ def main() -> int:
         return 1
     out.write_text("".join(f"{k}={v}\n" for k, v in keys.items()))
     out.chmod(0o600)
-    print(f"wrote dev keys to {out}")
+    process_env_files(keys, out.resolve().parent)
+    print(f"wrote dev keys to {out} and the per-process env files next to it")
     return 0
 
 

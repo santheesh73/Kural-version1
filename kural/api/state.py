@@ -18,6 +18,7 @@ from kural.channels.phone.providers import Exotel, FakeProvider, Provider, Twili
 from kural.channels.whatsapp.adapter import WhatsAppAdapter
 from kural.core.clock import Clock, SystemClock
 from kural.core.config import Settings
+from kural.core.schedule import MAINTENANCE_QUEUE
 from kural.core.spend import SpendCap
 from kural.crypto.fields import FieldCipher
 from kural.crypto.keyring import KeyRing
@@ -54,7 +55,7 @@ class CeleryDispatcher:
         self._c.send_task("kural.run_skill", args=[run_id])
 
     def dispatch_deletion(self, job_id: str) -> None:
-        self._c.send_task("kural.delete_user", args=[job_id])
+        self._c.send_task("kural.delete_user", args=[job_id], queue=MAINTENANCE_QUEUE)
 
     def dispatch_probe(self, item_id: str) -> None:
         # Re-check a repair proposal in a fresh browser context (read skills only).

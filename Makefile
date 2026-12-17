@@ -24,9 +24,10 @@ down:
 # network); otherwise on the host (native postgres/redis dev setup).
 IN_API = docker compose ps --status running -q api 2>/dev/null | grep -q .
 
-migrate:
-	@if $(IN_API); then docker compose exec -T api alembic upgrade head; \
-	else $(UV) run alembic upgrade head; fi
+migrate:          ## schema, then the least-privilege roles of the worker/sandbox/maintenance (K-01)
+	@if $(IN_API); then docker compose exec -T api alembic upgrade head \
+	  && docker compose exec -T api python scripts/db_roles.py; \
+	else $(UV) run alembic upgrade head && $(PY) scripts/db_roles.py; fi
 
 seed:             ## dev user, consent, encrypted profile, published signed practice skills
 	@if $(IN_API); then docker compose exec -T api python scripts/seed.py; \

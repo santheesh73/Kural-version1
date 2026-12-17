@@ -54,8 +54,12 @@ try {
     }
 
     if (-not (Test-Path .env)) { Copy-Item .env.example .env -ErrorAction Stop }
-    # docker compose reads .env.local at start-up, so it must exist before the keys are made.
-    if (-not (Test-Path .env.local)) { New-Item -ItemType File .env.local -ErrorAction Stop | Out-Null }
+    # docker compose reads these env files at start-up, so they must exist before the keys
+    # are made (the keys step then fills them: .env.worker/.sandbox/.maint hold only what
+    # that container may have, never the JWT secret or a private key).
+    foreach ($f in @(".env.local", ".env.worker", ".env.sandbox", ".env.maint")) {
+        if (-not (Test-Path $f)) { New-Item -ItemType File $f -ErrorAction Stop | Out-Null }
+    }
 
     if ($Down) { Run "Stopping Kural" { docker compose down }; exit 0 }
 
@@ -73,6 +77,7 @@ try {
 
     Run "Starting the stack" { docker compose up -d --build --wait }
     Run "Creating the database tables" { docker compose exec -T api alembic upgrade head }
+    Run "Creating the restricted database roles" { docker compose exec -T api python scripts/db_roles.py }
     Run "Adding the practice user and skills" { docker compose exec -T api python scripts/seed.py }
 
     Write-Host ""

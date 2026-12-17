@@ -11,7 +11,7 @@ flowchart LR
     GU[Guard<br/>confirm matcher · read-back · mint tokens · policy · scam shield]
     RC[Receipts / replay]
   end
-  subgraph Worker["Executor worker (Celery) — public keys only"]
+  subgraph Worker["Executor worker (Celery) — public keys only, own DB role, no JWT secret"]
     EX[Step engine]
     BR[Chromium<br/>fresh context per run]
   end

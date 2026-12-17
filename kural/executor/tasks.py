@@ -6,6 +6,7 @@ import asyncio
 import base64
 import json
 import logging
+import sys
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -31,7 +32,8 @@ from kural.core.logging import configure_logging, run_id_var
 from kural.core.observability import RUN_SECONDS, RUNS, setup_tracing
 from kural.core.profile import self_check
 from kural.core.redaction import sensitive_values
-from kural.core.safety import enforce_production_safety
+from kural.core.safety import enforce_component_secrets, enforce_production_safety
+from kural.core.schedule import BEAT_SCHEDULE, MAINTENANCE_QUEUE, MAINTENANCE_TASKS
 from kural.crypto.fields import FieldCipher
 from kural.crypto.keyring import KeyRing
 from kural.db.models import (
@@ -61,10 +63,30 @@ settings = get_settings()
 self_check(settings)
 # Production: the same start-up refusal as the API (kural/core/safety.py, audit K-03).
 enforce_production_safety(settings, "worker")
+
+
+def _component() -> str:
+    """Which executor process this is. A `celery ... worker` command line is a worker even
+    if KURAL_COMPONENT was forgotten, so a missing label can never switch the secret check
+    off; plain imports (tests, tooling) are not checked."""
+    if settings.kural_component:
+        return settings.kural_component
+    return "worker" if "worker" in sys.argv[1:] else ""
+
+
+# Refuse to start a worker that holds the API's secrets (audit K-01). This runs at import,
+# in every environment: Celery's own start-up signals catch and log handler exceptions, so
+# a check hooked there would only print a warning and the worker would carry on.
+if _component():
+    enforce_component_secrets(settings, _component())
 celery_app = Celery("kural", broker=settings.redis_url)
 celery_app.conf.update(
     task_acks_late=True, worker_prefetch_multiplier=1, task_always_eager=settings.celery_eager
 )
+# Retention and account erasure run on their own queue, in their own container with its
+# own database role (docs/security-controls.md, K-01): the browser worker can never be
+# asked to delete user data and has no right to.
+celery_app.conf.task_routes = {name: {"queue": MAINTENANCE_QUEUE} for name in MAINTENANCE_TASKS}
 
 
 @worker_process_init.connect  # type: ignore[untyped-decorator,unused-ignore]
@@ -436,12 +458,9 @@ def sweep_deletions() -> int:
     return asyncio.run(process_deletion())
 
 
-# Retention runs every 5 minutes (downloads expire after 15). Needs a `celery beat`
-# process alongside the worker; see docker-compose.yml.
-celery_app.conf.beat_schedule = {
-    "purge-expired": {"task": "kural.cleanup_receipts", "schedule": 300.0},
-    "sweep-deletions": {"task": "kural.sweep_deletions", "schedule": 300.0},
-}
+# Retention runs every 5 minutes (downloads expire after 15): the schedule lives in
+# kural/core/schedule.py, run by `celery beat` (kural/executor/beat.py, no secrets).
+celery_app.conf.beat_schedule = BEAT_SCHEDULE
 
 
 @celery_app.task(name="kural.repair_probe")  # type: ignore[untyped-decorator]

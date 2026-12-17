@@ -76,6 +76,15 @@ def _setup_env() -> dict[str, str]:
 ENV = _setup_env()
 
 
+def _role_url(role: str) -> str:
+    """The database URL of a least-privilege role (kural/db/roles.py) on the test database."""
+    from urllib.parse import urlsplit
+
+    u = urlsplit(ENV["DATABASE_URL"])
+    pw = ENV[f"{role.upper()}_DB_PASSWORD"]
+    return f"{u.scheme}://kural_{role}:{pw}@{u.hostname}:{u.port or 5432}{u.path}"
+
+
 def _run(cmd: list[str], env: dict[str, str] | None = None) -> None:
     subprocess.run(cmd, cwd=ROOT, check=True, env=env or os.environ.copy())
 
@@ -90,6 +99,8 @@ def stack() -> Iterator[dict[str, Any]]:
     with psycopg.connect(dsn, autocommit=True) as c:
         c.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
     _run([py, "-m", "alembic", "upgrade", "head"])
+    # The executor processes below connect as their own least-privilege roles (K-01).
+    _run([py, "scripts/db_roles.py"])
     for p in (ROOT / "skills/practice").glob("*.yaml"):
         shutil.copy(p, WORK / "skills" / p.name)
     _run([py, "scripts/sign_skill.py", *map(str, (WORK / "skills").glob("*.yaml"))])
@@ -121,38 +132,71 @@ def stack() -> Iterator[dict[str, Any]]:
             stderr=subprocess.STDOUT,
         )
     )
-    worker_env = os.environ.copy()
-    worker_env.pop("GUARD_SIGNING_KEYS")  # executor never holds the Guard private key
-    worker_env.pop("SKILL_SIGNING_KEY")
-    worker_env["PYTHONUNBUFFERED"] = "1"  # child logs reach worker.log even on crash
-    worker_log = open(LOGS / "worker.log", "wb")  # noqa: SIM115
-    procs.append(
-        subprocess.Popen(
-            [
-                py,
-                "-m",
-                "celery",
-                "-A",
-                "kural.executor.tasks",
-                "worker",
-                "-Q",
-                "celery,forge",  # the Forge sandbox queue too (its own container in compose)
-                "--loglevel=INFO",
-                "--concurrency=2",
-                "--pool=prefork",
-            ],
-            cwd=ROOT,
-            env=worker_env,
-            stdout=worker_log,
-            stderr=subprocess.STDOUT,
+    py_ = py
+    proc_envs: dict[str, dict[str, str]] = {}
+
+    def proc(name: str, queue: str, component: str, role: str, keep: tuple[str, ...]) -> None:
+        """One Celery process with EXACTLY the environment its compose service gets: the
+        non-secret base plus its own secrets, and its own database role (audit K-01)."""
+        from kural.core.safety import EXECUTOR_FORBIDDEN
+        from scripts.gen_keys import generate
+
+        # Nothing the API alone may hold (JWT secret, Guard/skill private keys, provider
+        # tokens...) and none of the generated secrets: only `keep` is added back.
+        withheld = set(generate()) | {n.upper() for n in EXECUTOR_FORBIDDEN}
+        env = {k: v for k, v in os.environ.items() if k not in withheld}
+        env.update({k: ENV[k] for k in keep})
+        env["KURAL_COMPONENT"] = component
+        env["DATABASE_URL"] = _role_url(role)
+        env["PYTHONUNBUFFERED"] = "1"  # child logs reach the log file even on crash
+        # Settings also read `.env`/`.env.local` from the working directory: a developer's
+        # .env.local holds the JWT secret and every private key, which this process must not
+        # see. Run from an empty directory, as a container does.
+        env["PYTHONPATH"] = str(ROOT)
+        proc_envs[name] = env  # the audit tests read what each process really holds
+        log = open(LOGS / f"{name}.log", "wb")  # noqa: SIM115
+        procs.append(
+            subprocess.Popen(
+                [
+                    py_,
+                    "-m",
+                    "celery",
+                    "-A",
+                    "kural.executor.tasks",
+                    "worker",
+                    "-Q",
+                    queue,
+                    "--loglevel=INFO",
+                    "--concurrency=2",
+                    "--pool=prefork",
+                    "-n",
+                    f"{name}@%h",
+                ],
+                cwd=WORK,
+                env=env,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+            )
         )
-    )
+
+    # Each gets exactly what its compose service gets (scripts/gen_keys.py PROCESS_ENV).
+    from scripts.gen_keys import PROCESS_ENV
+
+    for name, queue, component, file in (
+        ("worker", "celery", "worker", ".env.worker"),
+        # The Forge sandbox queue and the maintenance queue have their own processes too
+        # (their own containers in compose), each with its own database role.
+        ("sandbox", "forge", "sandbox", ".env.sandbox"),
+        ("maintenance", "maintenance", "maintenance", ".env.maint"),
+    ):
+        role, keep = PROCESS_ENV[file]
+        proc(name, queue, component, role, keep)
     deadline = time.time() + 30
     while time.time() < deadline:
         try:
-            if (
-                httpx.get("http://127.0.0.1:8081/healthz").status_code == 200
-                and b"ready" in (LOGS / "worker.log").read_bytes()
+            if httpx.get("http://127.0.0.1:8081/healthz").status_code == 200 and all(
+                b"ready" in (LOGS / f"{n}.log").read_bytes()
+                for n in ("worker", "sandbox", "maintenance")
             ):
                 break
         except httpx.HTTPError:
@@ -160,7 +204,7 @@ def stack() -> Iterator[dict[str, Any]]:
         time.sleep(0.5)
     else:
         raise RuntimeError("stack did not start")
-    yield {"env": ENV, "logs": LOGS}
+    yield {"env": ENV, "logs": LOGS, "proc_envs": proc_envs}
     for p in procs:
         p.terminate()
         try:

@@ -48,6 +48,19 @@ for k in GUARDIAN_LINK_KEYS VAPID_PRIVATE_KEY SKILL_SIGNING_KEY; do
   wx env | grep -q "^$k=$" || fail "worker has $k"
 done
 pass "worker has no guardian-link, VAPID or skill signing key"
+# K-01: no session-minting secret, and its own least-privilege database login.
+for k in JWT_SECRET JWT_PREVIOUS_SECRETS WHATSAPP_TOKEN WHATSAPP_APP_SECRET SARVAM_API_KEY; do
+  wx env | grep -q "^$k=$" || fail "worker has $k"
+done
+pass "worker has no JWT secret and no provider keys"
+wx env | grep -q '^DATABASE_URL=.*kural_worker:' || fail "worker is not using its own database role"
+wx env | grep -q '^DATABASE_URL=.*//kural:kural@' && fail "worker has the owner database login"
+pass "worker uses the least-privilege database role"
+for svc in forge-sandbox maintenance; do
+  docker compose exec -T "$svc" sh -c 'test -z "$JWT_SECRET" && test -z "$GUARD_SIGNING_KEYS"' \
+    || fail "$svc holds an API secret"
+done
+pass "forge-sandbox and maintenance hold no JWT secret or Guard key"
 
 PYGET='import sys,urllib.request as u
 h=u.ProxyHandler({"http":sys.argv[2]} if sys.argv[2] else {})

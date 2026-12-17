@@ -80,6 +80,85 @@ def _not_https(url: str) -> bool:
     return urlsplit(url).scheme != "https"
 
 
+# --------------------------------------------------------------------------------------
+# Per-process secrets (audit K-01). The browser-facing executor reads hostile pages, so
+# it holds only what it needs to run a signed skill and nothing that could be used to act
+# as a user or approve its own step: no JWT secret (sessions, file links), no Guard or
+# skill private key, no helper-link key, no provider keys. These are refused in EVERY
+# environment, not just prod, because "dev" is where the mistake gets made.
+
+# Settings fields no executor-class process may hold. Values are never printed.
+EXECUTOR_FORBIDDEN: tuple[str, ...] = (
+    "jwt_secret",
+    "jwt_previous_secrets",
+    "guard_signing_keys",
+    "skill_signing_key",
+    "guardian_link_keys",
+    "vapid_private_key",
+    "llm_api_key",
+    "sarvam_api_key",
+    "whatsapp_token",
+    "whatsapp_app_secret",
+    "whatsapp_verify_token",
+    "twilio_auth_token",
+    "exotel_stream_secret",
+)
+
+# What each component must have to start (everything else is optional). The API's
+# `jwt_secret` was a hard pydantic requirement before K-01; it stays one, here.
+REQUIRED: dict[str, tuple[str, ...]] = {
+    "api": (
+        "jwt_secret",
+        "audit_pepper",
+        "field_encryption_keys",
+        "guard_public_keys",
+        "skill_public_keys",
+    ),
+    # Runs skills: decrypts the user's saved values, verifies skill and token signatures.
+    "worker": ("audit_pepper", "field_encryption_keys", "guard_public_keys", "skill_public_keys"),
+    # Tests community drafts on fixtures: audit rows only, no user data, no keys.
+    "sandbox": ("audit_pepper",),
+    # Retention and account erasure: deletes rows, never decrypts them.
+    "maintenance": ("audit_pepper",),
+}
+_MIN_LEN = {"jwt_secret": 32, "audit_pepper": 16}
+
+
+def forbidden_secrets_held(s: Settings) -> list[str]:
+    """Names (never values) of executor-forbidden secrets this process holds."""
+    return [n.upper() for n in EXECUTOR_FORBIDDEN if getattr(s, n)]
+
+
+def missing_required(s: Settings, component: str) -> list[str]:
+    out = []
+    for n in REQUIRED[component]:
+        v = getattr(s, n)
+        if not v or len(v) < _MIN_LEN.get(n, 1):
+            need = f" (at least {_MIN_LEN[n]} characters)" if n in _MIN_LEN else ""
+            out.append(f"{n.upper()}{need}")
+    return out
+
+
+def enforce_component_secrets(s: Settings, component: str) -> None:
+    """Fail fast: the API must have its secrets; every other process must NOT have the
+    API's. Called first thing at start-up (all environments)."""
+    if component not in REQUIRED:
+        raise UnsafeConfigurationError(f"unknown component {component!r}")
+    missing = missing_required(s, component)
+    if missing:
+        raise UnsafeConfigurationError(
+            f"{component}: missing required setting(s): {', '.join(missing)}"
+        )
+    if component != "api":
+        held = forbidden_secrets_held(s)
+        if held:
+            raise UnsafeConfigurationError(
+                f"{component}: refusing to start holding secret(s) it must never have: "
+                f"{', '.join(held)}. Give this process only its own env file "
+                "(.env.worker / .env.sandbox / .env.maint), never .env.local."
+            )
+
+
 def production_problems(s: Settings) -> list[str]:
     """Every reason ``s`` is unsafe for production (empty list = safe). Pure function of
     the settings, so it can be tested without starting anything."""
