@@ -6,9 +6,10 @@
     "title": "Executor worker holds the JWT secret, field-encryption keys, audit pepper and DB-owner credentials",
     "file": "docker-compose.yml",
     "lines": "51-70 (worker env); kural/core/config.py:23",
-    "status": "CONFIRMED",
+    "status": "FIXED",
     "fix": "Give the worker its own minimal settings model (no jwt_secret, no field keys except the profile-decrypt key it needs, no audit pepper); run it under a DB role limited to the tables the executor touches; add a startup assertion that the worker's env contains none of the API-only secrets.",
-    "test": "audit/tests/test_b_infra_static.py::test_A01_*, ::test_A01b_* (fail today)"
+    "test": "audit/tests/test_b_infra_static.py::test_A01_*, ::test_A01b_* (fail today)",
+    "fixed_in": "fix branch (see audit/REPORT.md, Re-audit)"
   },
   {
     "id": "K-02",
@@ -17,9 +18,10 @@
     "title": "Document parser child can read the API process's environment (Guard signing keys) and open network sockets; API container is not hardened",
     "file": "kural/documents/extract.py; kural/documents/_child.py:7-8; docker-compose.yml:41-50",
     "lines": "extract.py:37-60; _child.py:7-8; compose api service",
-    "status": "CONFIRMED",
+    "status": "FIXED",
     "fix": "Run the child in its own PID+net namespace (bwrap/unshare or a separate no-key container), or drop the key from the parsing process; add seccomp + read_only/cap_drop to the api service; keep the parse worker key-less like the executor.",
-    "test": "audit/tests/test_c_sandbox_audit_chain.py::test_A07b_*, ::test_A07c_*; test_b_infra_static.py::test_A07_*"
+    "test": "audit/tests/test_c_sandbox_audit_chain.py::test_A07b_*, ::test_A07c_*; test_b_infra_static.py::test_A07_*",
+    "fixed_in": "fix branch (see audit/REPORT.md, Re-audit)"
   },
   {
     "id": "K-03",
@@ -28,9 +30,10 @@
     "title": "KURAL_ENV defaults to 'dev', which enables unauthenticated /auth/dev-login (account takeover by display name, admin creation)",
     "file": "kural/core/config.py; kural/api/routers/auth.py",
     "lines": "config.py:17,237-238; auth.py:166-190",
-    "status": "CONFIRMED",
+    "status": "FIXED",
     "fix": "Make the default 'prod' (or require KURAL_ENV explicitly); refuse to start with dev-login enabled when a non-loopback bind or real provider keys are present; prod validator for secrets and public keys.",
-    "test": "audit/tests/integration/test_e_authz_privacy.py::test_E3_*; test_b_infra_static.py::test_A02_*"
+    "test": "audit/tests/integration/test_e_authz_privacy.py::test_E3_*; test_b_infra_static.py::test_A02_*",
+    "fixed_in": "fix branch (see audit/REPORT.md, Re-audit)"
   },
   {
     "id": "K-04",
@@ -39,9 +42,10 @@
     "title": "Admin role is read from the JWT claim, not the database per request (docs and CLAUDE.md say the opposite)",
     "file": "kural/api/deps.py; kural/forge/community.py",
     "lines": "deps.py:25-45,108-111; community.py:65",
-    "status": "CONFIRMED",
+    "status": "FIXED",
     "fix": "Resolve is_admin (and Forge roles) from the DB in `current_user`/`admin_user`, cached for seconds; or revoke the session family on demotion.",
-    "test": "audit/tests/integration/test_e_authz_privacy.py::test_E4_*"
+    "test": "audit/tests/integration/test_e_authz_privacy.py::test_E4_*",
+    "fixed_in": "fix branch (see audit/REPORT.md, Re-audit)"
   },
   {
     "id": "K-05",
@@ -50,9 +54,10 @@
     "title": "Schema accepts click/select/upload steps declared risk: read, which skips the Guard entirely",
     "file": "kural/contracts/skill.py; kural/executor/engine.py",
     "lines": "skill.py:170-215; engine.py:387 _authorise (only write/irreversible)",
-    "status": "CONFIRMED",
+    "status": "FIXED",
     "fix": "In `Step` validation: click on a non-allow-listed 'safe' target, select, upload, fill with a value => at least `write` unless the step type is explicitly a read-only navigation; compiler already defaults to write, enforce it in the schema.",
-    "test": "audit/tests/test_a_core_guarantees.py::test_F_click_submit_marked_read_is_accepted_by_schema"
+    "test": "audit/tests/test_a_core_guarantees.py::test_F_click_submit_marked_read_is_accepted_by_schema",
+    "fixed_in": "fix branch (see audit/REPORT.md, Re-audit)"
   },
   {
     "id": "K-06",
@@ -61,9 +66,10 @@
     "title": "Forge risk summary does not flag a write->read downgrade",
     "file": "kural/forge/risk.py",
     "lines": "38-79",
-    "status": "CONFIRMED",
+    "status": "FIXED",
     "fix": "Report any risk change in either direction, highlighted when risk decreases; block publish without an explicit reviewer acknowledgement.",
-    "test": "audit/tests/test_a_core_guarantees.py::test_F_forge_risk_summary_flags_downgrade_write_to_read"
+    "test": "audit/tests/test_a_core_guarantees.py::test_F_forge_risk_summary_flags_downgrade_write_to_read",
+    "fixed_in": "fix branch (see audit/REPORT.md, Re-audit)"
   },
   {
     "id": "K-07",
@@ -83,9 +89,10 @@
     "title": "Behind the PWA nginx every user shares one rate-limit bucket (no X-Forwarded-For, TRUSTED_PROXIES empty)",
     "file": "infra/docker/nginx.conf; kural/guard/ip_limit.py",
     "lines": "nginx.conf:12-14",
-    "status": "CONFIRMED",
+    "status": "FIXED",
     "fix": "Forward X-Forwarded-For/X-Real-IP, set TRUSTED_PROXIES to the nginx address, add per-account limits.",
-    "test": "audit/tests/test_b_infra_static.py::test_A09_*"
+    "test": "audit/tests/test_b_infra_static.py::test_A09_*",
+    "fixed_in": "fix branch (see audit/REPORT.md, Re-audit)"
   },
   {
     "id": "K-09",
@@ -94,9 +101,10 @@
     "title": "Redis has no password, Postgres uses kural:kural, API port bound on all interfaces",
     "file": "docker-compose.yml",
     "lines": "12-48",
-    "status": "CONFIRMED",
+    "status": "FIXED",
     "fix": "requirepass + env-provided DB password; bind 127.0.0.1 by default; prod validator refuses default credentials.",
-    "test": "audit/tests/test_b_infra_static.py::test_A08_*, ::test_api_published_port_*"
+    "test": "audit/tests/test_b_infra_static.py::test_A08_*, ::test_api_published_port_*",
+    "fixed_in": "fix branch (see audit/REPORT.md, Re-audit)"
   },
   {
     "id": "K-10",
@@ -105,9 +113,10 @@
     "title": "One free account can exhaust the global daily STT budget",
     "file": "kural/core/config.py",
     "lines": "131,183",
-    "status": "CONFIRMED",
+    "status": "FIXED",
     "fix": "Per-user daily caps well under the global cap; sign-up friction (phone verification); alerting on a single-user share of spend.",
-    "test": "new unit test: simulate one user at the per-minute limit for 24 h against the cap"
+    "test": "new unit test: simulate one user at the per-minute limit for 24 h against the cap",
+    "fixed_in": "fix branch (see audit/REPORT.md, Re-audit)"
   },
   {
     "id": "K-11",
@@ -240,5 +249,16 @@
     "status": "CONFIRMED",
     "fix": "Add mem/cpu limits.",
     "test": "-"
+  },
+  {
+    "id": "K-23",
+    "severity": "Low",
+    "area": "Docker/network",
+    "title": "Executor and parser containers share a network with the API's port 8000",
+    "file": "docker-compose.yml",
+    "lines": "",
+    "status": "CONFIRMED",
+    "fix": "Put the API on a network the worker and parser are not on (or publish only the nginx-facing port on a dedicated one); the worker needs Postgres, Redis and the proxy only.",
+    "test": "extend scripts/compose_smoke.sh: from the worker, a TCP connect to api:8000 must fail"
   }
 ]

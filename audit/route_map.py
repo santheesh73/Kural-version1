@@ -11,6 +11,10 @@ from fastapi.routing import APIRoute, APIWebSocketRoute
 from kural.api import deps
 from kural.api.app import create_app
 from kural.core.config import get_settings
+# K-03: the app now refuses to build an unsafe production config. This script only lists
+# routes (the same ones a production build registers), so skip that one start-up check here.
+import kural.api.app as _app_module
+_app_module.enforce_production_safety = lambda *a, **k: None
 app = create_app(get_settings())
 GUARDS = {"current_user": "user", "recently_authenticated": "user+reauth", "admin_user": "admin", "admin_recent": "admin+reauth",
           "passkey_stepup": "user+passkey-stepup"}

@@ -2,6 +2,68 @@
 
 Audited commit: `main` @ `5936d0f` (v1 + v2 phases 0-11 + Windows quick start), 2026-12-17. Auditor-written files are only under `audit/`; no application code was changed. Run every adversarial test with `audit/run_audit_tests.sh` (failures are expected: each is a finding).
 
+## Re-audit (after the Batch 1-3 fixes)
+
+Re-checked on the fix branch (13 commits on top of the audit commit `c94881f`, one finding per commit). Same method: the adversarial tests in `audit/tests/`, the product's own suites, and now a real Docker run (`audit/DOCKER_VERIFICATION.md`).
+
+### Fixed (9 findings: 3 High, 6 Medium)
+
+| ID | Was | Now | Proof |
+|---|---|---|---|
+| K-03 (High) | `KURAL_ENV` defaulted to `dev`; `/auth/dev-login` open | defaults to `prod`; start-up refuses dev-login, dev flags, default/dev keys, non-https origins, localhost passkey ID, debug docs, empty parser URL | `tests/unit/test_safety.py`; audit E3 green |
+| K-01 (High) | worker held JWT secret, audit pepper, API keys, owner DB role | worker, Forge sandbox and maintenance start with none of them (they refuse to start with one) and run on their own least-privilege DB roles | audit A01/A01b green; `tests/integration/test_compromised_worker.py`; Docker run: worker role denied on `users`/`audit_log`/`DROP` |
+| K-02 (High) | parsing child could read the API's environment (Guard keys) | parsing runs in its own `doc-parser` container with no secrets, DB, Redis or internet, and the child is confined by Landlock + seccomp | audit A07/A07b green; Docker run: parser env holds no secret, no route to Postgres/Redis/internet; API now read-only, non-root, caps dropped |
+| K-04 (Medium) | admin/Forge role came from the JWT | tokens carry identity only; roles are read from the database on every request | audit E4 green; `tests/integration/test_roles_from_database.py` |
+| K-05 (Medium) | a write step could be authored as `risk: read` | the schema classifies by action and target words (English + Tamil); a read click named like a commit is refused, a submit-named read click needs `lookup: true` | `tests/unit/test_risk_by_target.py` (17); audit F click test green |
+| K-06 (Medium) | Forge review did not show a write->read downgrade | review returns and the admin UI shows every risk, secret, allow-list and helper change in a red alert box | audit F risk-summary test green; admin UI test |
+| K-08 (Medium) | one rate-limit bucket for every user behind nginx | nginx overwrites `X-Forwarded-For`; the API trusts only the two nginx addresses | audit A09 green; `tests/unit/test_proxy_deployment.py` (**UNVERIFIED live**: the nginx images were not built in the Docker run) |
+| K-09 (Medium) | Redis without a password, Postgres `kural:kural`, API on all interfaces | generated passwords, refusal to start on a weak or missing one in every environment, API on loopback only | audit A08 + published-port test green; `tests/unit/test_credentials.py` (26) |
+| K-10 (Medium) | one account could use the whole daily STT/TTS/LLM budget | per-user daily caps next to the global ones, charged before the global counter, on every channel | `tests/unit/test_spend_per_user.py` (includes a test that fails if any STT/TTS call is outside the per-user wrapper); `tests/integration/test_voice.py::test_a_tts_call_is_counted_against_the_signed_in_user` |
+
+### Audit tests: 19 failing before, 6 now (of 103)
+
+Still red, by design, because they belong to findings not in this batch: `A10` (K-11, CSP header), `A14` and `E7` (K-07, audit chain), `A17` (K-15, official-domain list), `E8` (K-12, retention sweep), `E9` (K-17, Content-Length).
+
+**Two audit tests were amended, and you should know exactly how** (the rule was "do not weaken a test"; these are the two places a fix made the old test's *method* invalid while its *claim* is unchanged):
+1. `test_F_forge_risk_summary_flags_downgrade_write_to_read` built its attack by relabelling a write click as `risk: read`. K-05 now rejects that at the schema, so the test could not even build the draft. It now also sets `lookup: true` on click steps (the one thing an attacker has left), and the assertion that the review must flag the downgrade is **unchanged**.
+2. `test_A07b` read the parent's `/proc/<pid>/environ` and asserted the output was `"False"`. With Landlock the read is now refused, so the child prints `"denied"`. The assertion accepts `"False"` or `"denied"`; `"True"` (the canary was readable) still fails it. It fails without the fix.
+Also `audit/route_map.py` skips the new start-up safety check, since it only lists routes.
+
+### Real problems this round found in my own work
+- **API could not reach Postgres or Redis in compose** (K-02 follow-up, `7e30456`): a shallow YAML merge dropped the shared `environment`. Only a real `docker compose up` shows it; now a unit test guards it.
+- **The test-suite rate-limit reset never worked** (it scanned `ip:*`; the limiter writes `kural:rl:ip:*`), so a full run could 429 a `dev-login`. And two WhatsApp reminder tests counted messages before the previous reply's voice note had gone out. Both are test fixes only (`b2ca840`).
+- **K-23 (new, Low, not fixed):** the worker and the doc-parser share a network with the API's port 8000, so they can reach it. They hold no token and every protected route answered 401, but the worker has no need to reach the API at all. For the Medium/Low batch.
+
+### Results (final gate)
+| Check | Result |
+|---|---|
+| Unit | 941 passed |
+| Integration (real Postgres, Redis, worker, Chromium) | 167 passed, 1 skipped (needs Docker) |
+| End to end (Playwright) | 8 passed |
+| Evals | 13 of 13 pass (injection 27 pages 0 unauthorised, leak 0 hits, languages 0 false yes, telephony 0 false yes) |
+| Frontend | admin 25, PWA 92 passed |
+| ruff, ruff format, mypy strict, import-linter (21 contracts), gitleaks | clean |
+| Docker (real daemon, repo compose) | pass on the nine requirements in `audit/DOCKER_VERIFICATION.md`; **not run:** the repo's own Dockerfile (blocked hosts), a real browser job inside the worker, ffmpeg/Tesseract, the nginx images |
+
+Behaviour changes to know about: the published API port is loopback-only; an existing Postgres volume keeps its old password, so run `docker compose down -v` once; `KURAL_ENV` unset now means production, so a dev stack must say `KURAL_ENV=dev`.
+
+### New scorecard
+| Area | Before | Now | Why |
+|---|---|---|---|
+| Core guarantees | 7 | 8 | the three indirect routes around the token guarantee (K-01, K-02, K-05/06) are closed and tested; the audit chain can still be rewritten by the app's own DB role (K-07) |
+| Security | 5 | 7 | safe default, no shared secrets in the executor, isolated parser, hardened API, real client IP, credentials everywhere; still no CSP header (K-11) and no live-nginx check |
+| Privacy | 7 | 7 | unchanged: retention sweep gaps (K-12) and Forge erasure (K-13) remain |
+| Accessibility | 7 | 7 | unchanged: no real TalkBack/NVDA test |
+| Reliability | 7 | 7 | unchanged; two flaky tests fixed, drift survival the same (66.7% / 84.4%) |
+| Evals honesty | 8 | 8 | unchanged |
+| Code quality | 8 | 8 | unchanged |
+| Docs accuracy | 7 | 7 | new controls documented (rows 162-166); K-19 items remain |
+| Portfolio readiness | 8 | 8 | unchanged; the Docker run now backs the hardening claims |
+
+Verdict: still **ready for demo only**, but the three High findings are closed, so the remaining blockers are the Medium/Low list and the provider keys, reviews and user testing already listed.
+
+(Original audit, as first written, follows.)
+
 ## Executive summary
 - **Verdict: Ready for demo only.** Not ready for real users.
 - The core design is real and well tested: Ed25519 single-use tokens bound to values, a deterministic yes/no matcher, a pure planner, import-linter boundaries, signed skills, a deny-by-default proxy. 737 unit, 143 integration, 8 E2E tests and 13/13 eval suites pass; gitleaks and pip-audit are clean; every route either rejects anonymous callers or is public by design; cross-user access to documents, forms, runs and receipts is refused.
