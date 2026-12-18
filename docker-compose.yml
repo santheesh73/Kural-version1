@@ -80,6 +80,12 @@ services:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
     environment:
+      # A YAML merge (`<<`) is shallow: this block REPLACES the anchor's `environment`, so the
+      # two service addresses must be repeated here or the API falls back to the `localhost`
+      # of `.env` and cannot reach Postgres or Redis (found by running it, audit K-02 follow-up).
+      DATABASE_URL: postgresql+asyncpg://kural@postgres:5432/kural
+      REDIS_URL: redis://redis:6379/0
+      BROWSER_HOST_RULES: ""
       # Hostile files are parsed in their own container (audit K-02), never in this process.
       DOCUMENT_PARSER_URL: http://doc-parser:9000
       # Only the two nginx containers (fixed addresses on `frontend`) may say who the real
