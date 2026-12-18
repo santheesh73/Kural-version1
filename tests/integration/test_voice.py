@@ -82,6 +82,41 @@ def test_tts_returns_wav_and_rewrites_numbers(client: Any, auth: dict[str, str])
     assert client.post("/voice/tts", headers=auth, json={"text": "x" * 501}).status_code == 422
 
 
+def test_a_tts_call_is_counted_against_the_signed_in_user(
+    client: Any, auth: dict[str, str]
+) -> None:
+    """K-10: the PWA's paid call is charged to its own user, not only to the global cap.
+
+    The fake provider is free, so it isn't wrapped by the cap; wrap it here the way the
+    factory wraps a real one, so the route's own attribution is what is under test.
+    """
+    import datetime as dt
+
+    import redis
+
+    from kural.core.spend import SpendCap
+    from kural.voice.capped import CappedTTS
+    from kural.voice.fallback import FallbackTTS
+
+    state = client.app.state.kural
+    day = dt.datetime.now(dt.UTC).strftime("%Y%m%d")
+    r = redis.Redis.from_url(state.settings.redis_url)
+    pattern = f"spend:tts:{day}:u:*"
+    for k in r.scan_iter(pattern):
+        r.delete(k)
+    cap = SpendCap(state.redis, {"tts": 1000}, {"tts": 100})
+    original = state.tts
+    state.tts = FallbackTTS([CappedTTS(original.providers[0], cap)], 5.0)
+    try:
+        ok = client.post("/voice/tts", headers=auth, json={"text": "hello", "lang": "en"})
+    finally:
+        state.tts = original
+    assert ok.status_code == 200
+    # Exactly one user's counter appeared, and it counted this call.
+    mine = list(r.scan_iter(pattern))
+    assert len(mine) == 1 and int(r.get(mine[0]) or 0) == 1
+
+
 def test_spoken_yes_without_confidence_needs_saying_twice(
     client: Any, auth: dict[str, str]
 ) -> None:

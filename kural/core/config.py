@@ -148,6 +148,12 @@ class Settings(BaseSettings):
     spend_daily_stt_calls: int = 50_000
     spend_daily_tts_calls: int = 100_000
     spend_daily_llm_calls: int = 50_000
+    # Per-user daily caps, spanning every paid provider of a kind (audit K-10): a heavy but
+    # honest user (a few hundred utterances a day) fits, one account cannot spend the
+    # global budget. 0 = off. Each must stay well below its global cap (checked at load).
+    spend_daily_stt_per_user: int = 600
+    spend_daily_tts_per_user: int = 1_500
+    spend_daily_llm_per_user: int = 400
     phone_silence_prompt_s: float = 10.0
     # v2 document reader (docs/document-reader.md)
     document_max_bytes: int = 5_000_000
@@ -258,6 +264,20 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _redis_password_into_url(self) -> Settings:
         self.redis_url = with_password(self.redis_url, self.redis_password)
+        return self
+
+    @model_validator(mode="after")
+    def _a_user_cap_is_below_the_global_cap(self) -> Settings:
+        # The audit's arithmetic: if one user's cap reaches the global one, one account can
+        # still empty the budget. Tolerate "off" (0) on either side, nothing else.
+        for kind in ("stt", "tts", "llm"):
+            user = getattr(self, f"spend_daily_{kind}_per_user")
+            total = getattr(self, f"spend_daily_{kind}_calls")
+            if user > 0 and total > 0 and user * 10 > total:
+                raise ValueError(
+                    f"spend_daily_{kind}_per_user ({user}) must be at most a tenth of "
+                    f"spend_daily_{kind}_calls ({total}), or one user could spend the budget"
+                )
         return self
 
     @field_validator("trusted_proxies", mode="after")

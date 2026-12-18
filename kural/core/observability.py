@@ -65,6 +65,12 @@ CALLS = Counter("kural_calls_total", "Phone calls by how they ended", ["provider
 SPEND_REFUSED = Counter(
     "kural_spend_refused_total", "Model calls refused by the global daily cap", ["kind"]
 )
+SPEND_USER_REFUSED = Counter(
+    "kural_spend_user_refused_total", "Model calls refused by a user's own daily cap", ["kind"]
+)
+SPEND_UNATTRIBUTED = Counter(
+    "kural_spend_unattributed_total", "Model calls made with no user to charge them to", ["kind"]
+)
 SPEND_USED = Gauge("kural_spend_used", "Model calls counted against today's cap", ["kind"])
 REMINDERS = Counter(
     "kural_reminders_total", "Reminder sends by channel and outcome", ["channel", "outcome"]

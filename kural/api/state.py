@@ -203,6 +203,11 @@ def build_state(settings: Settings, sm: async_sessionmaker[AsyncSession]) -> App
             "tts": settings.spend_daily_tts_calls,
             "llm": settings.spend_daily_llm_calls,
         },
+        {
+            "stt": settings.spend_daily_stt_per_user,
+            "tts": settings.spend_daily_tts_per_user,
+            "llm": settings.spend_daily_llm_per_user,
+        },
     )
     return AppState(
         settings=settings,
