@@ -312,7 +312,9 @@ def _clear_ip_buckets() -> None:
     import redis as sync_redis
 
     r = sync_redis.Redis.from_url(ENV["REDIS_URL"])
-    for key in r.scan_iter("ip:*"):
+    # The limiter stores its counters under "kural:rl:" (RedisRateLimiter.hit); a bare
+    # "ip:*" pattern matches nothing, which is why this reset once did nothing at all.
+    for key in r.scan_iter("kural:rl:ip:*"):
         r.delete(key)
 
 
