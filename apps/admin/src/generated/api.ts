@@ -5,17 +5,7 @@ export interface Accepted {
   say?: Bilingual | null;
 }
 
-export type Action =
-  | "goto"
-  | "fill"
-  | "click"
-  | "select"
-  | "check"
-  | "wait_for"
-  | "extract"
-  | "download"
-  | "captcha"
-  | "upload";
+export type Action = "goto" | "fill" | "click" | "select" | "check" | "wait_for" | "extract" | "download" | "captcha" | "upload";
 
 export interface ActivityItem {
   kind: string;
@@ -541,8 +531,7 @@ export interface StartRunRequest {
 }
 
 export interface StartRunResponse {
-  status:
-    "started" | "needs_input" | "no_match" | "cancelled" | "consent_required" | "busy" | "form";
+  status: "started" | "needs_input" | "no_match" | "cancelled" | "consent_required" | "busy" | "form";
   run_id?: string | null;
   skill_id?: string | null;
   dialog_id?: string | null;
@@ -564,8 +553,7 @@ export interface SubmissionView {
   skill_id: string;
   skill_version: number;
   author: string | null;
-  status:
-    "testing" | "in_review" | "test_failed" | "pii_found" | "published" | "rejected" | "withdrawn";
+  status: "testing" | "in_review" | "test_failed" | "pii_found" | "published" | "rejected" | "withdrawn";
   note: string;
   minutes_claimed: number;
   pii_findings: Array<Record<string, string>>;
@@ -607,7 +595,12 @@ export interface ValidationError {
   ctx?: Record<string, unknown>;
 }
 
-export type Fetcher = <T>(method: string, path: string, body?: unknown, as?: "blob") => Promise<T>;
+export type Fetcher = <T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  as?: "blob",
+) => Promise<T>;
 
 const qs = (q: Record<string, unknown>): string => {
   const s = new URLSearchParams();
@@ -623,144 +616,106 @@ export function createClient(f: Fetcher) {
       f<Array<Record<string, unknown>>>("GET", `/admin/a11y-reports` + qs(query)),
     /** GET /admin/a11y-reports/{report_id} */
     a11yReport: (report_id: string) =>
-      f<Record<string, unknown>>(
-        "GET",
-        `/admin/a11y-reports/${encodeURIComponent(String(report_id))}`,
-      ),
+      f<Record<string, unknown>>("GET", `/admin/a11y-reports/${encodeURIComponent(String(report_id))}`),
     /** GET /admin/a11y-reports/{report_id}/export */
     a11yExport: (report_id: string, query: { format?: "md" | "html" | "pdf" } = {}) =>
-      f<unknown>(
-        "GET",
-        `/admin/a11y-reports/${encodeURIComponent(String(report_id))}/export` + qs(query),
-      ),
+      f<unknown>("GET", `/admin/a11y-reports/${encodeURIComponent(String(report_id))}/export` + qs(query)),
     /** GET /admin/acl */
-    aclStatus: () => f<Record<string, Array<string>>>("GET", `/admin/acl`),
+    aclStatus: () =>
+      f<Record<string, Array<string>>>("GET", `/admin/acl`),
     /** GET /admin/audit */
     auditEvents: (query: { before?: number | null; limit?: number } = {}) =>
       f<Array<Record<string, unknown>>>("GET", `/admin/audit` + qs(query)),
     /** GET /admin/audit/verify */
-    auditVerify: () => f<Record<string, unknown>>("GET", `/admin/audit/verify`),
+    auditVerify: () =>
+      f<Record<string, unknown>>("GET", `/admin/audit/verify`),
     /** GET /admin/deletion-jobs */
-    deletionJobs: () => f<Array<Record<string, unknown>>>("GET", `/admin/deletion-jobs`),
+    deletionJobs: () =>
+      f<Array<Record<string, unknown>>>("GET", `/admin/deletion-jobs`),
     /** GET /admin/evals */
-    evals: () => f<Array<Record<string, unknown>>>("GET", `/admin/evals`),
+    evals: () =>
+      f<Array<Record<string, unknown>>>("GET", `/admin/evals`),
     /** GET /admin/explore/runs */
     exploreRuns: (query: { limit?: number } = {}) =>
       f<Array<Record<string, unknown>>>("GET", `/admin/explore/runs` + qs(query)),
     /** GET /admin/explore/runs/{explore_id}/draft */
     exploreDraft: (explore_id: string) =>
-      f<Record<string, string>>(
-        "GET",
-        `/admin/explore/runs/${encodeURIComponent(String(explore_id))}/draft`,
-      ),
+      f<Record<string, string>>("GET", `/admin/explore/runs/${encodeURIComponent(String(explore_id))}/draft`),
     /** GET /admin/forge/recordings */
-    recordings: () => f<Array<Record<string, unknown>>>("GET", `/admin/forge/recordings`),
+    recordings: () =>
+      f<Array<Record<string, unknown>>>("GET", `/admin/forge/recordings`),
     /** POST /admin/forge/recordings */
     uploadRecording: (body: Recording) =>
       f<Record<string, unknown>>("POST", `/admin/forge/recordings`, body),
     /** POST /admin/forge/recordings/{rec_id}/compile */
     compileRecording: (rec_id: string, body: CompileIn) =>
-      f<Record<string, string>>(
-        "POST",
-        `/admin/forge/recordings/${encodeURIComponent(String(rec_id))}/compile`,
-        body,
-      ),
+      f<Record<string, string>>("POST", `/admin/forge/recordings/${encodeURIComponent(String(rec_id))}/compile`, body),
     /** GET /admin/health/skills */
-    skillHealth: () => f<Array<Record<string, unknown>>>("GET", `/admin/health/skills`),
+    skillHealth: () =>
+      f<Array<Record<string, unknown>>>("GET", `/admin/health/skills`),
     /** GET /admin/repair-queue */
-    repairQueue: () => f<Array<Record<string, unknown>>>("GET", `/admin/repair-queue`),
+    repairQueue: () =>
+      f<Array<Record<string, unknown>>>("GET", `/admin/repair-queue`),
     /** GET /admin/repair-queue/{item_id} */
     repairItem: (item_id: string) =>
-      f<Record<string, unknown>>(
-        "GET",
-        `/admin/repair-queue/${encodeURIComponent(String(item_id))}`,
-      ),
+      f<Record<string, unknown>>("GET", `/admin/repair-queue/${encodeURIComponent(String(item_id))}`),
     /** POST /admin/repair-queue/{item_id}/accept */
     acceptRepair: (item_id: string) =>
-      f<Record<string, unknown>>(
-        "POST",
-        `/admin/repair-queue/${encodeURIComponent(String(item_id))}/accept`,
-      ),
+      f<Record<string, unknown>>("POST", `/admin/repair-queue/${encodeURIComponent(String(item_id))}/accept`),
     /** POST /admin/repair-queue/{item_id}/dismiss */
     dismissRepair: (item_id: string) =>
-      f<Record<string, string>>(
-        "POST",
-        `/admin/repair-queue/${encodeURIComponent(String(item_id))}/dismiss`,
-      ),
+      f<Record<string, string>>("POST", `/admin/repair-queue/${encodeURIComponent(String(item_id))}/dismiss`),
     /** POST /admin/repair-queue/{item_id}/propose */
     proposeRepair: (item_id: string) =>
-      f<Record<string, unknown>>(
-        "POST",
-        `/admin/repair-queue/${encodeURIComponent(String(item_id))}/propose`,
-      ),
+      f<Record<string, unknown>>("POST", `/admin/repair-queue/${encodeURIComponent(String(item_id))}/propose`),
     /** GET /admin/runs */
-    runs: (
-      query: {
-        status?: "queued" | "running" | "succeeded" | "blocked" | "failed" | "cancelled" | null;
-        limit?: number;
-      } = {},
-    ) => f<Array<Record<string, unknown>>>("GET", `/admin/runs` + qs(query)),
+    runs: (query: { status?: "queued" | "running" | "succeeded" | "blocked" | "failed" | "cancelled" | null; limit?: number } = {}) =>
+      f<Array<Record<string, unknown>>>("GET", `/admin/runs` + qs(query)),
     /** GET /admin/skills */
-    skills: () => f<Array<Record<string, unknown>>>("GET", `/admin/skills`),
+    skills: () =>
+      f<Array<Record<string, unknown>>>("GET", `/admin/skills`),
     /** POST /admin/skills/drafts */
     createDraft: (body: DraftIn) =>
       f<Record<string, unknown>>("POST", `/admin/skills/drafts`, body),
     /** GET /admin/skills/{skill_id}/{version} */
     skillDetail: (skill_id: string, version: number) =>
-      f<Record<string, unknown>>(
-        "GET",
-        `/admin/skills/${encodeURIComponent(String(skill_id))}/${encodeURIComponent(String(version))}`,
-      ),
+      f<Record<string, unknown>>("GET", `/admin/skills/${encodeURIComponent(String(skill_id))}/${encodeURIComponent(String(version))}`),
     /** POST /admin/skills/{skill_id}/{version}/approve */
     approve: (skill_id: string, version: number) =>
-      f<Record<string, string>>(
-        "POST",
-        `/admin/skills/${encodeURIComponent(String(skill_id))}/${encodeURIComponent(String(version))}/approve`,
-      ),
+      f<Record<string, string>>("POST", `/admin/skills/${encodeURIComponent(String(skill_id))}/${encodeURIComponent(String(version))}/approve`),
     /** POST /admin/skills/{skill_id}/{version}/reject */
     reject: (skill_id: string, version: number) =>
-      f<Record<string, string>>(
-        "POST",
-        `/admin/skills/${encodeURIComponent(String(skill_id))}/${encodeURIComponent(String(version))}/reject`,
-      ),
+      f<Record<string, string>>("POST", `/admin/skills/${encodeURIComponent(String(skill_id))}/${encodeURIComponent(String(version))}/reject`),
     /** POST /admin/skills/{skill_id}/{version}/retire */
     retireSkill: (skill_id: string, version: number) =>
-      f<Record<string, string>>(
-        "POST",
-        `/admin/skills/${encodeURIComponent(String(skill_id))}/${encodeURIComponent(String(version))}/retire`,
-      ),
+      f<Record<string, string>>("POST", `/admin/skills/${encodeURIComponent(String(skill_id))}/${encodeURIComponent(String(version))}/retire`),
     /** GET /admin/skills/{skill_id}/{version}/review */
     reviewView: (skill_id: string, version: number) =>
-      f<Record<string, unknown>>(
-        "GET",
-        `/admin/skills/${encodeURIComponent(String(skill_id))}/${encodeURIComponent(String(version))}/review`,
-      ),
+      f<Record<string, unknown>>("GET", `/admin/skills/${encodeURIComponent(String(skill_id))}/${encodeURIComponent(String(version))}/review`),
     /** GET /admin/users */
     users: (query: { limit?: number; offset?: number } = {}) =>
       f<Array<Record<string, unknown>>>("GET", `/admin/users` + qs(query)),
     /** PATCH /admin/users/{user_id} */
     patchUser: (user_id: string, body: UserPatch) =>
-      f<Record<string, unknown>>(
-        "PATCH",
-        `/admin/users/${encodeURIComponent(String(user_id))}`,
-        body,
-      ),
+      f<Record<string, unknown>>("PATCH", `/admin/users/${encodeURIComponent(String(user_id))}`, body),
     /** POST /admin/users/{user_id}/sessions/revoke */
     revokeUserSessions: (user_id: string) =>
-      f<Record<string, number>>(
-        "POST",
-        `/admin/users/${encodeURIComponent(String(user_id))}/sessions/revoke`,
-      ),
+      f<Record<string, number>>("POST", `/admin/users/${encodeURIComponent(String(user_id))}/sessions/revoke`),
     /** POST /auth/dev-login */
-    devLogin: (body: DevLogin) => f<Record<string, string>>("POST", `/auth/dev-login`, body),
+    devLogin: (body: DevLogin) =>
+      f<Record<string, string>>("POST", `/auth/dev-login`, body),
     /** POST /auth/logout */
-    logout: () => f<void>("POST", `/auth/logout`),
+    logout: () =>
+      f<void>("POST", `/auth/logout`),
     /** POST /auth/otp/request */
-    otpRequest: (body: OtpSendRequest) => f<Accepted>("POST", `/auth/otp/request`, body),
+    otpRequest: (body: OtpSendRequest) =>
+      f<Accepted>("POST", `/auth/otp/request`, body),
     /** POST /auth/otp/verify */
-    otpVerify: (body: OtpVerifyRequest) => f<LoginResult>("POST", `/auth/otp/verify`, body),
+    otpVerify: (body: OtpVerifyRequest) =>
+      f<LoginResult>("POST", `/auth/otp/verify`, body),
     /** POST /auth/passkey/login/options */
-    loginOptions: () => f<PasskeyOptions>("POST", `/auth/passkey/login/options`),
+    loginOptions: () =>
+      f<PasskeyOptions>("POST", `/auth/passkey/login/options`),
     /** POST /auth/passkey/login/verify */
     loginVerify: (body: PasskeyVerifyRequest) =>
       f<LoginResult>("POST", `/auth/passkey/login/verify`, body),
@@ -771,21 +726,26 @@ export function createClient(f: Fetcher) {
     registerVerify: (body: RegisterVerifyRequest) =>
       f<LoginResult | Accepted>("POST", `/auth/passkey/register/verify`, body),
     /** POST /auth/reauth/options */
-    reauthOptions: () => f<PasskeyOptions>("POST", `/auth/reauth/options`),
+    reauthOptions: () =>
+      f<PasskeyOptions>("POST", `/auth/reauth/options`),
     /** POST /auth/reauth/otp */
-    reauthOtp: (body: ReauthOtpRequest) => f<ReauthResult>("POST", `/auth/reauth/otp`, body),
+    reauthOtp: (body: ReauthOtpRequest) =>
+      f<ReauthResult>("POST", `/auth/reauth/otp`, body),
     /** POST /auth/reauth/verify */
     reauthVerify: (body: PasskeyVerifyRequest) =>
       f<ReauthResult>("POST", `/auth/reauth/verify`, body),
     /** POST /auth/refresh */
-    refresh: () => f<LoginResult>("POST", `/auth/refresh`),
+    refresh: () =>
+      f<LoginResult>("POST", `/auth/refresh`),
     /** POST /channels/phone/{provider}/webhook */
     answerCall: (provider: string) =>
       f<unknown>("POST", `/channels/phone/${encodeURIComponent(String(provider))}/webhook`),
     /** GET /channels/whatsapp/webhook */
-    whatsappVerify: () => f<void>("GET", `/channels/whatsapp/webhook`),
+    whatsappVerify: () =>
+      f<void>("GET", `/channels/whatsapp/webhook`),
     /** POST /channels/whatsapp/webhook */
-    whatsappWebhook: () => f<Record<string, boolean>>("POST", `/channels/whatsapp/webhook`),
+    whatsappWebhook: () =>
+      f<Record<string, boolean>>("POST", `/channels/whatsapp/webhook`),
     /** POST /dev/channels/{channel}/link */
     fakeLink: (channel: "whatsapp" | "phone", body: FakeLink) =>
       f<void>("POST", `/dev/channels/${encodeURIComponent(String(channel))}/link`, body),
@@ -796,11 +756,14 @@ export function createClient(f: Fetcher) {
     fakeSync: (channel: "whatsapp" | "phone", body: FakeSync) =>
       f<FakeOut>("POST", `/dev/channels/${encodeURIComponent(String(channel))}/sync`, body),
     /** GET /dev/guardian/outbox */
-    devOutbox: () => f<Array<Record<string, unknown>>>("GET", `/dev/guardian/outbox`),
+    devOutbox: () =>
+      f<Array<Record<string, unknown>>>("GET", `/dev/guardian/outbox`),
     /** GET /documents */
-    listDocuments: () => f<Array<DocumentSummary>>("GET", `/documents`),
+    listDocuments: () =>
+      f<Array<DocumentSummary>>("GET", `/documents`),
     /** POST /documents */
-    upload: (body: UploadDocument) => f<DocumentView>("POST", `/documents`, body),
+    upload: (body: UploadDocument) =>
+      f<DocumentView>("POST", `/documents`, body),
     /** POST /documents/from-run-file */
     fromRunFile: (body: DocumentFromRunFile) =>
       f<DocumentView>("POST", `/documents/from-run-file`, body),
@@ -814,75 +777,62 @@ export function createClient(f: Fetcher) {
     getFile: (file_id: string, query: { u?: string; exp?: number; sig?: string } = {}) =>
       f<unknown>("GET", `/files/${encodeURIComponent(String(file_id))}` + qs(query)),
     /** GET /forge/me */
-    forgeMe: () => f<Record<string, unknown>>("GET", `/forge/me`),
+    forgeMe: () =>
+      f<Record<string, unknown>>("GET", `/forge/me`),
     /** GET /forge/me/hours.csv */
-    forgeHours: () => f<void>("GET", `/forge/me/hours.csv`),
+    forgeHours: () =>
+      f<void>("GET", `/forge/me/hours.csv`),
     /** GET /forge/members */
-    forgeMembers: () => f<Array<Record<string, unknown>>>("GET", `/forge/members`),
+    forgeMembers: () =>
+      f<Array<Record<string, unknown>>>("GET", `/forge/members`),
     /** PUT /forge/members/{user_id} */
     forgeSetMember: (user_id: string, body: MemberIn) =>
       f<void>("PUT", `/forge/members/${encodeURIComponent(String(user_id))}`, body),
     /** GET /forge/reports */
-    forgeReports: () => f<Array<Record<string, unknown>>>("GET", `/forge/reports`),
+    forgeReports: () =>
+      f<Array<Record<string, unknown>>>("GET", `/forge/reports`),
     /** POST /forge/reports/{report_id}/resolve */
     forgeResolve: (report_id: string, body: ResolveIn) =>
       f<void>("POST", `/forge/reports/${encodeURIComponent(String(report_id))}/resolve`, body),
     /** POST /forge/skills/{skill_id}/pull */
     forgePull: (skill_id: string, body: PullIn) =>
-      f<Record<string, unknown>>(
-        "POST",
-        `/forge/skills/${encodeURIComponent(String(skill_id))}/pull`,
-        body,
-      ),
+      f<Record<string, unknown>>("POST", `/forge/skills/${encodeURIComponent(String(skill_id))}/pull`, body),
     /** GET /forge/submissions */
-    forgeSubmissions: () => f<Array<Record<string, unknown>>>("GET", `/forge/submissions`),
+    forgeSubmissions: () =>
+      f<Array<Record<string, unknown>>>("GET", `/forge/submissions`),
     /** POST /forge/submissions */
-    forgeSubmit: (body: SubmissionIn) => f<SubmissionView>("POST", `/forge/submissions`, body),
+    forgeSubmit: (body: SubmissionIn) =>
+      f<SubmissionView>("POST", `/forge/submissions`, body),
     /** GET /forge/submissions/{sub_id} */
     forgeSubmission: (sub_id: string) =>
       f<Record<string, unknown>>("GET", `/forge/submissions/${encodeURIComponent(String(sub_id))}`),
     /** GET /forge/submissions/{sub_id}/fixtures/{n} */
     forgeFixture: (sub_id: string, n: number) =>
-      f<void>(
-        "GET",
-        `/forge/submissions/${encodeURIComponent(String(sub_id))}/fixtures/${encodeURIComponent(String(n))}`,
-      ),
+      f<void>("GET", `/forge/submissions/${encodeURIComponent(String(sub_id))}/fixtures/${encodeURIComponent(String(n))}`),
     /** POST /forge/submissions/{sub_id}/reviews */
     forgeReview: (sub_id: string, body: ReviewIn) =>
-      f<SubmissionView>(
-        "POST",
-        `/forge/submissions/${encodeURIComponent(String(sub_id))}/reviews`,
-        body,
-      ),
+      f<SubmissionView>("POST", `/forge/submissions/${encodeURIComponent(String(sub_id))}/reviews`, body),
     /** POST /forge/submissions/{sub_id}/sign */
     forgeSign: (sub_id: string, body: SignIn) =>
-      f<SubmissionView>(
-        "POST",
-        `/forge/submissions/${encodeURIComponent(String(sub_id))}/sign`,
-        body,
-      ),
+      f<SubmissionView>("POST", `/forge/submissions/${encodeURIComponent(String(sub_id))}/sign`, body),
     /** POST /forge/submissions/{sub_id}/withdraw */
     forgeWithdraw: (sub_id: string) =>
       f<void>("POST", `/forge/submissions/${encodeURIComponent(String(sub_id))}/withdraw`),
     /** GET /forge/translations/{lang} */
     forgeTranslationList: (lang: string) =>
-      f<Array<Record<string, unknown>>>(
-        "GET",
-        `/forge/translations/${encodeURIComponent(String(lang))}`,
-      ),
+      f<Array<Record<string, unknown>>>("GET", `/forge/translations/${encodeURIComponent(String(lang))}`),
     /** GET /forge/translations/{lang}/export */
     forgeTranslationExport: (lang: string) =>
-      f<Record<string, unknown>>(
-        "GET",
-        `/forge/translations/${encodeURIComponent(String(lang))}/export`,
-      ),
+      f<Record<string, unknown>>("GET", `/forge/translations/${encodeURIComponent(String(lang))}/export`),
     /** POST /forge/translations/{lang}/reviews */
     forgeTranslationReview: (lang: string, body: TranslationReviewIn) =>
       f<void>("POST", `/forge/translations/${encodeURIComponent(String(lang))}/reviews`, body),
     /** GET /forms */
-    listDrafts: () => f<Array<FormDraft>>("GET", `/forms`),
+    listDrafts: () =>
+      f<Array<FormDraft>>("GET", `/forms`),
     /** POST /forms */
-    startForm: (body: StartForm) => f<FormView>("POST", `/forms`, body),
+    startForm: (body: StartForm) =>
+      f<FormView>("POST", `/forms`, body),
     /** DELETE /forms/{form_id} */
     discard: (form_id: string) =>
       f<void>("DELETE", `/forms/${encodeURIComponent(String(form_id))}`),
@@ -911,31 +861,29 @@ export function createClient(f: Fetcher) {
     submit: (form_id: string) =>
       f<FormSubmitted>("POST", `/forms/${encodeURIComponent(String(form_id))}/submit`),
     /** GET /guardians */
-    getGuardian: () => f<GuardianView | null>("GET", `/guardians`),
+    getGuardian: () =>
+      f<GuardianView | null>("GET", `/guardians`),
     /** GET /guardians/activity */
-    activity: () => f<Array<ActivityItem>>("GET", `/guardians/activity`),
+    activity: () =>
+      f<Array<ActivityItem>>("GET", `/guardians/activity`),
     /** POST /guardians/pair */
-    pair: (body: PairRequest) => f<Record<string, unknown>>("POST", `/guardians/pair`, body),
+    pair: (body: PairRequest) =>
+      f<Record<string, unknown>>("POST", `/guardians/pair`, body),
     /** POST /guardians/{gid}/confirm */
     confirmPairing: (gid: string, body: Answer) =>
-      f<Record<string, unknown>>(
-        "POST",
-        `/guardians/${encodeURIComponent(String(gid))}/confirm`,
-        body,
-      ),
+      f<Record<string, unknown>>("POST", `/guardians/${encodeURIComponent(String(gid))}/confirm`, body),
     /** POST /guardians/{gid}/revoke */
     revoke: (gid: string, body: Answer) =>
-      f<Record<string, unknown>>(
-        "POST",
-        `/guardians/${encodeURIComponent(String(gid))}/revoke`,
-        body,
-      ),
+      f<Record<string, unknown>>("POST", `/guardians/${encodeURIComponent(String(gid))}/revoke`, body),
     /** GET /healthz */
-    healthz: () => f<Record<string, string>>("GET", `/healthz`),
+    healthz: () =>
+      f<Record<string, string>>("GET", `/healthz`),
     /** POST /helper/links/decide */
-    decide: (body: Decide) => f<Record<string, string>>("POST", `/helper/links/decide`, body),
+    decide: (body: Decide) =>
+      f<Record<string, string>>("POST", `/helper/links/decide`, body),
     /** POST /helper/links/view */
-    viewLink: (body: LinkBody) => f<LinkView>("POST", `/helper/links/view`, body),
+    viewLink: (body: LinkBody) =>
+      f<LinkView>("POST", `/helper/links/view`, body),
     /** POST /helper/pair/start */
     helperPairStart: (body: HelperStart) =>
       f<Record<string, string>>("POST", `/helper/pair/start`, body),
@@ -943,44 +891,59 @@ export function createClient(f: Fetcher) {
     helperPairVerify: (body: HelperVerify) =>
       f<Record<string, string>>("POST", `/helper/pair/verify`, body),
     /** GET /helper/vapid */
-    vapid: () => f<Record<string, string>>("GET", `/helper/vapid`),
+    vapid: () =>
+      f<Record<string, string>>("GET", `/helper/vapid`),
     /** GET /me */
-    me: () => f<MeView>("GET", `/me`),
+    me: () =>
+      f<MeView>("GET", `/me`),
     /** GET /me/channels */
-    myChannels: () => f<Array<ChannelLinkView>>("GET", `/me/channels`),
+    myChannels: () =>
+      f<Array<ChannelLinkView>>("GET", `/me/channels`),
     /** POST /me/channels/continue */
     continueInApp: (body: ContinueRequest) =>
       f<ContinueView>("POST", `/me/channels/continue`, body),
     /** POST /me/channels/link-code */
-    linkCode: (body: LinkCodeRequest) => f<LinkCodeView>("POST", `/me/channels/link-code`, body),
+    linkCode: (body: LinkCodeRequest) =>
+      f<LinkCodeView>("POST", `/me/channels/link-code`, body),
     /** POST /me/channels/{link_id}/unlink */
     unlink: (link_id: string) =>
       f<void>("POST", `/me/channels/${encodeURIComponent(String(link_id))}/unlink`),
     /** GET /me/consent */
-    getConsent: () => f<ConsentState>("GET", `/me/consent`),
+    getConsent: () =>
+      f<ConsentState>("GET", `/me/consent`),
     /** POST /me/consent */
-    grantConsent: (body: ConsentGrantRequest) => f<ConsentState>("POST", `/me/consent`, body),
+    grantConsent: (body: ConsentGrantRequest) =>
+      f<ConsentState>("POST", `/me/consent`, body),
     /** POST /me/consent/withdraw */
-    withdrawConsent: () => f<Accepted>("POST", `/me/consent/withdraw`),
+    withdrawConsent: () =>
+      f<Accepted>("POST", `/me/consent/withdraw`),
     /** POST /me/delete */
-    deleteAccount: (body: DeleteAccountRequest) => f<DeletionQueued>("POST", `/me/delete`, body),
+    deleteAccount: (body: DeleteAccountRequest) =>
+      f<DeletionQueued>("POST", `/me/delete`, body),
     /** GET /me/devices */
-    devices: () => f<Array<DeviceInfo>>("GET", `/me/devices`),
+    devices: () =>
+      f<Array<DeviceInfo>>("GET", `/me/devices`),
     /** POST /me/devices/{device_id}/revoke */
     revokeDevice: (device_id: string) =>
       f<void>("POST", `/me/devices/${encodeURIComponent(String(device_id))}/revoke`),
     /** PUT /me/lang */
-    setLanguage: (body: SetLanguageRequest) => f<void>("PUT", `/me/lang`, body),
+    setLanguage: (body: SetLanguageRequest) =>
+      f<void>("PUT", `/me/lang`, body),
     /** GET /me/languages */
-    listLanguages: () => f<Array<LanguageInfo>>("GET", `/me/languages`),
+    listLanguages: () =>
+      f<Array<LanguageInfo>>("GET", `/me/languages`),
     /** PUT /me/otp-phone */
-    setOtpPhone: (body: OtpSendRequest) => f<Accepted>("PUT", `/me/otp-phone`, body),
+    setOtpPhone: (body: OtpSendRequest) =>
+      f<Accepted>("PUT", `/me/otp-phone`, body),
     /** GET /me/phone-pin */
-    pinStatus: () => f<PhonePinStatus>("GET", `/me/phone-pin`),
+    pinStatus: () =>
+      f<PhonePinStatus>("GET", `/me/phone-pin`),
     /** PUT /me/phone-pin */
-    setPin: (body: SetPhonePinRequest) => f<void>("PUT", `/me/phone-pin`, body),
+    setPin: (body: SetPhonePinRequest) =>
+      f<void>("PUT", `/me/phone-pin`, body),
     /** GET /me/profile */
-    getProfile: () => f<Array<ProfileFieldView>>("GET", `/me/profile`),
+    getProfile: () =>
+      f<Array<ProfileFieldView>>("GET", `/me/profile`),
     /** DELETE /me/profile/{field} */
     deleteProfile: (field: string) =>
       f<void>("DELETE", `/me/profile/${encodeURIComponent(String(field))}`),
@@ -988,36 +951,47 @@ export function createClient(f: Fetcher) {
     putProfile: (field: string, body: SetProfileValue) =>
       f<ProfileFieldView>("PUT", `/me/profile/${encodeURIComponent(String(field))}`, body),
     /** GET /readyz */
-    readyz: () => f<unknown>("GET", `/readyz`),
+    readyz: () =>
+      f<unknown>("GET", `/readyz`),
     /** GET /receipts */
-    listReceipts: () => f<Array<Record<string, unknown>>>("GET", `/receipts`),
+    listReceipts: () =>
+      f<Array<Record<string, unknown>>>("GET", `/receipts`),
     /** GET /receipts/{run_id}/replay */
     whatDidYouDo: (run_id: string) =>
       f<Record<string, unknown>>("GET", `/receipts/${encodeURIComponent(String(run_id))}/replay`),
     /** GET /reminders */
-    listReminders: () => f<Array<ReminderView>>("GET", `/reminders`),
+    listReminders: () =>
+      f<Array<ReminderView>>("GET", `/reminders`),
     /** POST /reminders */
-    createReminder: (body: CreateReminder) => f<ReminderView>("POST", `/reminders`, body),
+    createReminder: (body: CreateReminder) =>
+      f<ReminderView>("POST", `/reminders`, body),
     /** GET /reminders/offer */
     reminderOffer: (query: { source_kind?: "run" | "document"; source_id?: string } = {}) =>
       f<ReminderOffer>("GET", `/reminders/offer` + qs(query)),
     /** DELETE /reminders/push */
-    clearReminderPush: () => f<void>("DELETE", `/reminders/push`),
+    clearReminderPush: () =>
+      f<void>("DELETE", `/reminders/push`),
     /** PUT /reminders/push */
-    setReminderPush: (body: PushSubscriptionIn) => f<void>("PUT", `/reminders/push`, body),
+    setReminderPush: (body: PushSubscriptionIn) =>
+      f<void>("PUT", `/reminders/push`, body),
     /** PUT /reminders/safe-word */
-    setSafeWord: (body: SafeWordIn) => f<void>("PUT", `/reminders/safe-word`, body),
+    setSafeWord: (body: SafeWordIn) =>
+      f<void>("PUT", `/reminders/safe-word`, body),
     /** GET /reminders/settings */
-    reminderSettings: () => f<ReminderSettingsView>("GET", `/reminders/settings`),
+    reminderSettings: () =>
+      f<ReminderSettingsView>("GET", `/reminders/settings`),
     /** PUT /reminders/settings */
-    saveReminderSettings: (body: ReminderSettings) => f<void>("PUT", `/reminders/settings`, body),
+    saveReminderSettings: (body: ReminderSettings) =>
+      f<void>("PUT", `/reminders/settings`, body),
     /** POST /reminders/stop-all */
-    stopAllReminders: () => f<Record<string, number>>("POST", `/reminders/stop-all`),
+    stopAllReminders: () =>
+      f<Record<string, number>>("POST", `/reminders/stop-all`),
     /** DELETE /reminders/{reminder_id} */
     cancelReminder: (reminder_id: string) =>
       f<void>("DELETE", `/reminders/${encodeURIComponent(String(reminder_id))}`),
     /** POST /runs */
-    startRun: (body: StartRunRequest) => f<StartRunResponse>("POST", `/runs`, body),
+    startRun: (body: StartRunRequest) =>
+      f<StartRunResponse>("POST", `/runs`, body),
     /** GET /runs/{run_id} */
     runStatus: (run_id: string) =>
       f<Record<string, unknown>>("GET", `/runs/${encodeURIComponent(String(run_id))}`),
@@ -1026,35 +1000,22 @@ export function createClient(f: Fetcher) {
       f<CancelResult>("POST", `/runs/${encodeURIComponent(String(run_id))}/cancel`),
     /** POST /runs/{run_id}/steps/{step_id}/confirm */
     confirmStep: (run_id: string, step_id: string, body: ConfirmRequest) =>
-      f<Record<string, unknown>>(
-        "POST",
-        `/runs/${encodeURIComponent(String(run_id))}/steps/${encodeURIComponent(String(step_id))}/confirm`,
-        body,
-      ),
+      f<Record<string, unknown>>("POST", `/runs/${encodeURIComponent(String(run_id))}/steps/${encodeURIComponent(String(step_id))}/confirm`, body),
     /** POST /runs/{run_id}/steps/{step_id}/secret */
     submitSecret: (run_id: string, step_id: string, body: SecretRequest) =>
-      f<void>(
-        "POST",
-        `/runs/${encodeURIComponent(String(run_id))}/steps/${encodeURIComponent(String(step_id))}/secret`,
-        body,
-      ),
+      f<void>("POST", `/runs/${encodeURIComponent(String(run_id))}/steps/${encodeURIComponent(String(step_id))}/secret`, body),
     /** POST /runs/{run_id}/steps/{step_id}/secret/helper */
     askHelperForSecret: (run_id: string, step_id: string) =>
-      f<Record<string, unknown>>(
-        "POST",
-        `/runs/${encodeURIComponent(String(run_id))}/steps/${encodeURIComponent(String(step_id))}/secret/helper`,
-      ),
+      f<Record<string, unknown>>("POST", `/runs/${encodeURIComponent(String(run_id))}/steps/${encodeURIComponent(String(step_id))}/secret/helper`),
     /** POST /scam-check */
-    scamCheck: (body: ScamCheck) => f<Record<string, unknown>>("POST", `/scam-check`, body),
+    scamCheck: (body: ScamCheck) =>
+      f<Record<string, unknown>>("POST", `/scam-check`, body),
     /** POST /skills/{skill_id}/report */
     forgeReport: (skill_id: string, body: ReportIn) =>
-      f<Record<string, string>>(
-        "POST",
-        `/skills/${encodeURIComponent(String(skill_id))}/report`,
-        body,
-      ),
+      f<Record<string, string>>("POST", `/skills/${encodeURIComponent(String(skill_id))}/report`, body),
     /** POST /voice/tts */
-    tts: (body: TtsRequest) => f<Blob>("POST", `/voice/tts`, body, "blob"),
+    tts: (body: TtsRequest) =>
+      f<Blob>("POST", `/voice/tts`, body, "blob"),
   };
 }
 

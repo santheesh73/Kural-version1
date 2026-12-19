@@ -360,6 +360,11 @@ class PhonePin(Base):
     pin_hash: Mapped[str] = mapped_column(Text)
     failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # K-14: how many locks in a row (each one longer than the last); a right PIN, a new PIN
+    # or a quiet day sets it back to 0.
+    lock_strikes: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # K-14: when the helper was last told about a lock, so one attack is one message.
+    helper_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = _ts()
 
 

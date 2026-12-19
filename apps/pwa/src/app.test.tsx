@@ -325,7 +325,7 @@ vi.mock("./lib/api", () => ({
   unlinkChannel: vi.fn(async () => undefined),
   phonePinStatus: vi.fn(async () => ({ set: false, locked: false })),
   setPhonePin: vi.fn(async (pin: string) => {
-    if (pin === "1111") throw new Error("422");
+    if (pin === "111111") throw new Error("422");
   }),
   listDocuments: vi.fn(async () => [
     {
@@ -649,16 +649,16 @@ describe("channels (v2)", () => {
     expect(await screen.findByText("No PIN yet.")).toBeInTheDocument();
     const field = screen.getByLabelText("New PIN") as HTMLInputElement;
     expect(field.type).toBe("password");
-    await user.type(field, "1111");
+    await user.type(field, "111111");
     await user.click(screen.getByRole("button", { name: "Save PIN" }));
     expect(await screen.findByText(/wasn't accepted/)).toBeInTheDocument();
     expect(field.value).toBe("");
-    await user.type(field, "48a26");
-    expect(field.value).toBe("4826");
+    await user.type(field, "48a2619");
+    expect(field.value).toBe("482619");
     await user.click(screen.getByRole("button", { name: "Save PIN" }));
-    await waitFor(() => expect(api.setPhonePin).toHaveBeenLastCalledWith("4826"));
+    await waitFor(() => expect(api.setPhonePin).toHaveBeenLastCalledWith("482619"));
     expect(await screen.findByText("PIN saved.")).toBeInTheDocument();
-    expect(document.body.innerHTML).not.toContain("4826");
+    expect(document.body.innerHTML).not.toContain("482619");
   });
 
   it("a phone link code says to call and key it in", async () => {

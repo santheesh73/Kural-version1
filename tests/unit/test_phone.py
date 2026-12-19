@@ -10,6 +10,7 @@ import json
 import math
 import random
 from array import array
+from typing import Any
 
 import pytest
 
@@ -175,15 +176,37 @@ def test_fake_provider_is_unsigned_but_uses_tokens() -> None:
 # ------------------------------------------------------------------ PIN and adapter
 
 
-@pytest.mark.parametrize("pin", ["4821", "48219", "482193"])
+@pytest.mark.parametrize("pin", ["482193", "593741", "908274", "246813"])
 def test_good_pins(pin: str) -> None:
     check_shape(pin)
 
 
-@pytest.mark.parametrize("pin", ["123", "1234567", "12a4", "1234", "0000", "7777", "123456", ""])
+@pytest.mark.parametrize(
+    "pin",
+    [
+        # K-14: only 6 digits are accepted now (4 and 5 fall to a leaked hash in seconds)
+        "4821", "48219", "1234567", "12a456", "",
+        # the first things anyone tries
+        "123456", "654321", "456789", "000000", "777777", "121212", "123123", "909090",
+    ],
+)  # fmt: skip
 def test_rejected_pins(pin: str) -> None:
     with pytest.raises(PinRejectedError):
         check_shape(pin)
+
+
+def test_lock_lengths_double_up_to_the_cap() -> None:
+    """K-14: the first lock is short, each one in a row doubles, and none passes the cap."""
+    from types import SimpleNamespace
+
+    from kural.conversation.phone_pin import lock_seconds
+
+    st: Any = SimpleNamespace(
+        settings=SimpleNamespace(phone_pin_lockout_s=300, phone_pin_lockout_max_s=21_600)
+    )
+    got = [lock_seconds(st, n) for n in range(9)]
+    assert got == [300, 600, 1200, 2400, 4800, 9600, 19_200, 21_600, 21_600]
+    assert lock_seconds(st, 10**6) == 21_600  # no overflow however long an attack runs
 
 
 async def test_phone_secrets_only_when_enabled() -> None:

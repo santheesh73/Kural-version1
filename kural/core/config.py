@@ -137,7 +137,14 @@ class Settings(BaseSettings):
     # transcription on the account); otherwise secret steps go to the PWA or helper.
     phone_dtmf_secrets: bool = False
     phone_pin_max_attempts: int = 5
-    phone_pin_lockout_s: int = 3600
+    # K-14: the first lock is short (a forgotten digit costs minutes, and someone who
+    # spoofs the number can only nuisance-lock for minutes); every further lock in a row
+    # doubles, up to the cap. A strike is forgotten after a quiet day.
+    phone_pin_lockout_s: int = 300
+    phone_pin_lockout_max_s: int = 21_600
+    phone_pin_strike_decay_s: int = 86_400
+    # The helper hears about a lock at most once in this window.
+    phone_pin_helper_window_s: int = 86_400
     # Cost controls.
     phone_max_call_s: int = 600
     phone_daily_seconds_per_user: int = 3600

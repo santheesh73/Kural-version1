@@ -313,8 +313,8 @@ const dict = {
   },
   phonePin: { ta: "தொலைபேசி PIN", en: "Phone PIN" },
   phonePinIntro: {
-    ta: "அழைப்பில் உங்கள் தகவலைப் பயன்படுத்தும் முன் குரல் இந்த PIN-ஐக் கேட்கும். 4 முதல் 6 எண்கள்; 1234 போன்ற எளிதானவை ஏற்கப்படாது.",
-    en: "Kural asks for this PIN on a call before it uses your details. 4 to 6 digits; easy ones like 1234 are refused.",
+    ta: "அழைப்பில் உங்கள் தகவலைப் பயன்படுத்தும் முன் குரல் இந்த PIN-ஐக் கேட்கும். சரியாக 6 எண்கள்; 123456 போன்ற எளிதானவை ஏற்கப்படாது.",
+    en: "Kural asks for this PIN on a call before it uses your details. Exactly 6 digits; easy ones like 123456 are refused.",
   },
   phonePinSet: { ta: "PIN அமைக்கப்பட்டுள்ளது.", en: "A PIN is set." },
   phonePinNotSet: { ta: "PIN இன்னும் அமைக்கப்படவில்லை.", en: "No PIN yet." },
@@ -326,8 +326,8 @@ const dict = {
   savePhonePin: { ta: "PIN-ஐ சேமி", en: "Save PIN" },
   phonePinSaved: { ta: "PIN சேமிக்கப்பட்டது.", en: "PIN saved." },
   phonePinRejected: {
-    ta: "இந்த PIN ஏற்கப்படவில்லை. எளிதில் ஊகிக்க முடியாத 4 முதல் 6 எண்களைத் தேர்ந்தெடுங்கள்.",
-    en: "That PIN wasn't accepted. Choose 4 to 6 digits that are hard to guess.",
+    ta: "இந்த PIN ஏற்கப்படவில்லை. எளிதில் ஊகிக்க முடியாத 6 எண்களைத் தேர்ந்தெடுங்கள்.",
+    en: "That PIN wasn't accepted. Choose 6 digits that are hard to guess.",
   },
   linkCodeIs: { ta: "உங்கள் இணைப்புக் குறியீடு", en: "Your link code" },
   linkCodeHow: {
