@@ -78,7 +78,7 @@
     "title": "Audit chain is tamper-evident only against naive edits: unkeyed hash, no external anchor, owner role can disable the append-only triggers",
     "file": "kural/audit/chain.py; kural/db/migrations/versions/0001_initial_schema.py",
     "lines": "chain.py:56-75; 0001:264-295",
-    "status": "CONFIRMED",
+    "status": "FIXED",
     "fix": "HMAC the chain with a key the DB role cannot read; periodically publish the head hash outside the DB (log line + file); run API/worker as a non-owner role with INSERT/SELECT only; include `detail` in the hashed payload.",
     "test": "audit/tests/test_c_sandbox_audit_chain.py::test_A14_*; integration test_E7_*"
   },
@@ -136,7 +136,7 @@
     "title": "Retention sweep misses tables with expiry columns (otp_attempts, sessions, guardian_requests)",
     "file": "kural/executor/tasks.py",
     "lines": "378-400",
-    "status": "CONFIRMED",
+    "status": "FIXED",
     "fix": "Add the three tables to purge_expired (and a test per expiry column).",
     "test": "audit/tests/integration/test_e_authz_privacy.py::test_E8_*"
   },
@@ -147,7 +147,7 @@
     "title": "erase_user does not cover forge_recordings and other author-keyed Forge rows",
     "file": "kural/consent/deletion.py",
     "lines": "40-120",
-    "status": "UNVERIFIED",
+    "status": "FIXED",
     "fix": "Document or erase forge_recordings; add a test enumerating every user-linked table against an explicit keep-list.",
     "test": "extend test_E6 with a Forge contributor"
   },

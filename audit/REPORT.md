@@ -62,6 +62,54 @@ Behaviour changes to know about: the published API port is loopback-only; an exi
 
 Verdict: still **ready for demo only**, but the three High findings are closed, so the remaining blockers are the Medium/Low list and the provider keys, reviews and user testing already listed.
 
+## Re-audit 2 (K-07, K-12, K-13)
+
+Three more findings fixed, one commit each, on the same branch (`17c52fe` K-07, `7e7b788` K-12 + K-13).
+
+| ID | Was | Now | Proof |
+|---|---|---|---|
+| K-07 (Medium) | the chain hash was an unkeyed SHA-256; `detail` was outside it; the app's own DB role (the table owner) could switch the append-only triggers off; nothing outside the database recorded the head | the hash is an HMAC under a key derived from `AUDIT_PEPPER` and covers a digest of `detail`; an unkeyed row past the old prefix is refused; the maintenance process publishes the head every 10 minutes to a log line and an append-only file the API mounts read-only, and verification requires every published head to still be present; the API connects as the non-owner `kural_api` (no DDL, `audit_log` SELECT + INSERT only); the owner's password is only in `.env.postgres` and a one-shot `migrate` container, and the API refuses to start with it | audit A14 and E7 green; `tests/integration/test_audit_tamper.py` (API role refused DISABLE TRIGGER/UPDATE/DELETE/TRUNCATE/DROP; an owner edit with the trigger off is caught; a cut tail is caught by the published head); `tests/unit/test_audit.py`, `test_safety.py`, `test_compose_env.py` |
+| K-12 (Low) | the sweep skipped `otp_attempts`, `sessions`, `guardian_requests` | all three swept (an OTP attempt is kept while it still locks a contact out; a guardian request a week past expiry); the maintenance role gets only the grants this needs | audit E8 green; `tests/integration/test_retention_erasure.py`; `tests/unit/test_retention_coverage.py` fails when a table gets an expiry column nobody decided about |
+| K-13 (Low) | `forge_recordings` were not erased with the account (UNVERIFIED in the audit; confirmed by reading the model: an author-keyed row survived) | erased; every column pointing at a user is now listed as erased or kept-with-a-reason, and a unit test compares that list with the models | `tests/unit/test_erasure_coverage.py`, `test_retention_erasure.py::test_erasing_a_contributor_removes_their_recordings` |
+
+### Audit tests: 3 failing now (of 103)
+`A10` (K-11, CSP header), `A17` (K-15, official-domain list), `E9` (K-17, Content-Length), all outside this batch.
+
+**Audit tests amended in this round, as before with the claim unchanged:**
+1. `test_A14` called `verify_chain(events)`; the function now needs the key, so it passes `a.key`. It now asserts three things: truncation verifies without an anchor (the honest limit of any chain), the same truncation IS caught with a published head, and rebuilding the chain without the key raises `AuditChainError` (stricter than the old bare `Exception`).
+2. `test_audit_detail_column_is_outside_the_hash` documented a weakness. It is replaced by `test_audit_detail_column_is_inside_the_hash`, which checks by reading the code that `detail_digest` is part of `build_event` and is recomputed from the stored `detail` on read.
+3. The other `verify_chain(...)` calls in that file only gained the key argument.
+
+### Things this round found in my own work
+- A full integration run failed 7 tests on the first try: the canary tests dump the whole database with `pg_dump` as the API's role, which cannot read sequences. The dump is an operator action, so the tests now do it as the schema owner. No product code changed for this.
+- `scripts/gen_ts_client.py` put the generated owner password into the environment of the API it builds, and the new start-up refusal caught it; it now leaves it out.
+- The compose `migrate` service is the only one besides Postgres that reads `.env.postgres`; a test pins that.
+
+### Not verified
+- The compose changes (the `migrate` service, the read-only anchors volume, the `kural_api` URL) were checked by unit tests and by running the same steps natively, **not by a real `docker compose up`** in this round. `scripts/compose_smoke.sh` has the new assertions and runs in CI.
+- Nothing publishes heads yet in a native dev setup unless `AUDIT_ANCHOR_PATH` is set; without it `/admin/audit/verify` checks the chain only.
+- Rotating `AUDIT_PEPPER` now also changes the chain key, so old rows stop verifying; it is documented in `.env.example`, and there is no key-rotation path for the chain yet.
+
+### Results (final gate on `7e7b788`)
+| Check | Result |
+|---|---|
+| Unit | 971 passed |
+| Integration | 173 passed, 1 skipped (needs Docker) |
+| End to end | 8 passed |
+| Evals | 13 of 13 pass |
+| Frontend | admin 25, PWA 92 passed |
+| ruff, ruff format, mypy strict, import-linter (21 contracts), gitleaks | clean |
+
+### Scorecard now
+| Area | Before | Now | Why |
+|---|---|---|---|
+| Core guarantees | 8 | 8 | unchanged |
+| Security | 7 | 8 | the audit log can no longer be rewritten by the app's own role, nor by someone who only has the database; the API no longer holds the owner login |
+| Privacy | 7 | 8 | retention and erasure cover every expiry and user-linked table, and a test keeps it so |
+| Others | unchanged | | |
+
+Verdict unchanged: **ready for demo only**. Open: K-11, K-14, K-15, K-16, K-17, K-18, K-19, K-22, K-23.
+
 (Original audit, as first written, follows.)
 
 ## Executive summary

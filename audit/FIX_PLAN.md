@@ -10,8 +10,8 @@ Each item is sized for one Claude Code session. Order within a group is priority
 5. **Structural risk rule + Forge downgrade flag (K-05, K-06).** *Accept:* the two `test_F_*` tests pass; a `click` submit with `risk: read` fails schema validation.
 6. **Rate-limit keying behind nginx (K-08)** and **Redis/Postgres auth + loopback bind (K-09).** *Accept:* `test_A09_*`, `test_A08_*`, published-port test pass.
 7. **Per-user spend caps (K-10).** *Accept:* a new unit test: one user at the per-minute limit cannot consume more than a fixed share of the daily cap.
-8. **Audit chain hardening (K-07).** Keyed hash, hashed `detail`, non-owner DB role, published head hash. *Accept:* `test_A14_*`, `test_E7_*` pass.
-9. **Retention sweep and erasure coverage (K-12, K-13).** *Accept:* `test_E8_*` passes; an erasure test enumerates every user-linked table against a keep-list.
+8. **[DONE] Audit chain hardening (K-07).** Keyed hash, hashed `detail`, non-owner DB role, published head hash. *Accept:* `test_A14_*`, `test_E7_*` pass.
+9. **[DONE] Retention sweep and erasure coverage (K-12, K-13).** *Accept:* `test_E8_*` passes; an erasure test enumerates every user-linked table against a keep-list.
 
 ## Fix before showing recruiters
 1. Correct the false claims in CLAUDE.md, docs/api.md and `_child.py`, and the README title (K-19).
