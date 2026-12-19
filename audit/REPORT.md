@@ -151,6 +151,50 @@ This environment cannot check a domain against the organisation's own pages, so:
 
 Verdict unchanged: **ready for demo only**. Open: K-14, K-16, K-18, K-19, K-22, K-23.
 
+## Re-audit 5 (K-19, K-20, K-22, K-23)
+
+The last four fixable findings are fixed: `c8e23d2` K-19, `66be765` K-20, `91826b1` K-22 and K-23. **All 103 audit tests pass** (93 static, 10 integration). K-21 is not a code finding: it lists what this sandbox could not check, and stays open.
+
+| ID | Was | Now | Proof |
+|---|---|---|---|
+| K-19 (Low) | the README was titled for another project; the docs said the parser child was sandboxed by a module that did not do it, and that health was rate-limit exempt; "the executor has no minting path" was a grep for two words | each claim fixed; the minting test asks the import graph (`chain_exists`, as packages) and the syntax tree; a new lint fails when a controls row cites a test or file that does not exist | `tests/unit/test_docs_claims.py`; `test_executor_has_no_minting_code_path` (mutation check: it fails when the executor imports minting) |
+| K-20 (Info) | the leak scan's stack layer (database dump, Redis, service logs) ran only by hand; a documents metric named `wrong_values` counted fields, not values | CI runs `python -m evals --record --stack`; the metric is `wrong_fields`, with the number that matters (`confident_wrong_values`, bar 0) kept apart | `test_documents_metric_names_say_what_they_count`; `python -m evals documents leak --stack` passes |
+| K-22 (Info) | the audit test excused the beat service from the hardening checks | the compose file already gave beat the same limits; the excuse is removed, so deleting them now fails | `audit/tests/test_b_infra_static.py::test_exposed_workers_are_hardened[beat]` |
+| K-23 (Low) | the worker, sandbox, parser and API all sat on one network, so a compromised worker could open the API's port | compose has two inner networks: postgres and redis on both, the API only on `api-data`, every worker-side service only on `backend`. The parser must share a network with the API (the API calls it), so there a second lock applies: `DENY_PEER_CIDRS` makes the API answer 403 (websocket: close 1008) to any TCP peer in the parser's subnet, by the socket address and never by a header | `tests/unit/test_compose_networks.py` (5 tests; mutation check: a worker joining `api-data` fails), `tests/unit/test_request_guard.py` (5 new), `scripts/compose_smoke.sh` |
+
+### What these do not settle
+- **K-23 is verified by reading the compose file and by unit tests of the middleware, not on a running Docker network.** There is no usable Docker here. `scripts/compose_smoke.sh` now has the live check (the worker cannot connect to the API; the parser gets 403); it has not been run.
+- **The parser can still open a connection to the API's port.** It shares a network with it. The refusal is the API's, and it holds only while `DENY_PEER_CIDRS` matches the parser's subnet; a test fails if the compose text for the two differ.
+- **K-22 was already true in compose.** Only the test changed. I do not know why the original audit read it as missing.
+- **K-20 is partly not a code fix.** The datasets are still small and use fake providers; real dialect audio, 8 kHz error rates and real-provider latency need real recordings and keys.
+- **K-21 stays open:** nginx headers and `/metrics` against the real image, a real browser against the production build, TalkBack and NVDA, real WhatsApp and telephony providers, and the three new languages awaiting native review.
+
+### Results (final gate on `91826b1`)
+| Check | Result |
+|---|---|
+| Unit | 1035 passed |
+| Integration | 182 passed, 1 skipped (needs Docker) |
+| End to end | 8 passed |
+| Evals | 13 of 13 pass |
+| Frontend | admin 25, PWA 92 passed |
+| Audit tests | 103 of 103 pass |
+| ruff, ruff format, mypy strict, import-linter (21 contracts), gitleaks | clean |
+
+### Tests I changed
+- `audit/tests/test_b_infra_static.py`: **strengthened**, not relaxed. The beat exemption is gone.
+- `tests/unit/test_import_contracts.py::test_executor_has_no_minting_code_path`: rewritten from a text search to an import-graph and syntax-tree check, which is stricter (the old one passed if the import was written differently).
+- The documents suite renames `wrong_values` to `wrong_fields` in `evals/documents/suite.py`, `evals/report.py`, `docs/evals.md` and the admin Evals screen (which still reads the old name from older stored results).
+
+### Scorecard now
+| Area | Before | Now | Why |
+|---|---|---|---|
+| Docs accuracy | 7 | 8 | the false claims are fixed and a lint stops a controls row from citing a test that does not exist |
+| Security | 8 | 8 | worker/API network split and parser refusal added, but only checked statically |
+| Evals honesty | 8 | 8 | CI now runs the stack leak layer; datasets are still small and fake-provider based |
+| Others | unchanged | | |
+
+Verdict unchanged: **ready for demo only**. Open: K-21 only (not verifiable here).
+
 ## Re-audit 4 (K-14, K-16, K-18)
 
 Three more findings fixed, one commit each: `01fc799` K-14, `8d1e6ab` K-16, `728a4ce` K-18 (and `1d27f1b`, which formats the regenerated TypeScript clients so CI's format check passes). **All 103 audit tests still pass** (93 static, 10 integration).

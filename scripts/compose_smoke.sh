@@ -56,6 +56,26 @@ pass "worker has no JWT secret and no provider keys"
 wx env | grep -q '^DATABASE_URL=.*kural_worker:' || fail "worker is not using its own database role"
 wx env | grep -q '^DATABASE_URL=.*//kural:kural@' && fail "worker has the owner database login"
 pass "worker uses the least-privilege database role"
+# K-23: the worker side and the API side share no network, so the worker cannot even
+# resolve the API, let alone open its port. The document parser does share one network
+# with the API (the API calls it), so there the lock is the API itself: it answers 403.
+docker compose exec -T worker python -c '
+import socket, sys
+try:
+    socket.create_connection(("api", 8000), timeout=3)
+except OSError:
+    sys.exit(0)
+sys.exit(1)' || fail "worker can reach the API on port 8000"
+docker compose exec -T doc-parser python -c '
+import sys, urllib.error, urllib.request
+try:
+    urllib.request.urlopen("http://api:8000/healthz", timeout=3)
+except urllib.error.HTTPError as e:
+    sys.exit(0 if e.code == 403 else 1)
+except OSError:
+    sys.exit(0)
+sys.exit(1)' || fail "doc-parser is served by the API on port 8000"
+pass "worker cannot reach the API port; the API refuses the parser"
 for svc in forge-sandbox maintenance; do
   docker compose exec -T "$svc" sh -c 'test -z "$JWT_SECRET" && test -z "$GUARD_SIGNING_KEYS"' \
     || fail "$svc holds an API secret"
