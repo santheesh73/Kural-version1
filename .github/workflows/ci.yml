@@ -43,6 +43,21 @@ jobs:
       - run: pnpm --filter "./apps/*" build
       - run: pnpm audit --prod --audit-level high
 
+  # K-18: the line above only looks at what ships. The dev tools (vite, vitest, the test
+  # runner's workers) had 20 advisories, 4 critical, and nobody saw them. This looks at
+  # everything, and is allowed to fail: a new advisory in a dev tool should be noticed and
+  # fixed, but should not turn an unrelated change red.
+  frontend-audit-full:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit
+
   integration-and-e2e:
     runs-on: ubuntu-latest
     needs: [python, frontend]
