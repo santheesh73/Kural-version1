@@ -6,7 +6,7 @@ x-py-env: &py-env
   environment:
     # No password in the URLs (audit K-09): the database one arrives as PGPASSWORD and the
     # Redis one as REDIS_PASSWORD, both from the generated .env.local (`make keys`).
-    DATABASE_URL: postgresql+asyncpg://kural@postgres:5432/kural
+    DATABASE_URL: postgresql+asyncpg://kural_api@postgres:5432/kural
     REDIS_URL: redis://redis:6379/0
     BROWSER_HOST_RULES: ""
 
@@ -83,7 +83,7 @@ services:
       # A YAML merge (`<<`) is shallow: this block REPLACES the anchor's `environment`, so the
       # two service addresses must be repeated here or the API falls back to the `localhost`
       # of `.env` and cannot reach Postgres or Redis (found by running it, audit K-02 follow-up).
-      DATABASE_URL: postgresql+asyncpg://kural@postgres:5432/kural
+      DATABASE_URL: postgresql+asyncpg://kural_api@postgres:5432/kural
       REDIS_URL: redis://redis:6379/0
       BROWSER_HOST_RULES: ""
       # Hostile files are parsed in their own container (audit K-02), never in this process.
@@ -92,7 +92,13 @@ services:
       # client is. A direct hit on the published port arrives from the Docker gateway, which is
       # not listed, so a header sent there is ignored (audit K-08).
       TRUSTED_PROXIES: "${FRONTEND_PREFIX:-172.31.250}.10/32,${FRONTEND_PREFIX:-172.31.250}.11/32"
-    volumes: [./skills:/app/skills:ro, ./infra/squid/allowlist.txt:/app/infra/squid/allowlist.txt:ro]
+      AUDIT_ANCHOR_PATH: /var/lib/kural/anchors/heads.jsonl
+    volumes:
+      - ./skills:/app/skills:ro
+      - ./infra/squid/allowlist.txt:/app/infra/squid/allowlist.txt:ro
+      # Heads of the audit log published by the maintenance container, read-only here: the API
+      # can check the log against them but cannot rewrite them (audit K-07).
+      - audit-anchors:/var/lib/kural/anchors:ro
     # Loopback only (audit K-09): the PWA's nginx reaches the API on the compose network, so the
     # published port is a developer convenience that must not face a LAN.
     ports: ["127.0.0.1:8000:8000"]
@@ -110,6 +116,27 @@ services:
   # The isolated document parser: bytes in, words out. NO env_file and no secret of any
   # kind (it refuses to start with one); its only network is `parser`, shared with the API
   # alone: no Postgres, no Redis, no internet.
+  # The ONLY service with the schema owner's login (audit K-07): a one-shot step for the schema
+  # and the least-privilege roles, started on demand (`make migrate`, never by `docker compose
+  # up`). The API cannot alter the schema or switch the audit log's triggers off, and refuses to
+  # start if it is ever given this password.
+  migrate:
+    build: { context: ., dockerfile: infra/docker/python.Dockerfile, target: api }
+    profiles: [tools]
+    env_file: [.env, .env.local, .env.postgres]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://kural_api@postgres:5432/kural
+      REDIS_URL: redis://redis:6379/0
+      BROWSER_HOST_RULES: ""
+    command: ["sh", "-c", "alembic upgrade head && python scripts/db_roles.py"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    read_only: true
+    tmpfs: ["/tmp:size=32m,mode=1777", "/home/kural:size=32m,uid=10001,gid=10001,mode=0700"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [backend]
+
   doc-parser:
     build: { context: ., dockerfile: infra/docker/python.Dockerfile, target: parser }
     environment:
@@ -189,6 +216,8 @@ services:
       KURAL_COMPONENT: maintenance
       DATABASE_URL: postgresql+asyncpg://kural_maint@postgres:5432/kural
       REDIS_URL: redis://redis:6379/0
+      AUDIT_ANCHOR_PATH: /var/lib/kural/anchors/heads.jsonl
+    volumes: [audit-anchors:/var/lib/kural/anchors]  # the only writer of the published heads
     command: ["celery", "-A", "kural.executor.tasks", "worker", "-Q", "maintenance",
               "--loglevel=INFO", "--concurrency=1"]
     depends_on: [postgres, redis]
@@ -276,3 +305,4 @@ networks:
 
 volumes:
   pgdata: {}
+  audit-anchors: {}

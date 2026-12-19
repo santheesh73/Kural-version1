@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from kural.core.config import Settings
 from kural.core.safety import (
     UnsafeConfigurationError,
+    enforce_component_secrets,
     enforce_production_safety,
     production_problems,
 )
@@ -23,7 +24,7 @@ from scripts.gen_keys import generate
 ROOT = Path(__file__).resolve().parents[2]
 
 PROD: dict[str, Any] = {
-    "database_url": "postgresql+asyncpg://kural:s3cr3t-Pw-7f3a@db:5432/kural",
+    "database_url": "postgresql+asyncpg://kural_api:s3cr3t-Pw-7f3a@db:5432/kural",
     "redis_url": "redis://:r3d1s-Pw-9c2b@redis:6379/0",
     "cors_origins": ["https://app.kural.example"],
     "webauthn_origins": ["https://app.kural.example"],
@@ -203,3 +204,30 @@ def test_a_specific_trusted_proxy_is_fine_and_a_typo_fails_at_load() -> None:
     assert production_problems(prod(trusted_proxies=["172.31.250.10/32", "10.0.0.0/8"])) == []
     with pytest.raises(ValueError, match="does not appear to be an IPv4 or IPv6 network"):
         prod(trusted_proxies=["not-an-address"])
+
+
+# --- the API is not the schema owner (audit K-07) -------------------------------------------
+
+
+def test_prod_refuses_an_api_that_connects_as_the_schema_owner() -> None:
+    owner = "postgresql+asyncpg://kural:s3cr3t-Pw-7f3a@db:5432/kural"
+    problems = production_problems(prod(database_url=owner), "api")
+    assert any("kural_api" in p for p in problems)
+    # the executor roles have their own logins and are not checked against the API's role
+    assert not any(
+        "kural_api" in p for p in production_problems(prod(database_url=owner), "worker")
+    )
+
+
+@pytest.mark.parametrize("name", ["POSTGRES_PASSWORD", "OWNER_DATABASE_URL"])
+def test_the_api_refuses_to_start_holding_the_owner_credential(
+    name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(name, "x" * 30)
+    s = prod(
+        kural_env="dev", redis_url="redis://:" + generate()["REDIS_PASSWORD"] + "@redis:6379/0"
+    )
+    with pytest.raises(UnsafeConfigurationError, match=name):
+        enforce_component_secrets(s, "api")
+    monkeypatch.delenv(name)
+    enforce_component_secrets(s, "api")  # and without it, it starts

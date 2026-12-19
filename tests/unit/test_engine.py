@@ -72,7 +72,7 @@ async def test_read_skill(setup) -> None:
     assert res.extracted == {"amount": "1234.50", "due_date": "2026-12-15"}
     assert "nine zero one two" in res.speak.en and SN not in res.speak.en
     assert ch.types()[-2:] == ["result.ready", "run.finished"]
-    assert verify_chain(audit.events) > 0
+    assert verify_chain(audit.events, audit.key) > 0
 
 
 async def test_write_without_token_blocked(setup) -> None:

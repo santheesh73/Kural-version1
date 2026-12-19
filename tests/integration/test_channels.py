@@ -22,7 +22,7 @@ from typing import Any
 
 import pytest
 
-from tests.integration.conftest import ENV, LOGS, submissions, wait_for
+from tests.integration.conftest import ENV, LOGS, owner_dsn, submissions, wait_for
 from tests.integration.test_slice import _audit_rows, _redis_dump, _redis_get, _redis_set
 
 pytestmark = pytest.mark.integration
@@ -97,7 +97,7 @@ def _latest_run(auth_user: str | None = None) -> str:
 
 
 def _db_dump() -> str:
-    dsn = ENV["DATABASE_URL"].replace("+asyncpg", "").replace("postgresql://", "postgres://")
+    dsn = owner_dsn().replace("postgresql://", "postgres://")  # an operator-level dump
     return subprocess.run(
         ["pg_dump", "--data-only", dsn],
         capture_output=True,

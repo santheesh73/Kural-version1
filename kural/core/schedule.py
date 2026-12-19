@@ -14,12 +14,19 @@ MAINTENANCE_TASKS: tuple[str, ...] = (
     "kural.cleanup_receipts",
     "kural.delete_user",
     "kural.sweep_deletions",
+    "kural.publish_audit_head",
 )
 
 BEAT_SCHEDULE: dict[str, dict[str, object]] = {
     "purge-expired": {
         "task": "kural.cleanup_receipts",
         "schedule": 300.0,
+        "options": {"queue": MAINTENANCE_QUEUE},
+    },
+    # Publish the audit head every 10 minutes (K-07): what a cut-off tail is measured against.
+    "publish-audit-head": {
+        "task": "kural.publish_audit_head",
+        "schedule": 600.0,
         "options": {"queue": MAINTENANCE_QUEUE},
     },
     "sweep-deletions": {

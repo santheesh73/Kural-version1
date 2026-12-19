@@ -21,7 +21,7 @@ from psycopg import errors
 
 from kural.auth.jwt import kid_of
 from kural.core.safety import EXECUTOR_FORBIDDEN
-from tests.integration.conftest import ENV, WORK
+from tests.integration.conftest import ENV, WORK, owner_dsn
 
 pytestmark = pytest.mark.integration
 
@@ -193,7 +193,7 @@ def test_the_maintenance_login_can_clear_but_never_set_the_admin_flag(
     stack: dict[str, Any],
 ) -> None:
     """Erasure must be able to un-admin an erased account; it must not be able to promote."""
-    with psycopg.connect(ENV["DATABASE_URL"].replace("+asyncpg", ""), autocommit=True) as owner:
+    with psycopg.connect(owner_dsn(), autocommit=True) as owner:
         uid = owner.execute(
             "INSERT INTO users (id, display_name, lang, is_admin) "
             "VALUES (gen_random_uuid(), 'k01-victim', 'ta', false) RETURNING id"
@@ -204,12 +204,12 @@ def test_the_maintenance_login_can_clear_but_never_set_the_admin_flag(
             pytest.raises(errors.InsufficientPrivilege),
         ):
             c.execute("UPDATE users SET is_admin = true WHERE id = %s", (uid,))
-        with psycopg.connect(ENV["DATABASE_URL"].replace("+asyncpg", ""), autocommit=True) as o:
+        with psycopg.connect(owner_dsn(), autocommit=True) as o:
             o.execute("UPDATE users SET is_admin = true WHERE id = %s", (uid,))  # owner may
         with psycopg.connect(_dsn(stack["proc_envs"]["maintenance"]), autocommit=True) as c:
             c.execute("UPDATE users SET is_admin = false WHERE id = %s", (uid,))
     finally:
-        with psycopg.connect(ENV["DATABASE_URL"].replace("+asyncpg", ""), autocommit=True) as o:
+        with psycopg.connect(owner_dsn(), autocommit=True) as o:
             o.execute("DELETE FROM users WHERE id = %s", (uid,))
 
 

@@ -66,36 +66,41 @@ jobs:
           uv run python scripts/sign_skill.py
           uv run python scripts/gen_proxy_acl.py
           # Generated, per-run database and Redis passwords (audit K-09): no default exists.
-          PW=$(grep '^POSTGRES_PASSWORD=' .env.local | cut -d= -f2)
+          # The schema OWNER's password (.env.postgres) is kept apart from the API's own
+          # role (K-07): nothing that runs the API may have POSTGRES_PASSWORD in its
+          # environment, so it is exported under another name and passed only where needed.
+          OWNER_PW=$(grep '^POSTGRES_PASSWORD=' .env.postgres | cut -d= -f2)
+          API_PW=$(grep '^API_DB_PASSWORD=' .env.local | cut -d= -f2)
           RP=$(grep '^REDIS_PASSWORD=' .env.local | cut -d= -f2)
-          echo "::add-mask::$PW"; echo "::add-mask::$RP"
+          echo "::add-mask::$OWNER_PW"; echo "::add-mask::$API_PW"; echo "::add-mask::$RP"
           {
-            echo "POSTGRES_PASSWORD=$PW"
-            echo "PGPASSWORD=$PW"
+            echo "OWNER_PW=$OWNER_PW"
+            echo "PGPASSWORD=$API_PW"
             echo "REDIS_PASSWORD=$RP"
-            echo "DATABASE_URL=postgresql+asyncpg://kural:$PW@localhost:5432/kural_test"
-            echo "TEST_DATABASE_URL=postgresql+asyncpg://kural:$PW@localhost:5432/kural_test"
+            echo "DATABASE_URL=postgresql+asyncpg://kural_api:$API_PW@localhost:5432/kural"
+            echo "TEST_DATABASE_URL=postgresql+asyncpg://kural:$OWNER_PW@localhost:5432/kural_test"
             echo "REDIS_URL=redis://:$RP@localhost:6379/0"
             echo "TEST_REDIS_URL=redis://:$RP@localhost:6379/1"
           } >> "$GITHUB_ENV"
       - name: services
+        env:
+          POSTGRES_PASSWORD: ${{ env.OWNER_PW }}
         run: docker compose -f docker-compose.test.yml up -d --wait
       - name: integration
         run: uv run pytest -m integration tests/integration
       - name: e2e (PWA -> API -> worker -> practice site)
-        env:
-          # Separate DB: the integration suite uses its own ephemeral keys.
-          DATABASE_URL: postgresql+asyncpg://kural:${{ env.POSTGRES_PASSWORD }}@localhost:5432/kural
         run: |
-          psql -h localhost -U kural -d kural_test -c "CREATE DATABASE kural"
-          uv run alembic upgrade head
-          uv run python scripts/db_roles.py
+          # Separate DB: the integration suite uses its own ephemeral keys. The owner's login
+          # is given to the two migration commands only, never to the API the tests start.
+          PGPASSWORD="$OWNER_PW" psql -h localhost -U kural -d kural_test -c "CREATE DATABASE kural"
+          OWNER_DATABASE_URL="postgresql+asyncpg://kural:$OWNER_PW@localhost:5432/kural" \
+            uv run alembic upgrade head
+          OWNER_DATABASE_URL="postgresql+asyncpg://kural:$OWNER_PW@localhost:5432/kural" \
+            uv run python scripts/db_roles.py
           uv run python scripts/seed.py
           pnpm --filter @kural/e2e exec playwright install chromium
           pnpm --filter @kural/e2e test
       - name: evals (injection, drift, dialect, latency, leak, languages, telephony, documents) -> eval_runs
-        env:
-          DATABASE_URL: postgresql+asyncpg://kural:${{ env.POSTGRES_PASSWORD }}@localhost:5432/kural
         run: uv run python -m evals --record
       - if: always()
         uses: actions/upload-artifact@v4

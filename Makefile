@@ -24,9 +24,11 @@ down:
 # network); otherwise on the host (native postgres/redis dev setup).
 IN_API = docker compose ps --status running -q api 2>/dev/null | grep -q .
 
-migrate:          ## schema, then the least-privilege roles of the worker/sandbox/maintenance (K-01)
-	@if $(IN_API); then docker compose exec -T api alembic upgrade head \
-	  && docker compose exec -T api python scripts/db_roles.py; \
+# The schema and the roles are created with the schema OWNER's login (K-07), which only this step
+# has: a one-shot `migrate` container in compose (it reads .env.postgres), or on the host the
+# same file. The API itself connects as the non-owner `kural_api`.
+migrate:          ## schema, then the least-privilege roles of the API/worker/sandbox/maintenance (K-01, K-07)
+	@if $(IN_API); then docker compose --profile tools run --rm migrate; \
 	else $(UV) run alembic upgrade head && $(PY) scripts/db_roles.py; fi
 
 seed:             ## dev user, consent, encrypted profile, published signed practice skills

@@ -69,6 +69,24 @@ ax sh -c 'touch /app/x' 2>/dev/null && fail "api root FS is writable"
 [ "$(ax sh -c 'grep CapEff /proc/self/status' | awk '{print $2}')" = 0000000000000000 ] \
   || fail "api has capabilities"
 pass "api runs non-root, read-only, with no capabilities"
+# K-07: the API is not the schema owner, so it cannot switch the audit log's triggers off, and
+# it never holds the owner's password. The published heads reach it read-only.
+ax env | grep -q '^DATABASE_URL=.*//kural_api@' || fail "api is not using the kural_api role"
+for k in POSTGRES_PASSWORD OWNER_DATABASE_URL; do
+  [ -z "$(ax sh -c "printenv $k" 2>/dev/null)" ] || fail "api holds the owner credential $k"
+done
+dbc() { docker compose exec -T api python -c "
+import asyncio, sys
+from sqlalchemy import text
+from kural.db.session import engine
+async def go():
+    async with engine().begin() as c:
+        await c.execute(text(sys.argv[1]))
+asyncio.run(go())" "$1"; }
+dbc "ALTER TABLE audit_log DISABLE TRIGGER USER" >/dev/null 2>&1 && fail "api could switch off the audit triggers"
+dbc "UPDATE audit_log SET actor = 'x' WHERE seq = 1" >/dev/null 2>&1 && fail "api could rewrite the audit log"
+ax sh -c 'touch /var/lib/kural/anchors/x' 2>/dev/null && fail "api can write the published audit heads"
+pass "api uses the non-owner role, cannot alter the audit log, and cannot write the published heads"
 px() { docker compose exec -T doc-parser "$@"; }
 [ "$(px id -u)" = 10001 ] || fail "doc-parser not running as uid 10001"
 px sh -c 'touch /app/x' 2>/dev/null && fail "doc-parser root FS is writable"

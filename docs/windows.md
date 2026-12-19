@@ -47,6 +47,11 @@ docker compose down -v
 
 Then run `scripts\windows\start.ps1` again.
 
+The API now connects to the database as its own restricted login (`kural_api`) and cannot change
+the schema or the audit log's protections; only the one-off migration step has the owner's
+password, kept in `.env.postgres`. An older `.env.local` is updated automatically (the owner's
+password moves to `.env.postgres`); an older database volume needs the `down -v` above.
+
 ## If something goes wrong
 - **"Docker is not running":** open Docker Desktop and wait for it to start.
 - **"port is already allocated":** something else uses 5173, 5174 or 8000; close it.

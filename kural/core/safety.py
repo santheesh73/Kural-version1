@@ -23,6 +23,7 @@ from urllib.parse import urlsplit
 
 from kural.core.config import Settings
 from kural.core.urls import password_of, weakness
+from kural.db.owner import API_ROLE
 
 log = logging.getLogger("kural.safety")
 
@@ -126,6 +127,8 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "maintenance": ("audit_pepper",),
 }
 _MIN_LEN = {"jwt_secret": 32, "audit_pepper": 16}
+# Credentials of the database's schema owner: for migrations only (kural/db/owner.py).
+OWNER_ONLY_ENV: tuple[str, ...] = ("POSTGRES_PASSWORD", "OWNER_DATABASE_URL")
 
 
 def forbidden_secrets_held(s: Settings) -> list[str]:
@@ -187,6 +190,16 @@ def enforce_component_secrets(s: Settings, component: str) -> None:
             + "; ".join(weak)
             + ". `make keys` generates them."
         )
+    if component == "api":
+        # The API must not hold the schema owner's login (audit K-07): with it, a bug or a
+        # stolen API process could switch the audit log's triggers off and rewrite history.
+        owner = [n for n in OWNER_ONLY_ENV if (os.environ.get(n) or "")]
+        if owner:
+            raise UnsafeConfigurationError(
+                f"api: refusing to start holding the database owner's credential(s): "
+                f"{', '.join(owner)}. Only the migration step gets .env.postgres; the API "
+                f"connects as {API_ROLE}."
+            )
     if component != "api":
         held = forbidden_secrets_held(s)
         if held:
@@ -260,6 +273,16 @@ def production_problems(s: Settings, component: str = "api") -> list[str]:
         out.append("PUBLIC_APP_URL is not https (helper links would travel in clear text)")
     if s.telephony_provider in ("twilio", "exotel") and _not_https(s.phone_public_base_url):
         out.append("PHONE_PUBLIC_BASE_URL is not https")
+
+    # 3a. The API's database login may read and write rows but never change the schema or the
+    #     audit log's triggers (K-07). Connecting as the owner would undo that.
+    if component == "api":
+        user = urlsplit(s.database_url).username or ""
+        if user != API_ROLE:
+            out.append(
+                f"DATABASE_URL connects as {user or 'no user'!r}; the API must use the "
+                f"non-owner role {API_ROLE!r} (kural/db/roles.py)"
+            )
 
     # 3b. Hostile files are parsed in their own container, never inside the API (K-02).
     if component == "api":

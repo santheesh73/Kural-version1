@@ -85,3 +85,28 @@ def test_statements_reset_before_granting_and_name_only_fixed_identifiers() -> N
         assert st[0].startswith("REVOKE ALL ON ALL TABLES")
         assert all('"' in s for s in st[3:])
         assert not any(";" in s for s in st)
+
+
+# ---- K-07: the API is no longer the schema owner ----
+
+
+def test_the_api_role_is_ordinary_everywhere_and_append_only_on_the_audit_log() -> None:
+    from kural.db.roles import API
+
+    assert set(API.grants) == TABLES
+    for table, grants in API.grants.items():
+        privs = {p for p, _ in grants}
+        if table == "audit_log":
+            assert privs == {"SELECT", "INSERT"}
+        else:
+            assert privs == {"SELECT", "INSERT", "UPDATE", "DELETE"}, table
+    stmts = " ".join(grant_statements(API))
+    for forbidden in ("TRUNCATE", "TRIGGER", "REFERENCES", "ALL PRIVILEGES", "CREATE"):
+        assert forbidden not in stmts.replace("REVOKE ALL", ""), forbidden
+
+
+def test_every_role_that_can_write_the_audit_log_can_only_insert_and_read() -> None:
+    from kural.db.roles import ALL_ROLES
+
+    for role in ALL_ROLES:
+        assert {p for p, _ in role.grants.get("audit_log", ())} <= {"SELECT", "INSERT"}, role.name

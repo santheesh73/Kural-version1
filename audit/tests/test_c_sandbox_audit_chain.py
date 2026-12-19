@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 import pytest
 
 from kural.audit.chain import GENESIS, MemoryAudit, build_event, verify_chain
+from kural.core.errors import AuditChainError
 from kural.core.clock import FixedClock
 
 
@@ -70,15 +71,15 @@ async def _mk(n=5):
 
 async def test_chain_detects_naive_tampering():
     a = await _mk()
-    assert verify_chain(a.events) == 5
+    assert verify_chain(a.events, a.key) == 5  # K-07: the chain is keyed, so verify takes the key
     ev = a.events[2]
     forged = ev.model_copy(update={"event_type": "token.minted"})
     with pytest.raises(Exception):
-        verify_chain([*a.events[:2], forged, *a.events[3:]])
+        verify_chain([*a.events[:2], forged, *a.events[3:]], a.key)
     with pytest.raises(Exception):
-        verify_chain([*a.events[:2], *a.events[3:]])  # deletion in the middle
+        verify_chain([*a.events[:2], *a.events[3:]], a.key)  # deletion in the middle
     with pytest.raises(Exception):
-        verify_chain([a.events[1], a.events[0], *a.events[2:]])  # reorder
+        verify_chain([a.events[1], a.events[0], *a.events[2:]], a.key)  # reorder
 
 
 async def test_A14_tail_truncation_and_full_rehash_are_undetectable():
@@ -88,8 +89,15 @@ async def test_A14_tail_truncation_and_full_rehash_are_undetectable():
     evident against partial edits by someone who cannot recompute SHA-256. Fix: HMAC/sign each head with a key the DB
     role never sees, and publish periodic head hashes off-box."""
     a = await _mk(6)
-    assert verify_chain(a.events[:3]) == 3  # truncated tail still 'valid'
-    # rewrite history: change event 3's type and recompute the rest of the chain
+    # K-07: a bare chain still cannot show that the newest rows were cut off (what remains is a
+    # valid prefix); that is what the published head is for, and with it the cut is caught.
+    from kural.audit.chain import Anchor
+
+    assert verify_chain(a.events[:3], a.key) == 3
+    with pytest.raises(AuditChainError):
+        verify_chain(a.events[:3], a.key, anchors=[Anchor(seq=6, hash=a.events[5].hash)])
+    # rewrite history: change event 3's type and recompute the rest of the chain, WITHOUT the key
+    # (what someone with only database access can do: `build_event` with no key is plain SHA-256).
     rebuilt, prev = [], GENESIS
     for i, ev in enumerate(a.events, start=1):
         et = "token.minted" if i == 3 else ev.event_type
@@ -97,18 +105,20 @@ async def test_A14_tail_truncation_and_full_rehash_are_undetectable():
                           p_hash=ev.payload_hash, prev_hash=prev)
         rebuilt.append(new)
         prev = new.hash
-    # A keyed/anchored design would make this raise or at least differ from a published head.
-    with pytest.raises(Exception):
-        verify_chain(rebuilt)
+    # Stricter than before: it must be the chain's own error, not just any exception (a changed
+    # signature would otherwise pass this test for the wrong reason).
+    with pytest.raises(AuditChainError):
+        verify_chain(rebuilt, a.key)
 
 
-def test_audit_detail_column_is_outside_the_hash():
-    """FINDING A-15 (Low): DbAudit stores a redacted `detail` JSON next to payload_hash, but verify_chain() hashes only
-    payload_hash (a pepper-HMAC of the UNREDACTED payload). Editing `detail` (what 'what did you do?' can show) is not
-    detectable from the chain. Documented here as a code-reading test."""
+def test_audit_detail_column_is_inside_the_hash():
+    """FINDING A-15 (Low), fixed with K-07: DbAudit stores a redacted `detail` JSON next to payload_hash. It used to
+    sit outside the hash, so editing what 'what did you do?' shows was undetectable. Now the digest of the stored
+    detail is part of every keyed event, recomputed from the row when the log is verified (the behavioural test is
+    tests/integration/test_audit_tamper.py)."""
     import inspect
 
     from kural.audit import chain, store
 
-    assert "detail" not in inspect.getsource(chain.verify_chain)
-    assert "detail=" in inspect.getsource(store.DbAudit.append)
+    assert "detail_digest" in inspect.getsource(chain.build_event)
+    assert "detail_digest(r.detail)" in inspect.getsource(store.DbAudit.all_events)

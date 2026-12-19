@@ -26,7 +26,7 @@ Prerequisites: Python 3.12 + [uv](https://docs.astral.sh/uv/), Node 22 + pnpm, D
 make setup        # deps + .env from .env.example
 make keys         # dev keys + generated Postgres/Redis passwords -> .env.local (gitignored), signs skills, builds proxy ACL
 make up           # postgres, redis, api, worker, squid, practice site, pwa, admin
-make migrate
+make migrate      # schema + restricted database roles, using the owner login in .env.postgres
 make seed         # dev user + encrypted profile + published practice skills
 ```
 On Windows, with only Docker Desktop: see [docs/windows.md](docs/windows.md).

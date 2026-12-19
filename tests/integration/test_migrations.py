@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from tests.integration.conftest import ENV
+from tests.integration.conftest import owner_dsn
 
 pytestmark = pytest.mark.integration
 
@@ -22,9 +22,7 @@ def test_models_match_migrations(stack: dict[str, Any]) -> None:
 
     from kural.db.models import Base
 
-    url = ENV["DATABASE_URL"].replace("+asyncpg", "+psycopg")
-    if url.startswith("postgresql://"):
-        url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+    url = owner_dsn().replace("postgresql://", "postgresql+psycopg://", 1)  # the schema owner
     engine = create_engine(url)
     try:
         with engine.connect() as conn:

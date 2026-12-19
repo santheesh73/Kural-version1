@@ -15,7 +15,10 @@ COPY kural ./kural
 COPY practice_site ./practice_site
 COPY scripts ./scripts
 COPY alembic.ini ./
-RUN uv sync --frozen --no-dev && useradd --uid 10001 --create-home kural
+RUN uv sync --frozen --no-dev && useradd --uid 10001 --create-home kural \
+    # Published audit-log heads (K-07): the maintenance container writes here, the API reads;
+    # a named volume mounted over this path takes this ownership on first use.
+    && mkdir -p /var/lib/kural/anchors && chown 10001:10001 /var/lib/kural/anchors
 ENV PATH="/app/.venv/bin:$PATH"
 
 FROM base AS api

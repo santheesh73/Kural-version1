@@ -25,15 +25,23 @@ LOGS = WORK / "logs"
 
 
 def _dev_credentials() -> dict[str, str]:
-    """The generated Postgres/Redis passwords of this checkout (`make keys`), if any."""
+    """The generated Postgres/Redis passwords of this checkout (`make keys`), if any.
+
+    The schema owner's password lives in `.env.postgres` (K-07), never in `.env.local`; an
+    older checkout may still have it in `.env.local`, which is read as a fallback.
+    """
     from scripts.gen_keys import read_env
 
-    path = ROOT / ".env.local"
-    return read_env(path) if path.exists() else {}
+    out: dict[str, str] = {}
+    for name in (".env.local", ".env.postgres"):
+        path = ROOT / name
+        if path.exists():
+            out.update(read_env(path))
+    return out
 
 
 def _test_urls() -> tuple[str, str]:
-    """Database and Redis URLs for the suite, with real credentials (audit K-09).
+    """Schema-owner database URL and Redis URL for the suite, with real credentials (K-09).
 
     From TEST_DATABASE_URL / TEST_REDIS_URL (CI sets them), else built from the passwords in
     this checkout's .env.local. There is deliberately no default password to fall back on.
@@ -62,15 +70,27 @@ def _setup_env() -> dict[str, str]:
         shutil.rmtree(WORK)
     (WORK / "skills").mkdir(parents=True)
     LOGS.mkdir()
-    env = generate()
-    db_url, redis_url = _test_urls()
+    from scripts.gen_keys import OWNER_ONLY
+
+    # The owner's password never enters the API's environment (K-07): the API refuses to start
+    # with it. Migrations and role set-up get it through OWNER_DATABASE_URL, per subprocess.
+    env = {k: v for k, v in generate().items() if k not in OWNER_ONLY}
+    owner_url, redis_url = _test_urls()
+    OWNER["url"] = owner_url
+    from urllib.parse import urlsplit, urlunsplit
+
     from kural.core.urls import password_of
 
+    u = urlsplit(owner_url)
+    api_netloc = f"kural_api:{env['API_DB_PASSWORD']}@{u.hostname}" + (
+        f":{u.port}" if u.port else ""
+    )
+    db_url = urlunsplit((u.scheme, api_netloc, u.path, u.query, u.fragment))
     env.update(
         {
             "KURAL_ENV": "test",
             "DATABASE_URL": db_url,
-            "PGPASSWORD": password_of(db_url),
+            "PGPASSWORD": env["API_DB_PASSWORD"],
             "REDIS_URL": redis_url,
             "REDIS_PASSWORD": password_of(redis_url),
             "SKILLS_DIR": str(WORK / "skills"),
@@ -108,7 +128,14 @@ def _setup_env() -> dict[str, str]:
     return env
 
 
+OWNER: dict[str, str] = {}  # {"url": the schema owner's URL}; deliberately not in ENV/os.environ
 ENV = _setup_env()
+
+
+def owner_dsn() -> str:
+    """psycopg DSN of the schema OWNER, for the few tests that must act as it: migrations and
+    the audit log's own trigger. Everything else uses the API's role (ENV["DATABASE_URL"])."""
+    return OWNER["url"].replace("+asyncpg", "")
 
 
 def _role_url(role: str) -> str:
@@ -124,18 +151,23 @@ def _run(cmd: list[str], env: dict[str, str] | None = None) -> None:
     subprocess.run(cmd, cwd=ROOT, check=True, env=env or os.environ.copy())
 
 
+def _owner_env() -> dict[str, str]:
+    """os.environ plus the owner's URL, for the migration step only (K-07)."""
+    return {**os.environ, "OWNER_DATABASE_URL": OWNER["url"]}
+
+
 @pytest.fixture(scope="session")
 def stack() -> Iterator[dict[str, Any]]:
     py = sys.executable
     # Fresh schema.
     import psycopg
 
-    dsn = ENV["DATABASE_URL"].replace("+asyncpg", "")
-    with psycopg.connect(dsn, autocommit=True) as c:
+    with psycopg.connect(owner_dsn(), autocommit=True) as c:
         c.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
-    _run([py, "-m", "alembic", "upgrade", "head"])
-    # The executor processes below connect as their own least-privilege roles (K-01).
-    _run([py, "scripts/db_roles.py"])
+    _run([py, "-m", "alembic", "upgrade", "head"], _owner_env())
+    # The API and the executor processes below connect as their own least-privilege roles
+    # (K-01, K-07).
+    _run([py, "scripts/db_roles.py"], _owner_env())
     for p in (ROOT / "skills/practice").glob("*.yaml"):
         shutil.copy(p, WORK / "skills" / p.name)
     _run([py, "scripts/sign_skill.py", *map(str, (WORK / "skills").glob("*.yaml"))])

@@ -77,8 +77,7 @@ try {
     Run "Building the proxy allow-list" { Tool @("scripts/gen_proxy_acl.py") }
 
     Run "Starting the stack" { docker compose up -d --build --wait }
-    Run "Creating the database tables" { docker compose exec -T api alembic upgrade head }
-    Run "Creating the restricted database roles" { docker compose exec -T api python scripts/db_roles.py }
+    Run "Creating the database tables and restricted roles" { docker compose --profile tools run --rm migrate }
     Run "Adding the practice user and skills" { docker compose exec -T api python scripts/seed.py }
 
     Write-Host ""

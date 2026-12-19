@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from tests.integration.conftest import ENV, LOGS, submissions, wait_for
+from tests.integration.conftest import ENV, LOGS, owner_dsn, submissions, wait_for
 
 pytestmark = pytest.mark.integration
 
@@ -263,7 +263,8 @@ def test_secret_canary_never_leaks(client, auth) -> None:
         assert CANARY not in text, f
         assert jwt not in text, f
     # 4. full DB dump
-    dsn = ENV["DATABASE_URL"].replace("+asyncpg", "").replace("postgresql://", "postgres://")
+    # An operator-level dump, so the schema owner (the API's role cannot read sequences).
+    dsn = owner_dsn().replace("postgresql://", "postgres://")
     dump = subprocess.run(
         ["pg_dump", "--data-only", dsn],
         capture_output=True,
@@ -314,7 +315,7 @@ def test_executor_cannot_reach_non_allowlisted_host(stack) -> None:
 
 
 def test_audit_chain_verifies(client) -> None:
-    from kural.audit.chain import verify_chain
+    from kural.audit.chain import chain_key, detail_digest, verify_chain
     from kural.contracts.audit import AuditEvent
 
     admin = client.post("/auth/dev-login", json={"display_name": "admin"}).json()
@@ -324,23 +325,32 @@ def test_audit_chain_verifies(client) -> None:
     assert r["ok"] and r["events"] > 10
     import psycopg
 
-    with psycopg.connect(ENV["DATABASE_URL"].replace("+asyncpg", "")) as c:
+    # As the schema OWNER: the point of the last two statements is the log's own trigger, which
+    # even the owner cannot get past. (The API's role is refused earlier, by privilege: see
+    # test_audit_tamper.py.)
+    with psycopg.connect(owner_dsn()) as c:
         rows = c.execute(
             "SELECT seq, ts, actor, event_type, run_id, payload_hash, prev_hash,"
-            " hash FROM audit_log ORDER BY seq"
+            " hash, scheme, detail FROM audit_log ORDER BY seq"
         ).fetchall()
+        # Checked here from the raw columns and the key, not through the product's own reader.
         assert verify_chain(
-            AuditEvent(
-                seq=r[0],
-                ts=r[1],
-                actor=r[2],
-                event_type=r[3],
-                run_id=r[4],
-                payload_hash=r[5],
-                prev_hash=r[6],
-                hash=r[7],
-            )
-            for r in rows
+            [
+                AuditEvent(
+                    seq=r[0],
+                    ts=r[1],
+                    actor=r[2],
+                    event_type=r[3],
+                    run_id=r[4],
+                    payload_hash=r[5],
+                    prev_hash=r[6],
+                    hash=r[7],
+                    scheme=r[8],
+                    detail_digest=detail_digest(r[9]) if r[8] == 2 else "",
+                )
+                for r in rows
+            ],
+            chain_key(ENV["AUDIT_PEPPER"].encode()),
         ) == len(rows)
         with pytest.raises(psycopg.errors.RaiseException):
             c.execute("UPDATE audit_log SET actor = 'admin' WHERE seq = 1")

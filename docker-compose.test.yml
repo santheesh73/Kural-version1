@@ -2,7 +2,7 @@
 # practice site, worker and API themselves (see tests/integration/conftest.py).
 #
 # Both need their generated passwords (audit K-09), taken from the shell: after `make keys`,
-#   export POSTGRES_PASSWORD=$(grep ^POSTGRES_PASSWORD= .env.local | cut -d= -f2)
+#   export POSTGRES_PASSWORD=$(grep ^POSTGRES_PASSWORD= .env.postgres | cut -d= -f2)  # the owner's (K-07)
 #   export REDIS_PASSWORD=$(grep ^REDIS_PASSWORD= .env.local | cut -d= -f2)
 # Ports are on loopback only.
 name: kural-test

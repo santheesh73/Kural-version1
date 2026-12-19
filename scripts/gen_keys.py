@@ -64,19 +64,28 @@ def generate() -> dict[str, str]:
 
 
 def _service_passwords() -> dict[str, str]:
-    """Postgres owner and Redis passwords (audit K-09): generated, never a default.
+    """Postgres and Redis passwords (audits K-09, K-07): generated, never a default.
 
-    Hex, so they are safe inside a URL and a shell. ``PGPASSWORD`` is what the api container
-    hands the driver (its URL has no password, so the same env file works for any host);
+    Hex, so they are safe inside a URL and a shell. There are TWO Postgres logins. The API's
+    (``kural_api``, an ordinary role that owns nothing) is what ``PGPASSWORD`` and
+    ``DATABASE_URL`` carry in ``.env.local``. The schema OWNER's (``POSTGRES_PASSWORD``) goes
+    only to ``.env.postgres``, the database container's file, and is used by the migration step:
+    it is deliberately NOT written to ``.env.local``, which the API container reads.
     ``DATABASE_URL`` below is for a native (non-Docker) dev setup.
     """
-    pg, redis = secrets.token_hex(24), secrets.token_hex(24)
+    owner, redis = secrets.token_hex(24), secrets.token_hex(24)
+    api = secrets.token_hex(24)
     return {
-        "POSTGRES_PASSWORD": pg,
-        "PGPASSWORD": pg,
-        "DATABASE_URL": f"postgresql+asyncpg://kural:{pg}@localhost:5432/kural",
+        "POSTGRES_PASSWORD": owner,
+        "API_DB_PASSWORD": api,
+        "PGPASSWORD": api,
+        "DATABASE_URL": f"postgresql+asyncpg://kural_api:{api}@localhost:5432/kural",
         "REDIS_PASSWORD": redis,
     }
+
+
+# Never written to .env.local: the API must not be able to read the schema owner's password.
+OWNER_ONLY: tuple[str, ...] = ("POSTGRES_PASSWORD",)
 
 
 # What each non-API process may be given, and nothing more (audit K-01). Compose hands a
@@ -121,6 +130,8 @@ def process_env_files(keys: dict[str, str], directory: Path) -> list[Path]:
         written.append(path)
     for name, names in SERVICE_ENV.items():
         path = directory / name
+        if name == ".env.postgres" and (path.exists() or "POSTGRES_PASSWORD" not in keys):
+            continue  # the database's own password is never rotated or invented after the fact
         path.write_text("".join(f"{n}={keys[n]}\n" for n in names))
         path.chmod(0o600)
         written.append(path)
@@ -146,18 +157,35 @@ def main() -> int:
     out = Path(a.out)
     keys = generate()
     if out.exists() and a.add_missing:
-        have = {ln.split("=", 1)[0] for ln in out.read_text().splitlines() if "=" in ln}
-        new = {k: v for k, v in keys.items() if k not in have}
-        with out.open("a") as f:
-            f.write("".join(f"{k}={v}\n" for k, v in new.items()))
+        old = read_env(out)
+        folder = out.resolve().parent
+        # An older .env.local carried the schema owner's password (and its PGPASSWORD and
+        # DATABASE_URL). Keep that password where the database container reads it, take it out
+        # of the file the API reads, and point the API's own variables at its own role (K-07).
+        owner = old.pop("POSTGRES_PASSWORD", "")
+        if owner:
+            pg = folder / ".env.postgres"
+            if not pg.exists():
+                pg.write_text(f"POSTGRES_PASSWORD={owner}\n")
+                pg.chmod(0o600)
+            api = old.get("API_DB_PASSWORD") or keys["API_DB_PASSWORD"]
+            old.update(
+                {
+                    "API_DB_PASSWORD": api,
+                    "PGPASSWORD": api,
+                    "DATABASE_URL": f"postgresql+asyncpg://kural_api:{api}@localhost:5432/kural",
+                }
+            )
+        new = {k: v for k, v in keys.items() if k not in old and k not in OWNER_ONLY}
+        out.write_text("".join(f"{k}={v}\n" for k, v in {**old, **new}.items()))
         out.chmod(0o600)
-        process_env_files(read_env(out), out.resolve().parent)
+        process_env_files({**old, **new}, folder)
         print(f"added {len(new)} missing key(s) to {out}: {', '.join(new) or 'none'}")
         return 0
     if out.exists() and not a.force:
         print(f"{out} exists; use --force to overwrite or --add-missing", file=sys.stderr)
         return 1
-    out.write_text("".join(f"{k}={v}\n" for k, v in keys.items()))
+    out.write_text("".join(f"{k}={v}\n" for k, v in keys.items() if k not in OWNER_ONLY))
     out.chmod(0o600)
     process_env_files(keys, out.resolve().parent)
     print(f"wrote dev keys to {out} and the per-process env files next to it")

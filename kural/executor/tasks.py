@@ -458,6 +458,18 @@ def sweep_deletions() -> int:
     return asyncio.run(process_deletion())
 
 
+@celery_app.task(name="kural.publish_audit_head")  # type: ignore[untyped-decorator]
+def publish_audit_head() -> int:
+    """Write the audit log's current head to the log and the anchor file (audit K-07)."""
+    from pathlib import Path
+
+    from kural.audit.anchor import publish_head
+
+    path = get_settings().audit_anchor_path
+    head = asyncio.run(publish_head(sessionmaker(), Path(path) if path else None))
+    return head.seq if head else 0
+
+
 # Retention runs every 5 minutes (downloads expire after 15): the schedule lives in
 # kural/core/schedule.py, run by `celery beat` (kural/executor/beat.py, no secrets).
 celery_app.conf.beat_schedule = BEAT_SCHEDULE

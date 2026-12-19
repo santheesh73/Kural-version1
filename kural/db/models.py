@@ -15,6 +15,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -192,6 +193,8 @@ class AuditLog(Base):
     detail: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict)
     prev_hash: Mapped[str] = mapped_column(String(64))
     hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # 1 = unkeyed hash (rows from before the keyed chain), 2 = keyed (audit K-07).
+    scheme: Mapped[int] = mapped_column(SmallInteger, default=2, server_default="1")
 
 
 class RepairQueue(Base):

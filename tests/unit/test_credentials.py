@@ -8,6 +8,8 @@ published on every interface. Nothing here has a default password to fall back o
 from __future__ import annotations
 
 import secrets
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -135,10 +137,54 @@ def test_the_parser_must_not_hold_the_redis_password() -> None:
 
 def test_generated_passwords_are_distinct_and_strong() -> None:
     k = generate()
-    pws = {k[n] for n in ("POSTGRES_PASSWORD", "REDIS_PASSWORD", "WORKER_DB_PASSWORD")}
-    assert len(pws) == 3 and all(weakness(p) is None for p in pws)
-    assert k["PGPASSWORD"] == k["POSTGRES_PASSWORD"]
-    assert password_of(k["DATABASE_URL"]) == k["POSTGRES_PASSWORD"]
+    names = ("POSTGRES_PASSWORD", "API_DB_PASSWORD", "REDIS_PASSWORD", "WORKER_DB_PASSWORD")
+    pws = {k[n] for n in names}
+    assert len(pws) == len(names) and all(weakness(p) is None for p in pws)
+    # The API's own login is NOT the schema owner's (K-07): its URL and PGPASSWORD carry the
+    # `kural_api` role's password, and the owner's stays out of the API's file.
+    assert k["PGPASSWORD"] == k["API_DB_PASSWORD"] != k["POSTGRES_PASSWORD"]
+    assert password_of(k["DATABASE_URL"]) == k["API_DB_PASSWORD"]
+    assert "kural_api:" in k["DATABASE_URL"]
+
+
+def test_the_owner_password_is_written_only_to_its_own_file() -> None:
+    keys = generate()
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / ".env.local"
+        subprocess.run(
+            [sys.executable, str(ROOT / "scripts/gen_keys.py"), "--out", str(out)],
+            check=True,
+            capture_output=True,
+            cwd=ROOT,
+        )
+        assert "POSTGRES_PASSWORD" not in read_env(out)
+        assert read_env(Path(tmp) / ".env.postgres").keys() == {"POSTGRES_PASSWORD"}
+    assert "POSTGRES_PASSWORD" in keys  # generated, but only for the database container
+
+
+def test_add_missing_moves_an_old_owner_password_out_of_the_api_file() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / ".env.local"
+        old = generate()
+        out.write_text(
+            "".join(
+                f"{n}={old[n]}\n"
+                for n in ("POSTGRES_PASSWORD", "PGPASSWORD", "DATABASE_URL", "REDIS_PASSWORD")
+            )
+        )
+        subprocess.run(
+            [sys.executable, str(ROOT / "scripts/gen_keys.py"), "--out", str(out), "--add-missing"],
+            check=True,
+            capture_output=True,
+            cwd=ROOT,
+        )
+        env = read_env(out)
+        assert "POSTGRES_PASSWORD" not in env
+        assert (
+            read_env(Path(tmp) / ".env.postgres")["POSTGRES_PASSWORD"] == old["POSTGRES_PASSWORD"]
+        )
+        assert env["PGPASSWORD"] == env["API_DB_PASSWORD"]
+        assert "kural_api:" in env["DATABASE_URL"]
 
 
 def test_service_env_files_hold_exactly_one_password_each() -> None:

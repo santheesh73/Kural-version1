@@ -1,9 +1,13 @@
 """Least-privilege database roles for the processes that must not be trusted with the
-whole database (audit K-01).
+whole database (audit K-01, K-07).
 
-The API owns the schema and uses the owner role. Everything that runs a browser on
-hostile pages, tests community drafts or deletes user data connects as its own LOGIN role
-that can do exactly what its code does and nothing else:
+Nothing but the migration step uses the schema OWNER's login (K-07). The API runs as
+``kural_api``: every table, ordinary reads and writes, and on ``audit_log`` INSERT and SELECT
+only; it owns nothing, so it cannot ``ALTER TABLE ... DISABLE TRIGGER`` (switch the audit log's
+append-only triggers off), cannot TRUNCATE, and cannot change the schema.
+
+Everything that runs a browser on hostile pages, tests community drafts or deletes user data
+connects as its own LOGIN role that can do exactly what its code does and nothing else:
 
 * ``kural_worker``  - runs signed skills (browser, egress proxy).
 * ``kural_sandbox`` - tests community drafts on their own fixture pages.
@@ -38,6 +42,7 @@ class RoleSpec:
     name: str
     password_env: str  # env var that holds the role's password (set by `make keys`)
     grants: dict[str, tuple[Grant, ...]]
+    sequences: bool = False  # also USAGE on every sequence (the API only)
 
 
 WORKER = RoleSpec(
@@ -138,6 +143,22 @@ MAINT = RoleSpec(
 
 ROLES: tuple[RoleSpec, ...] = (WORKER, SANDBOX, MAINT)
 
+
+def _api_role() -> RoleSpec:
+    # Lazy import: the rest of this module is a pure specification.
+    from kural.db.models import Base
+
+    ordinary = _g("SELECT", "INSERT", "UPDATE", "DELETE")
+    grants = {t: ordinary for t in Base.metadata.tables}
+    grants["audit_log"] = _g("SELECT", "INSERT")  # append-only, whoever asks
+    return RoleSpec("kural_api", "API_DB_PASSWORD", grants, sequences=True)
+
+
+# The API's own login. Not in ROLES: that tuple is the set of roles that must be told, table by
+# table, what they may touch; the API is told "everything ordinary, the audit log append-only".
+API = _api_role()
+ALL_ROLES: tuple[RoleSpec, ...] = (API, *ROLES)
+
 # Tables only the API (the schema owner) may touch. A table must be in some role's grants
 # or in this set: tests/unit/test_db_roles.py enforces the decision exists.
 API_ONLY: frozenset[str] = frozenset(
@@ -165,6 +186,8 @@ def grant_statements(role: RoleSpec) -> list[str]:
         f'REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM "{role.name}"',
         f'GRANT USAGE ON SCHEMA public TO "{role.name}"',
     ]
+    if role.sequences:
+        out.append(f'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "{role.name}"')
     for table, grants in sorted(role.grants.items()):
         for priv, cols in grants:
             out.append(f'GRANT {priv}{_col_sql(cols)} ON "{table}" TO "{role.name}"')
