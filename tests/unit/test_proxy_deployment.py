@@ -51,3 +51,72 @@ def test_the_web_containers_sit_in_the_pinned_frontend_subnet() -> None:
         gateway != ipaddress.ip_network(_addr(x)).network_address
         for x in COMPOSE["services"]["api"]["environment"]["TRUSTED_PROXIES"].split(",")
     )
+
+
+# --- K-11: the static apps send their security headers from nginx --------------------------
+
+
+def _header(conf: str, name: str) -> str:
+    m = re.search(rf'add_header\s+{name}\s+(?:"([^"]+)"|(\S+))\s+always\s*;', conf)
+    assert m, f"nginx.conf does not send {name} (with `always`)"
+    return m.group(1) or m.group(2)
+
+
+def _directives(policy: str) -> dict[str, set[str]]:
+    out: dict[str, set[str]] = {}
+    for part in policy.split(";"):
+        words = part.split()
+        if words:
+            out[words[0]] = set(words[1:])
+    return out
+
+
+def _meta_policies() -> dict[str, dict[str, set[str]]]:
+    out = {}
+    for app in ("pwa", "admin"):
+        html = (ROOT / "apps" / app / "index.html").read_text()
+        m = re.search(r'http-equiv="Content-Security-Policy"\s+content="([^"]+)"', html)
+        assert m, f"{app} has no CSP meta tag"
+        out[app] = _directives(m.group(1))
+    return out
+
+
+def test_nginx_sends_a_content_security_policy_that_forbids_framing_and_inline_scripts() -> None:
+    csp = _directives(
+        _header((ROOT / "infra/docker/nginx.conf").read_text(), "Content-Security-Policy")
+    )
+    assert csp["frame-ancestors"] == {"'none'"}  # what a <meta> tag cannot do
+    assert csp["default-src"] == {"'self'"}
+    assert csp["script-src"] == {"'self'"}  # no unsafe-inline, no unsafe-eval, no hosts
+    assert csp["object-src"] == {"'none'"} and csp["base-uri"] == {"'none'"}
+    for name, sources in csp.items():
+        assert "'unsafe-eval'" not in sources and "*" not in sources, name
+        if name != "style-src":
+            assert "'unsafe-inline'" not in sources, name
+
+
+def test_the_header_allows_everything_the_pwa_needs_so_the_header_never_breaks_it() -> None:
+    # Header and meta tag are both enforced, so the header must not be narrower than the PWA's
+    # own policy or it would block something the app legitimately loads.
+    csp = _directives(
+        _header((ROOT / "infra/docker/nginx.conf").read_text(), "Content-Security-Policy")
+    )
+    for name, sources in _meta_policies()["pwa"].items():
+        if name == "frame-ancestors":
+            continue
+        assert sources <= csp.get(name, csp["default-src"]), name
+
+
+def test_nginx_sends_hsts_and_the_other_headers() -> None:
+    conf = (ROOT / "infra/docker/nginx.conf").read_text()
+    hsts = _header(conf, "Strict-Transport-Security")
+    assert "max-age=" in hsts and int(re.search(r"max-age=(\d+)", hsts).group(1)) >= 31536000  # type: ignore[union-attr]
+    assert _header(conf, "X-Content-Type-Options") == "nosniff"
+    assert _header(conf, "X-Frame-Options") == "DENY"
+
+
+def test_the_static_location_has_no_add_header_that_would_drop_the_server_level_ones() -> None:
+    conf = (ROOT / "infra/docker/nginx.conf").read_text()
+    block = re.search(r"location\s+/\s*\{(.*?)\}", conf, re.S)
+    assert block, "no `location /` block"
+    assert "add_header" not in block.group(1)
