@@ -115,8 +115,10 @@ jobs:
           uv run python scripts/seed.py
           pnpm --filter @kural/e2e exec playwright install chromium
           pnpm --filter @kural/e2e test
-      - name: evals (injection, drift, dialect, latency, leak, languages, telephony, documents) -> eval_runs
-        run: uv run python -m evals --record
+      # --stack (K-20): the leak scan also dumps the database and Redis and reads the service
+      # logs after a secret has gone through, not only the in-process sinks.
+      - name: evals (every suite, leak scan with its stack layer) -> eval_runs
+        run: uv run python -m evals --record --stack
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: eval-results, path: evals/results/, if-no-files-found: ignore }

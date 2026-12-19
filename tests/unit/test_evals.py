@@ -299,3 +299,16 @@ async def test_languages_suite_passes_and_manifests_are_balanced() -> None:
     res = await run_languages()
     assert res.passed, res.notes
     assert res.metrics["false_yes_total"] == 0
+
+
+async def test_documents_metric_names_say_what_they_count() -> None:
+    """K-20: `wrong_values` counted every wrong field, hedged ones included, which read as
+    "values said wrongly". The count of fields is `wrong_fields`; the one that matters
+    (said as certain, bar 0) is the length of `confident_wrong_values`."""
+    from evals.documents.suite import run_documents
+
+    m = (await run_documents()).metrics
+    assert "wrong_values" not in m and "wrong_fields" in m
+    assert all("wrong_values" not in d and "wrong_fields" in d for d in m["documents"].values())
+    assert len(m["confident_wrong_values"]) == 0
+    assert m["wrong_fields"] >= len(m["confident_wrong_values"])
