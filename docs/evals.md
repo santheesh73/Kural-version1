@@ -49,6 +49,8 @@ make eval                                 # all suites, records to eval_runs (DA
 make eval-docs                            # all suites, rewrites the results block below
 .venv/bin/python -m evals dialect --planner configured   # with the env-configured LLM
 .venv/bin/python -m evals leak --stack    # also the DB/Redis/log-file layer (as make test-int)
+                                          # (it resets the kural_api password on the whole Postgres server;
+                                          # run `make migrate` after it on a dev stack)
 .venv/bin/python -m evals drift --seeds 3 # more mutation seeds
 ```
 Needs Chromium (`CHROMIUM_PATH` if not Playwright's default). Exit code: 0 all passed,

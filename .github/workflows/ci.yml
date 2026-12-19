@@ -117,7 +117,12 @@ jobs:
           pnpm --filter @kural/e2e test
       # --stack (K-20): the leak scan also dumps the database and Redis and reads the service
       # logs after a secret has gone through, not only the in-process sinks.
+      # The stack layer runs the integration harness, which sets the cluster-wide password
+      # of the kural_api role to its own throw-away one. So the results are recorded with the
+      # schema owner's login (this CI database only), not with kural_api's.
       - name: evals (every suite, leak scan with its stack layer) -> eval_runs
+        env:
+          DATABASE_URL: postgresql+asyncpg://kural:${{ env.OWNER_PW }}@localhost:5432/kural
         run: uv run python -m evals --record --stack
       - if: always()
         uses: actions/upload-artifact@v4
