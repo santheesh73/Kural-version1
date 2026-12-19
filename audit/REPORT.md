@@ -110,6 +110,47 @@ Three more findings fixed, one commit each, on the same branch (`17c52fe` K-07, 
 
 Verdict unchanged: **ready for demo only**. Open: K-11, K-14, K-15, K-16, K-17, K-18, K-19, K-22, K-23.
 
+## Re-audit 3 (K-11, K-15, K-17)
+
+Three more findings fixed, one commit each: `5995f18` K-17, `f0584c5` K-11, `c055ccc` K-15. **All 103 audit tests now pass** (93 static, 10 integration); they were red on 19 at the start of the fixing.
+
+| ID | Was | Now | Proof |
+|---|---|---|---|
+| K-17 (Low) | a non-numeric `Content-Length` was a 500; the whole body was read into memory before its size was checked | pure-ASGI guard: a malformed, negative or conflicting length is a 400, a declared length over the cap is a 413 before any read, a chunked body with no length is counted as it arrives and cut off at the cap; refusals carry the security headers | audit E9 green; `tests/unit/test_request_guard.py` (15). I ran the new tests against the old middleware: 9 of them fail, including an endless chunked body it would never have stopped reading |
+| K-11 (Low) | nginx sent no CSP or HSTS; the CSP was a `<meta>` tag, which cannot set `frame-ancestors` | nginx sends CSP (`default-src 'self'`, `script-src 'self'`, no inline or eval, `object-src`/`base-uri` none, `frame-ancestors 'none'`) and HSTS | audit A10 green; four new tests in `test_proxy_deployment.py`, including that the header is not narrower than the PWA's own policy and that the static location has no `add_header` (nginx would drop the server-level ones) |
+| K-15 (Low, UNVERIFIED) | the scam shield's own list disagreed with the live skill: the real TNPDCL domains were "lookalikes", two domains with no evidence were "official" | `kural/guard/official_domains.yaml` is the one list, each entry saying how far it was checked; a test requires every skill's domains and every explore site to be in it | audit A17 green; `tests/unit/test_official_registry.py` (15) |
+
+### What K-15 does not settle
+This environment cannot check a domain against the organisation's own pages, so:
+- `tnebltd.gov.in` and `tnpdcl.org` are `verified` on the evidence already in `docs/live-skills.md` (2026-12-06); `tnebnet.org` is `linked` (the official bill-status page links to it), not checked on its own.
+- `tnreginet.gov.in`, `uidai.gov.in`, `incometax.gov.in`, `onlinesbi.sbi` are `listed`: well known, **not re-checked by this project**.
+- `tnpdcl.gov.in` and `tangedco.gov.in` have no evidence in the repository, so they are `unconfirmed`: a visit to that exact domain is no longer called official, and lookalikes of them are still flagged. If either is real, someone needs to confirm it and change the status with the evidence.
+- The proxy ACL is still generated from the skills' `domain_allowlist`, not from this list; the consistency test is what ties them together.
+
+### Not verified
+- nginx was not run: the Docker Hub image pull was rate-limited (429), so the new headers are checked by reading `nginx.conf`, not by a request to a running container. `scripts/compose_smoke.sh` does not yet assert the CSP header from a live response.
+- HSTS is inert over plain HTTP; it takes effect once whatever terminates TLS in front serves the app over https.
+
+### Results (final gate on `c055ccc`)
+| Check | Result |
+|---|---|
+| Unit | 1005 passed |
+| Integration | 173 passed, 1 skipped (needs Docker) |
+| End to end | 8 passed |
+| Evals | 13 of 13 pass |
+| Frontend | admin 25, PWA 92 passed |
+| Audit tests | 103 of 103 pass |
+| ruff, ruff format, mypy strict, import-linter (21 contracts), gitleaks (staged and full history) | clean |
+
+### Scorecard now
+| Area | Before | Now | Why |
+|---|---|---|---|
+| Security | 8 | 8 | CSP/HSTS header and a guard that cannot be crashed or made to buffer; still no live-nginx check and no real-device test |
+| Docs accuracy | 7 | 7 | rows 167-171 added; the K-19 items are still open |
+| Others | unchanged | | |
+
+Verdict unchanged: **ready for demo only**. Open: K-14, K-16, K-18, K-19, K-22, K-23.
+
 (Original audit, as first written, follows.)
 
 ## Executive summary

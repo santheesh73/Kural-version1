@@ -125,7 +125,7 @@
     "title": "nginx sends no Content-Security-Policy or HSTS header (CSP only as <meta>, which cannot set frame-ancestors)",
     "file": "infra/docker/nginx.conf; apps/pwa/index.html",
     "lines": "nginx.conf:1-20",
-    "status": "CONFIRMED",
+    "status": "FIXED",
     "fix": "Send CSP (incl. frame-ancestors 'none'), HSTS (behind TLS) and X-Content-Type-Options from nginx.",
     "test": "test_b_infra_static.py::test_A10_*"
   },
@@ -169,7 +169,7 @@
     "title": "Built-in OFFICIAL_DOMAINS list disagrees with the live skill's domains; real-world correctness of both is unverified offline",
     "file": "kural/guard/scam_shield.py; skills/live/tnpdcl_bill_status.yaml",
     "lines": "scam_shield.py:14; skill official_domains",
-    "status": "UNVERIFIED",
+    "status": "FIXED",
     "fix": "Single source of truth for official domains (registry file) used by skills, scam shield and proxy ACL; human verification record with evidence link.",
     "test": "audit/tests/test_d_scam_shield.py::test_A17_*"
   },
@@ -191,7 +191,7 @@
     "title": "HardeningMiddleware crashes (500) on a non-numeric Content-Length and buffers the whole body before checking size",
     "file": "kural/api/middleware.py",
     "lines": "44-49",
-    "status": "CONFIRMED",
+    "status": "FIXED",
     "fix": "try/except -> 400; enforce a streaming limit.",
     "test": "audit/tests/integration/test_e_authz_privacy.py::test_E9_*"
   },

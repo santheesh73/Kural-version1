@@ -15,16 +15,16 @@ Each item is sized for one Claude Code session. Order within a group is priority
 
 ## Fix before showing recruiters
 1. Correct the false claims in CLAUDE.md, docs/api.md and `_child.py`, and the README title (K-19).
-2. Add CSP/HSTS headers in nginx (K-11) and a minimal `/readyz` (K-16).
+2. **[K-11 DONE]** Add CSP/HSTS headers in nginx (K-11) and a minimal `/readyz` (K-16).
 3. Run the leak scan stack layer in CI and rename the `wrong_values` metric (K-20).
 4. Bump vite/vitest and add a full `pnpm audit` CI job (K-18).
 5. Add a "How it was tested / what is not tested" table to the README with the numbers from `evals/results/latest.json`.
 6. Record a 2-minute demo (Tamil bill read; confirmed write with PIN; helper approval).
 
 ## Fix before v2/v3 features
-1. Single source of truth for official domains and a human-verified evidence record for each live skill (K-15).
+1. **[DONE, with a human step left]** Single source of truth for official domains and a human-verified evidence record for each live skill (K-15).
 2. Phone PIN: 6 digits, per-source lockout (K-14).
-3. `Content-Length` handling and streaming size limit (K-17).
+3. **[DONE]** `Content-Length` handling and streaming size limit (K-17).
 4. Real-device accessibility pass (TalkBack/NVDA) and fix what it finds.
 5. Real dialect audio and 8 kHz WER; real-provider latency numbers.
 6. Native review of Malayalam/Telugu/Kannada confirmation text before enabling any of them.
