@@ -53,7 +53,7 @@ for k in JWT_SECRET JWT_PREVIOUS_SECRETS WHATSAPP_TOKEN WHATSAPP_APP_SECRET SARV
   wx env | grep -q "^$k=$" || fail "worker has $k"
 done
 pass "worker has no JWT secret and no provider keys"
-wx env | grep -q '^DATABASE_URL=.*kural_worker:' || fail "worker is not using its own database role"
+wx env | grep -q '^DATABASE_URL=.*//kural_worker@' || fail "worker is not using its own database role"
 wx env | grep -q '^DATABASE_URL=.*//kural:kural@' && fail "worker has the owner database login"
 pass "worker uses the least-privilege database role"
 # K-23: the worker side and the API side share no network, so the worker cannot even
