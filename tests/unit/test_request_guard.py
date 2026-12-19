@@ -174,3 +174,56 @@ def test_the_server_stops_reading_at_the_cap_it_does_not_buffer_the_rest(
     asyncio.run(app(scope, receive, send))  # type: ignore[arg-type]
     assert out[0]["status"] == 413
     assert pulled <= CAP // 100 + 2
+
+
+# --- K-23: a peer in a denied network is refused before any route ----------------------------
+
+
+def _deny_client(peer: str, networks: list[str]) -> TestClient:
+    from kural.api.middleware import PeerDenyMiddleware
+
+    async def ok(request: Request) -> JSONResponse:
+        return JSONResponse({"ok": True})
+
+    app = Starlette(routes=[Route("/anything", ok, methods=["GET", "POST"])])
+    app.add_middleware(PeerDenyMiddleware, networks=networks)
+    return TestClient(app, client=(peer, 50000))
+
+
+def test_a_peer_in_a_denied_network_gets_403_on_every_route() -> None:
+    c = _deny_client("172.31.251.7", ["172.31.251.0/24"])
+    assert c.get("/anything").status_code == 403
+    assert c.post("/anything", json={}).status_code == 403
+    assert c.get("/no-such-route").status_code == 403  # refused before routing, not after
+
+
+def test_other_peers_are_untouched() -> None:
+    nets = ["172.31.251.0/24"]
+    assert _deny_client("172.31.250.10", nets).get("/anything").status_code == 200
+    assert _deny_client("172.31.252.1", nets).get("/anything").status_code == 200
+    assert _deny_client("10.0.0.5", []).get("/anything").status_code == 200  # nothing denied
+
+
+def test_a_header_cannot_move_a_peer_out_of_a_denied_network() -> None:
+    c = _deny_client("172.31.251.7", ["172.31.251.0/24"])
+    r = c.get("/anything", headers={"X-Forwarded-For": "203.0.113.9", "X-Real-IP": "203.0.113.9"})
+    assert r.status_code == 403  # the TCP peer decides, never a header
+
+
+def test_a_websocket_from_a_denied_network_is_closed() -> None:
+    import pytest
+    from starlette.websockets import WebSocketDisconnect
+
+    c = _deny_client("172.31.251.7", ["172.31.251.0/24"])
+    with pytest.raises(WebSocketDisconnect) as e, c.websocket_connect("/anything"):
+        pass
+    assert e.value.code == 1008
+
+
+def test_the_setting_rejects_a_typo_at_start_up() -> None:
+    import pytest
+
+    from kural.core.config import Settings
+
+    with pytest.raises(ValueError, match="does not appear to be an IPv4 or IPv6 network"):
+        Settings(_env_file=None, deny_peer_cidrs="172.31.251.0/99")  # type: ignore[call-arg,arg-type]

@@ -24,7 +24,7 @@ WHATSAPP_PHONE_NUMBER_ID=
 WHATSAPP_TOKEN=
 ```
 
-`docker compose --profile local up` adds two services on the internal `backend` network
+`docker compose --profile local up` adds two services on the internal `api-data` network
 only (no route out):
 
 | Service | What | Models |

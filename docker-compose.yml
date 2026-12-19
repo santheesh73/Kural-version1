@@ -40,7 +40,7 @@ services:
       POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
     volumes: [pgdata:/var/lib/postgresql/data]
     # backend is internal-only, so no host port: `make migrate/seed` run inside the api container.
-    networks: [backend]
+    networks: [backend, api-data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U kural"]
       interval: 5s
@@ -55,7 +55,7 @@ services:
       - sh
       - -c
       - exec redis-server --save "" --appendonly no --requirepass "$$REDIS_PASSWORD"
-    networks: [backend]
+    networks: [backend, api-data]
     healthcheck:
       test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
       interval: 5s
@@ -93,6 +93,9 @@ services:
       # not listed, so a header sent there is ignored (audit K-08).
       TRUSTED_PROXIES: "${FRONTEND_PREFIX:-172.31.250}.10/32,${FRONTEND_PREFIX:-172.31.250}.11/32"
       AUDIT_ANCHOR_PATH: /var/lib/kural/anchors/heads.jsonl
+      # The parser shares a network with the API so the API can call it; a network cannot be
+      # one-way, so anything arriving from that network is refused here (audit K-23).
+      DENY_PEER_CIDRS: "${PARSER_PREFIX:-172.31.251}.0/24"
     volumes:
       - ./skills:/app/skills:ro
       - ./infra/squid/allowlist.txt:/app/infra/squid/allowlist.txt:ro
@@ -111,7 +114,7 @@ services:
     deploy:
       resources:
         limits: { cpus: "2", memory: 2g, pids: 512 }
-    networks: [backend, frontend, parser]
+    networks: [api-data, frontend, parser]
 
   # The isolated document parser: bytes in, words out. NO env_file and no secret of any
   # kind (it refuses to start with one); its only network is `parser`, shared with the API
@@ -135,7 +138,7 @@ services:
     tmpfs: ["/tmp:size=32m,mode=1777", "/home/kural:size=32m,uid=10001,gid=10001,mode=0700"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    networks: [backend]
+    networks: [api-data]
 
   doc-parser:
     build: { context: ., dockerfile: infra/docker/python.Dockerfile, target: parser }
@@ -276,7 +279,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     volumes: [./models:/models:ro]
-    networks: [backend]
+    networks: [api-data]
 
   # Local-only mode (docs/local-mode.md): `docker compose --profile local up` with
   # KURAL_PROFILE=local, PLANNER_PROVIDER=ollama, LLM_BASE_URL=http://ollama:11434 and
@@ -287,14 +290,22 @@ services:
     image: ollama/ollama:0.6.8
     environment: { OLLAMA_HOST: "0.0.0.0:11434" }
     volumes: [./models/ollama:/root/.ollama]
-    networks: [backend]
+    networks: [api-data]
 
 networks:
-  backend: { internal: true }
+  # Two data networks, so the API and the workers never share one (audit K-23): Postgres and
+  # Redis sit on both, and nothing else does. A compromised worker, sandbox or scheduler has
+  # no route to the API's port 8000, and the API has none to them (it reaches them through
+  # Redis and the database, as designed). The API's helpers (local models) live on its side.
+  backend: { internal: true }  # worker, forge-sandbox, maintenance, beat
+  api-data: { internal: true }  # api, migrate, local voice and LLM
   egress: { internal: true }
   sites: { internal: true }
   # API <-> document parser only: no database, no Redis, no internet (audit K-02).
-  parser: { internal: true }
+  parser:
+    internal: true
+    ipam:
+      config: [{ subnet: "${PARSER_PREFIX:-172.31.251}.0/24" }]
   # The two web containers (nginx) get fixed addresses so the API can trust exactly them
   # to say who the real client is (X-Forwarded-For), and nobody else (audit K-08). Override
   # FRONTEND_PREFIX (first three octets) only if the subnet clashes with a network you already use.

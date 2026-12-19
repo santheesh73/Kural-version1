@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import ipaddress
 import time
+from collections.abc import Sequence
 
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -21,6 +23,39 @@ SECURITY_HEADERS = {
     "X-Frame-Options": "DENY",
     "Cache-Control": "no-store",
 }
+
+
+class PeerDenyMiddleware:
+    """Refuse every connection whose direct peer is in a denied network (audit K-23).
+
+    Compose networks cannot be one-way: the document parser must share one with the API so
+    the API can call it, and so it can also open a connection *to* the API. It holds no token
+    and every protected route refuses it, but it has no business here at all, so a request
+    from its network is answered 403 (a WebSocket is closed) before it reaches any route.
+    The peer is the TCP peer, never a header: nobody gets to pick it.
+    """
+
+    def __init__(self, app: ASGIApp, networks: Sequence[str]) -> None:
+        self.app = app
+        self._nets = [ipaddress.ip_network(n, strict=False) for n in networks]
+
+    def _denied(self, client: tuple[str, int] | None) -> bool:
+        if not client:
+            return False
+        try:
+            ip = ipaddress.ip_address(client[0])
+        except ValueError:
+            return False
+        return any(ip in n for n in self._nets)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] in ("http", "websocket") and self._denied(scope.get("client")):
+            if scope["type"] == "websocket":
+                await send({"type": "websocket.close", "code": 1008})
+                return
+            await JSONResponse({"detail": "forbidden"}, status_code=403)(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
 
 
 class _BodyTooLargeError(Exception):

@@ -8,7 +8,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from kural.api.middleware import HardeningMiddleware, IpRateLimitMiddleware, MetricsMiddleware
+from kural.api.middleware import (
+    HardeningMiddleware,
+    IpRateLimitMiddleware,
+    MetricsMiddleware,
+    PeerDenyMiddleware,
+)
 from kural.api.routers import (
     admin,
     admin_skills,
@@ -101,6 +106,9 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
     if settings.metrics_enabled:
         app.add_middleware(MetricsMiddleware)
         app.include_router(metrics.router)
+    if settings.deny_peer_cidrs:
+        # Added last, so it is outermost: a refused peer reaches nothing else.
+        app.add_middleware(PeerDenyMiddleware, networks=settings.deny_peer_cidrs)
     if setup_tracing(f"{settings.otel_service_name}-api", settings.otel_exporter_otlp_endpoint):
         from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 

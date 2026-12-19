@@ -247,6 +247,10 @@ class Settings(BaseSettings):
     # local reverse proxy); empty = use the direct peer address.
     ip_rate_limit_enabled: bool = True
     trusted_proxies: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    # K-23: networks whose connections the API refuses outright. A compose network can't be
+    # one-way, so the document parser, which shares a network with the API only so the API
+    # can call it, could still open a connection back; this makes that a 403 before routing.
+    deny_peer_cidrs: Annotated[list[str], NoDecode] = Field(default_factory=list)
 
     # Observability. Metrics carry no PII (route templates and status codes only).
     metrics_enabled: bool = True
@@ -261,6 +265,7 @@ class Settings(BaseSettings):
         "cors_origins",
         "jwt_previous_secrets",
         "trusted_proxies",
+        "deny_peer_cidrs",
         "webauthn_origins",
         "voice_stt_providers",
         "voice_tts_providers",
@@ -291,7 +296,7 @@ class Settings(BaseSettings):
                 )
         return self
 
-    @field_validator("trusted_proxies", mode="after")
+    @field_validator("trusted_proxies", "deny_peer_cidrs", mode="after")
     @classmethod
     def _proxies_are_networks(cls, v: list[str]) -> list[str]:
         # A typo here would otherwise only fail on the first request that carries the header.

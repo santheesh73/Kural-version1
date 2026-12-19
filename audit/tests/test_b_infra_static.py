@@ -24,8 +24,7 @@ def test_exposed_workers_are_hardened(svc):
     assert s.get("read_only") is True
     assert s.get("cap_drop") == ["ALL"]
     assert "no-new-privileges:true" in s.get("security_opt", [])
-    if svc != "beat":  # beat only enqueues a purge task; missing limits there is Info (A-13)
-        assert "limits" in s.get("deploy", {}).get("resources", {})
+    assert "limits" in s.get("deploy", {}).get("resources", {})  # beat too (K-22)
 
 
 def test_worker_has_no_egress_except_proxy():
