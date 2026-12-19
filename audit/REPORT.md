@@ -151,6 +151,60 @@ This environment cannot check a domain against the organisation's own pages, so:
 
 Verdict unchanged: **ready for demo only**. Open: K-14, K-16, K-18, K-19, K-22, K-23.
 
+## Re-audit 4 (K-14, K-16, K-18)
+
+Three more findings fixed, one commit each: `01fc799` K-14, `8d1e6ab` K-16, `728a4ce` K-18 (and `1d27f1b`, which formats the regenerated TypeScript clients so CI's format check passes). **All 103 audit tests still pass** (93 static, 10 integration).
+
+| ID | Was | Now | Proof |
+|---|---|---|---|
+| K-14 (Low, UNVERIFIED) | a 4-digit PIN was allowed; 5 wrong tries locked the account for a flat hour; the helper was told on every lock | a PIN must be exactly 6 digits and not easy (a run, a repeated block); the first lock is 5 minutes and each lock in a row doubles (cap 6 hours); a right PIN, a new PIN or a quiet day resets it; the helper is told once a day, not once per lock (migration `0017`) | `tests/integration/test_phone_pin_lock.py` (5 tests, real database and hash, fixed clock); `tests/unit/test_phone.py` |
+| K-16 (Low) | `/readyz` published which checks, providers and features were on; it was exempt from the rate limit; it re-verified every skill signature per call and blocked the event loop while the proxy was down; `/metrics` was open (nginx forwards `/api/metrics`) | `/readyz` says only `{"ready": true/false}`; the detail is `GET /admin/health` (admin only); the signature check is remembered 30 s and the proxy check runs in a thread; probes have their own limit (120 a minute); `/metrics` needs `METRICS_TOKEN` as a bearer token and is a 404 in production without one | `tests/integration/test_health.py`, `tests/unit/test_health_exposure.py` |
+| K-18 (Low) | 20 `pnpm audit` advisories (4 critical, 1 high) in dev tools; CI audited production dependencies only | vite 6.4.6 and vitest 4.1.12 in both apps: 1 advisory (4 entries) left, all `glob`/`minimatch` inside `workbox-build`, now overridden for that package; `pnpm audit` reports none; a new CI job audits everything and may fail without blocking | `pnpm audit`: "No known vulnerabilities found"; the PWA builds and its service worker precaches 11 shell files (the count before the bump was not compared) |
+
+### What K-14 does not settle
+- **The lock is still per account, not per caller.** The caller number is the only source a call has, and it is exactly what a spoofer copies, so a lock keyed on it cannot tell the attacker from the owner, and with no lock a spoofer could guess without limit. What changed is the harm: the first lock lasts minutes instead of an hour, it stops only the phone channel, and the owner ends it by setting a new PIN in the app. The doubling does make a persistent spoofer's later locks longer (up to 6 hours); that is the price of keeping guesses to about 5 per lock.
+- **PINs set before this change keep working** with 4 or 5 digits until the user changes them. Nothing yet asks them to.
+- The audit's suggested test ("5 wrong PINs from caller A do not lock caller B") is covered for two *accounts*; for two callers of one account it cannot hold, for the reason above.
+
+### What K-16 does not settle
+- `/healthz` is still public and says `ok`; that is all a liveness probe needs.
+- Nothing checks `/metrics` from a running nginx container (no Docker here).
+- An operator who used `/readyz`'s detail (providers, features) must now sign in as an admin and use `/admin/health`.
+
+### What K-18 does not settle
+- This is a toolchain major bump (vite 5 to 6, vitest 2 to 4). The unit, build, lint, type, end-to-end and accessibility checks pass, but nothing was run in a real browser against the production nginx image.
+- The `glob` override targets `workbox-build` only. A repo-wide override was tried first and broke `eslint-plugin-jsx-a11y` (it calls `minimatch` as a function). `vite-plugin-pwa` has no newer release that drops the old `glob`, so the override stays until it does.
+- The new CI job has not run yet; it runs on the next push.
+
+### Results (final gate on `728a4ce`)
+| Check | Result |
+|---|---|
+| Unit | 1020 passed |
+| Integration | 182 passed, 1 skipped (needs Docker) |
+| End to end | 8 passed |
+| Evals | 13 of 13 pass |
+| Frontend | admin 25, PWA 92 passed; `pnpm audit` clean |
+| Audit tests | 103 of 103 pass (route map regenerated: it now includes `/admin/health`) |
+| ruff, ruff format, mypy strict, import-linter (21 contracts), gitleaks | clean |
+
+### Tests I changed
+Not `audit/tests`, but tests that asserted the old behaviour:
+- `tests/integration/test_phone.py`: PINs are now 6 digits (`4826` to `482619`, and so on); a 6-digit PIN needs no `#`.
+- `tests/unit/test_phone.py`: the accepted and rejected PIN lists.
+- `tests/unit/test_ip_limit.py`: `test_exempt_paths_never_count` became `test_probes_are_limited_in_their_own_bucket`; `/healthz` maps to the new `HEALTH` bucket instead of `None`.
+- `tests/integration/test_slice.py`: the `/readyz` assertion now expects `{"ready": true}`; the old detail checks moved to `test_health.py` against `/admin/health`.
+- `apps/pwa/src/app.test.tsx`: the PIN screen test uses 6-digit PINs.
+
+### Scorecard now
+| Area | Before | Now | Why |
+|---|---|---|---|
+| Security | 8 | 8 | phone PIN and health endpoints tightened; the lock is still per account and nothing was tried against a real phone provider |
+| Reliability | 7 | 7 | the readiness probe no longer blocks the event loop |
+| Code quality | 8 | 8 | dev toolchain current; one override to remove when `vite-plugin-pwa` allows |
+| Others | unchanged | | |
+
+Verdict unchanged: **ready for demo only**. Open: K-19, K-22, K-23.
+
 (Original audit, as first written, follows.)
 
 ## Executive summary

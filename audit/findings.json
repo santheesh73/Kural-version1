@@ -158,9 +158,9 @@
     "title": "Phone PIN lockout is per account: a caller who spoofs the victim's number can lock them out and trigger helper alerts; 4-digit PINs allowed",
     "file": "kural/conversation/phone_pin.py",
     "lines": "9-10,32,59-69",
-    "status": "UNVERIFIED",
-    "fix": "Require 6 digits; lock per (account, source) with an exponential back-off; notify helper once per window.",
-    "test": "unit test: 5 wrong PINs from caller A do not lock caller B's channel session"
+    "status": "FIXED",
+    "fix": "6-digit PINs when set; each lock in a row twice as long (5 min to 6 h, reset by a right PIN, a new PIN or a quiet day); helper told once a day. The lock stays per account: the caller number is what a spoofer copies, so it cannot key a lock (docs/channels.md).",
+    "test": "tests/integration/test_phone_pin_lock.py; tests/unit/test_phone.py::test_rejected_pins, test_lock_lengths_double_up_to_the_cap"
   },
   {
     "id": "K-15",
@@ -180,9 +180,9 @@
     "title": "/readyz and /metrics are unauthenticated; /readyz is exempt from rate limiting and re-verifies all skill signatures per call",
     "file": "kural/api/routers/health.py",
     "lines": "health.py:36-",
-    "status": "CONFIRMED",
+    "status": "FIXED",
     "fix": "Return minimal ok/not-ok to the public; detailed status behind a token or internal network; cache the signature check.",
-    "test": "route-map test with an allow-list of public routes (E2b) plus a content test for /readyz"
+    "test": "tests/integration/test_health.py; tests/unit/test_health_exposure.py"
   },
   {
     "id": "K-17",
@@ -202,9 +202,9 @@
     "title": "20 pnpm advisories (4 critical) in dev tooling; CI only audits --prod",
     "file": "apps/admin/package.json; apps/pwa/package.json",
     "lines": "-",
-    "status": "CONFIRMED",
+    "status": "FIXED",
     "fix": "Bump vite/vitest; add a non-blocking full `pnpm audit` job.",
-    "test": "CI job"
+    "test": "pnpm audit: 0 advisories; CI job frontend-audit-full"
   },
   {
     "id": "K-19",
