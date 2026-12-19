@@ -113,7 +113,9 @@ MAINT = RoleSpec(
         "guardian_requests": _g("SELECT", "DELETE"),
         "profiles": _g("SELECT", "DELETE"),
         "webauthn_credentials": (("SELECT", ("user_id",)), ("DELETE", None)),
-        "sessions": (("SELECT", ("user_id",)), ("DELETE", None)),
+        # expires_at too: the retention sweep deletes expired rows by it (K-12), and a DELETE
+        # with a WHERE needs SELECT on the columns it tests. No token hash is readable.
+        "sessions": (("SELECT", ("user_id", "expires_at")), ("DELETE", None)),
         "devices": _g("SELECT", "DELETE"),
         "consents": _g("SELECT", "DELETE"),
         "channel_identities": _g("SELECT", "DELETE"),
@@ -124,6 +126,7 @@ MAINT = RoleSpec(
         "safe_words": (("SELECT", ("user_id",)), ("DELETE", None)),
         "forge_roles": _g("SELECT", "DELETE"),
         "forge_contributors": _g("SELECT", "DELETE"),
+        "forge_recordings": _g("SELECT", "DELETE"),  # a contributor's own captures (K-13)
         "explore_runs": _g("SELECT", "DELETE"),
         "otp_attempts": _g("SELECT", "DELETE"),
         "forge_reports": (("SELECT", None), ("UPDATE", ("reporter_id",))),

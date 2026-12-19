@@ -40,11 +40,14 @@ from kural.db.models import (
     ChannelMessageRow,
     DocumentRow,
     FormSessionRow,
+    GuardianRequest,
+    OtpAttempt,
     ReceiptRow,
     Run,
     RunFile,
     RunStep,
 )
+from kural.db.models import Session as SessionRow
 from kural.db.session import sessionmaker
 from kural.executor.channels import RUN_FILE_FIELD, RedisChannels, k_file
 from kural.executor.drift import record_drift
@@ -400,10 +403,35 @@ async def _persist(run_id: str, skill: Skill, result: RunResult, cipher: FieldCi
         )
 
 
+# Every table with an expiry column is either swept below or named here with the reason it is
+# not (audit K-12). tests/unit/test_retention_coverage.py compares this with the models, so a
+# new expiry column cannot be added without a decision.
+SWEPT_TABLES: frozenset[str] = frozenset(
+    {
+        "receipts",
+        "run_files",
+        "channel_messages",
+        "documents",
+        "form_sessions",
+        "otp_attempts",
+        "sessions",
+        "guardian_requests",
+    }
+)
+EXPIRY_NOT_SWEPT: dict[str, str] = {
+    "guardians": "pairing_expires_at only bounds the pairing window; the row is the helper "
+    "link itself and is deleted when the user revokes it or erases the account",
+}
+# A guardian request is kept a week past its expiry so a late click on an old link still shows
+# "this request has expired" rather than "unknown"; it holds hashes only, no personal data.
+GUARDIAN_REQUEST_GRACE = timedelta(days=7)
+
+
 async def purge_expired() -> dict[str, int]:
-    """Delete receipts, run files (downloads, screenshots), channel message metadata,
-    documents (their facts cascade) and form drafts past their expiry."""
-    from sqlalchemy import delete
+    """Delete everything past its expiry: receipts, run files (downloads, screenshots),
+    channel message metadata, documents (their facts cascade), form drafts, and the login
+    records that only matter while live (OTP attempts, sessions, guardian requests)."""
+    from sqlalchemy import delete, or_
 
     now = datetime.now(UTC)
     async with sessionmaker()() as s, s.begin():
@@ -415,12 +443,27 @@ async def purge_expired() -> dict[str, int]:
         documents = await s.execute(delete(DocumentRow).where(DocumentRow.retention_until < now))
         # A form draft past its expiry goes with its (encrypted) answers.
         forms = await s.execute(delete(FormSessionRow).where(FormSessionRow.expires_at < now))
+        # An OTP attempt is kept while it still locks a contact out (rate limit), never longer.
+        otp = await s.execute(
+            delete(OtpAttempt).where(
+                OtpAttempt.expires_at < now,
+                or_(OtpAttempt.locked_until.is_(None), OtpAttempt.locked_until < now),
+            )
+        )
+        # An expired session's tokens are already refused; its row (token hashes) has no use.
+        sessions = await s.execute(delete(SessionRow).where(SessionRow.expires_at < now))
+        requests = await s.execute(
+            delete(GuardianRequest).where(GuardianRequest.expires_at < now - GUARDIAN_REQUEST_GRACE)
+        )
     return {
         "run_files": int(files.rowcount or 0),  # type: ignore[attr-defined]  # CursorResult
         "receipts": int(receipts.rowcount or 0),  # type: ignore[attr-defined]
         "channel_messages": int(messages.rowcount or 0),  # type: ignore[attr-defined]
         "documents": int(documents.rowcount or 0),  # type: ignore[attr-defined]
         "form_sessions": int(forms.rowcount or 0),  # type: ignore[attr-defined]
+        "otp_attempts": int(otp.rowcount or 0),  # type: ignore[attr-defined]
+        "sessions": int(sessions.rowcount or 0),  # type: ignore[attr-defined]
+        "guardian_requests": int(requests.rowcount or 0),  # type: ignore[attr-defined]
     }
 
 
