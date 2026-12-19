@@ -14,6 +14,25 @@ from kural.crypto.keyring import KeyRing
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# `KURAL_ENV` defaults to production (K-03), and importing a worker module checks the
+# production settings. A unit test run is not a deployment, so it says so; a test that
+# needs the production rules builds its own `Settings(kural_env="prod", ...)`.
+os.environ.setdefault("KURAL_ENV", "test")
+
+
+def pytest_ignore_collect(collection_path: Path, config: pytest.Config) -> bool | None:
+    """Do not even import the integration conftest unless integration tests are selected.
+
+    Its import builds a throw-away stack and needs real database and Redis passwords (K-09),
+    which a plain unit run (`addopts = -m 'not integration'`, every test there is marked)
+    neither has nor needs.
+    """
+    if collection_path.name == "integration" and "not integration" in (
+        config.option.markexpr or ""
+    ):
+        return True
+    return None
+
 
 def ed_pair(version: int = 1) -> tuple[KeyRing, KeyRing]:
     k = Ed25519PrivateKey.generate()
