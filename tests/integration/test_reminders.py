@@ -398,6 +398,23 @@ def graph(client: Any) -> PhotoGraph:
     return g
 
 
+def _settle(graph: PhotoGraph, quiet_s: float = 1.5, timeout_s: float = 20.0) -> None:
+    """Wait until nothing more is sent for ``quiet_s``.
+
+    A reply goes out as its text and then, a moment later, its voice note. A test that
+    counts "what was sent after this point" must not start counting while the previous
+    reply's voice note is still on its way, or it reads that note as the new message.
+    """
+    end = time.monotonic() + timeout_s
+    seen, since = len(graph.sent), time.monotonic()
+    while time.monotonic() < end:
+        time.sleep(0.1)
+        if len(graph.sent) != seen:
+            seen, since = len(graph.sent), time.monotonic()
+        elif time.monotonic() - since >= quiet_s:
+            return
+
+
 def _button(client: Any, wa: str, button_id: str) -> None:
     body = _delivery(
         wa,
@@ -428,6 +445,7 @@ def test_on_whatsapp_yes_creates_it_there_and_stop_reminders_ends_it(
     (cipher,) = _sql("SELECT whatsapp_ciphertext FROM reminder_settings WHERE user_id = %s", uid)[0]
     assert cipher and wa not in cipher
     # It is sent on WhatsApp, inside the 24-hour window as a plain text, with no link.
+    _settle(graph)
     n = len(graph.sent)
     assert _tick(client, datetime(2026, 12, 18, 4, 31, tzinfo=UTC)).get("sent") == 1
     sent = [m for m in graph.sent[n:] if m.get("to") == wa]
@@ -454,6 +472,7 @@ def test_whatsapp_outside_the_window_uses_the_template_and_an_unlinked_number_ge
     _until(graph, wa, "I'll remind you")
     st = client.app.state.kural
     client.portal.call(st.redis.delete, f"wa:window:{st.whatsapp._ref_h(wa)}")
+    _settle(graph)
     n = len(graph.sent)
     assert _tick(client, datetime(2026, 12, 18, 4, 31, tzinfo=UTC)).get("sent") == 1
     t = [m for m in graph.sent[n:] if m.get("to") == wa]
@@ -471,6 +490,7 @@ def test_whatsapp_outside_the_window_uses_the_template_and_an_unlinked_number_ge
     )
     links = client.get("/me/channels", headers=h).json()
     assert client.post(f"/me/channels/{links[0]['id']}/unlink", headers=h).status_code in (200, 204)
+    _settle(graph)
     n = len(graph.sent)
     assert _tick(client, datetime(2026, 12, 19, 4, 31, tzinfo=UTC)) == {"no_address": 1}
     assert not [m for m in graph.sent[n:] if m.get("to") == wa]

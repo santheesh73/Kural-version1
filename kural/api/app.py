@@ -8,7 +8,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from kural.api.middleware import HardeningMiddleware, IpRateLimitMiddleware, MetricsMiddleware
+from kural.api.middleware import (
+    HardeningMiddleware,
+    IpRateLimitMiddleware,
+    MetricsMiddleware,
+    PeerDenyMiddleware,
+)
 from kural.api.routers import (
     admin,
     admin_skills,
@@ -36,6 +41,7 @@ from kural.core.config import Settings, get_settings
 from kural.core.logging import configure_logging
 from kural.core.observability import setup_tracing
 from kural.core.profile import self_check
+from kural.core.safety import enforce_component_secrets, enforce_production_safety
 from kural.db.session import sessionmaker
 
 
@@ -43,6 +49,10 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
     settings = settings or get_settings()
     # Local profile: refuse to start with any cloud provider (docs/local-mode.md).
     self_check(settings)
+    # The API must hold its secrets (JWT, keys); other processes must not (K-01).
+    enforce_component_secrets(settings, "api")
+    # Production: refuse dev switches, placeholder secrets and permissive origins (K-03).
+    enforce_production_safety(settings, "api")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -96,6 +106,9 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
     if settings.metrics_enabled:
         app.add_middleware(MetricsMiddleware)
         app.include_router(metrics.router)
+    if settings.deny_peer_cidrs:
+        # Added last, so it is outermost: a refused peer reaches nothing else.
+        app.add_middleware(PeerDenyMiddleware, networks=settings.deny_peer_cidrs)
     if setup_tracing(f"{settings.otel_service_name}-api", settings.otel_exporter_otlp_endpoint):
         from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 

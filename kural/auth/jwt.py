@@ -26,11 +26,13 @@ def issue(
     user_id: str,
     ttl_s: int,
     *,
-    admin: bool = False,
     sid: str | None = None,
     auth_at: datetime | None = None,
 ) -> str:
     """``sid`` = refresh-token family (revocable); ``aat`` = last passkey/OTP check."""
+    # A process without the real secret (the executor) must fail here, not sign with "".
+    if len(secret) < 32:
+        raise ValueError("refusing to sign a session with a missing or short JWT secret")
     now = datetime.now(UTC)
     extra: dict[str, object] = {}
     if sid is not None:
@@ -41,7 +43,6 @@ def issue(
         {
             **extra,
             "sub": user_id,
-            "adm": admin,
             "iat": now,
             "exp": now + timedelta(seconds=ttl_s),
             "aud": AUDIENCE,

@@ -1,5 +1,10 @@
 .env
 .env.local
+.env.worker
+.env.sandbox
+.env.maint
+.env.redis
+.env.postgres
 .env.*.local
 __pycache__/
 *.pyc

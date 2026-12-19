@@ -281,6 +281,7 @@ export interface Step {
   secret_prompt?: Bilingual | null;
   input_kind?: "numeric" | "text";
   captcha?: CaptchaSpec | null;
+  lookup?: boolean;
 }
 
 export interface TosReview {

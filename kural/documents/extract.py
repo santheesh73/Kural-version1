@@ -8,6 +8,7 @@ import resource
 import sys
 from dataclasses import dataclass
 
+from kural.core.sandbox import ConfinementError, best_effort, confine_child
 from kural.documents.sniff import DocumentRejectedError, Kind
 
 _CPU_S = 60
@@ -41,6 +42,14 @@ def _limits() -> None:
     resource.setrlimit(resource.RLIMIT_AS, (_AS_BYTES, _AS_BYTES))
     resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
     resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
+    # Limits do not stop a same-uid child reading its parent's /proc/<ppid>/environ (the
+    # API's secrets) or opening a socket to Redis/Postgres: Landlock + seccomp do (audit
+    # K-02, kural/core/sandbox.py). Fail closed: no confinement, no child.
+    try:
+        confine_child()
+    except ConfinementError:
+        if not best_effort():  # developer escape hatch only; production refuses it
+            raise
 
 
 async def extract(data: bytes, kind: Kind, *, max_pages: int, timeout_s: float) -> Extracted:

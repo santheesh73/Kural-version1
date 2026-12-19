@@ -35,7 +35,8 @@ it**, each read from a labelled place on the page. It never acts on what a docum
 flowchart LR
   A[PWA upload / camera<br/>WhatsApp media<br/>run download] --> B[size cap<br/>5 MB]
   B --> C[sniff magic bytes<br/>pdf png jpeg webp]
-  C --> D[limited child process<br/>python -I, CPU 60 s, 2 GiB,<br/>no file writes, 64 fds, minimal env]
+  C --> P[isolated parser container<br/>no secrets, no DB, no Redis, no internet]
+  P --> D[confined child process<br/>python -I, CPU 60 s, 2 GiB, no file writes, 64 fds, minimal env,<br/>Landlock allow-list + seccomp: no sockets, no /proc/ppid, no ptrace]
   D -->|digital PDF| E[pdfplumber words + boxes]
   D -->|scan / photo| F[Pillow: verify, 40 MP cap,<br/>EXIF turn, grayscale<br/>→ Tesseract tam+eng]
   E --> G[words with page, box, confidence]
@@ -100,3 +101,26 @@ See `docs/api.md`.
   (bar 0), spliced ungrounded numbers caught (bar: all). Results in `docs/evals.md`.
 - Practice documents are synthetic (`scripts/make_practice_documents.py`): a bill, a
   result with a planted conflicting "Result: FAIL", and a scanned letter.
+
+
+## Where files are parsed (audit K-02)
+
+In production the API never parses a file. It sends the bytes over the internal `parser`
+network to the **document-parser container** (`kural/documents/parser_app.py`, image target
+`parser`), which holds none of Kural's secrets (it refuses to start with one), has no
+database, no Redis and no route to the internet, and returns only words. Inside it, each
+file is parsed by a child confined by the kernel (`kural/core/sandbox.py`):
+
+* **Landlock**: the child may read only the interpreter, its libraries, the `kural` package,
+  Tesseract's data and its own `/proc/<pid>`. The parent's `/proc/<ppid>/environ`, the repo
+  root (`.env.local`), `/etc`, `/tmp` and every write are refused; on Landlock v4+ so is all
+  TCP.
+* **seccomp**: every socket call, `ptrace`, cross-process memory access, `io_uring` and
+  `pidfd_getfd` return EPERM.
+* **Fail closed**: if the kernel (or a container runtime's seccomp profile) does not allow
+  Landlock, the parser service refuses to start and a child is never started unconfined.
+  `KURAL_PARSER_SANDBOX=best_effort` is a developer-machine escape hatch that production
+  refuses.
+
+With `DOCUMENT_PARSER_URL` empty (development, tests) the API starts the same confined child
+itself. Production refuses an empty URL.

@@ -128,7 +128,11 @@ function headline(e: EvalRunRow): [string, string][] {
           "Wrong values said as certain (bar: 0)",
           String(Array.isArray(m.confident_wrong_values) ? m.confident_wrong_values.length : "—"),
         ],
-        ["All wrong values (the rest were said as “not sure”)", String(m.wrong_values ?? "—")],
+        [
+          "All wrong fields (the rest were said as “not sure”)",
+          // older runs stored this under the old name
+          String(m.wrong_fields ?? m.wrong_values ?? "—"),
+        ],
         [
           "Planted text said (bar: 0)",
           String(Array.isArray(m.planted_leaks) ? m.planted_leaks.length : "—"),

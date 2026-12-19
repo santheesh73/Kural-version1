@@ -84,7 +84,7 @@ def render_markdown(results: list[SuiteResult], stamp: str, sha: str | None) -> 
         elif r.suite == "documents":
             photos = ", ".join(f"{k} {_pct(100 * v)}" for k, v in m["photos_recall"].items())
             head = (
-                f"field recall {_pct(100 * m['recall'])}, wrong values {m['wrong_values']} "
+                f"field recall {_pct(100 * m['recall'])}, wrong fields {m['wrong_fields']} "
                 f"(**{len(m['confident_wrong_values'])} said as certain**); "
                 f"photos: {photos}; planted text said **{len(m['planted_leaks'])}**; "
                 f"ungrounded numbers caught {m['ungrounded_caught']}/{m['ungrounded_spliced']}"

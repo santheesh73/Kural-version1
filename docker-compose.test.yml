@@ -1,20 +1,36 @@
 # Services for integration tests (CI or local): postgres + redis only. Tests start the
 # practice site, worker and API themselves (see tests/integration/conftest.py).
+#
+# Both need their generated passwords (audit K-09), taken from the shell: after `make keys`,
+#   export POSTGRES_PASSWORD=$(grep ^POSTGRES_PASSWORD= .env.postgres | cut -d= -f2)  # the owner's (K-07)
+#   export REDIS_PASSWORD=$(grep ^REDIS_PASSWORD= .env.local | cut -d= -f2)
+# Ports are on loopback only.
 name: kural-test
 services:
   postgres:
     image: postgres:16-alpine
-    environment: { POSTGRES_USER: kural, POSTGRES_PASSWORD: kural, POSTGRES_DB: kural_test }
-    ports: ["5432:5432"]
+    environment:
+      POSTGRES_USER: kural
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?export POSTGRES_PASSWORD from .env.local (make keys)}
+      POSTGRES_DB: kural_test
+    ports: ["127.0.0.1:5432:5432"]
     tmpfs: [/var/lib/postgresql/data]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U kural"], interval: 2s }
   redis:
     image: redis:7-alpine
-    ports: ["6379:6379"]
-    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 2s }
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?export REDIS_PASSWORD from .env.local (make keys)}
+    command:
+      - sh
+      - -c
+      - exec redis-server --save "" --appendonly no --requirepass "$$REDIS_PASSWORD"
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 2s
   proxy:
     image: ubuntu/squid:6.6-24.04_beta
     volumes:
       - ./infra/squid/squid.conf:/etc/squid/squid.conf:ro
       - ./infra/squid/allowlist.txt:/etc/squid/allowlist.txt:ro
-    ports: ["3128:3128"]
+    ports: ["127.0.0.1:3128:3128"]

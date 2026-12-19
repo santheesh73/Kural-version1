@@ -82,7 +82,7 @@ def user(client: Any) -> dict[str, str]:
     for field, value in PRACTICE_PROFILE.items():
         r = client.put(f"/me/profile/{field}", headers=h, json={"value": value})
         assert r.status_code in (200, 204), r.text
-    assert client.put("/me/phone-pin", headers=h, json={"pin": "4826"}).status_code == 204
+    assert client.put("/me/phone-pin", headers=h, json={"pin": "482619"}).status_code == 204
     return h
 
 
@@ -150,7 +150,7 @@ def _linked_call(client: Any, user: dict[str, str], tts: SpyTTS) -> tuple[Phone,
     p.key(code["code"])
     n = _hears(tts, "now linked", n)
     n = _hears(tts, "Key in your phone PIN", n)
-    p.key("4826#")
+    p.key("482619")
     n = _hears(tts, "Tell me what you'd like to do", n)
     return p, n
 
@@ -207,9 +207,9 @@ def test_nothing_runs_before_the_pin_and_speech_there_is_never_transcribed(
     p.speak(stt, "four eight two six")  # said aloud: not transcribed, asked to key it
     n = _hears(tts, "Key in your phone PIN", n)
     assert stt.calls == calls
-    p.key("1111#")
+    p.key("111111")
     n = _hears(tts, "isn't right", n)
-    p.key("4826#")
+    p.key("482619")
     _hears(tts, "Tell me what you'd like to do", n)
     p.hang_up()
     links = client.get("/me/channels", headers=user).json()
@@ -222,8 +222,8 @@ def test_wrong_pins_lock_and_the_next_call_is_turned_away(
     tts, _ = voice
     tok = client.post("/auth/dev-login", json={"display_name": "phone-lock"}).json()
     h = {"Authorization": f"Bearer {tok['access_token']}"}
-    assert client.put("/me/phone-pin", headers=h, json={"pin": "1234"}).status_code == 422  # weak
-    assert client.put("/me/phone-pin", headers=h, json={"pin": "5937"}).status_code == 204
+    assert client.put("/me/phone-pin", headers=h, json={"pin": "123456"}).status_code == 422  # weak
+    assert client.put("/me/phone-pin", headers=h, json={"pin": "593741"}).status_code == 204
     code = client.post("/me/channels/link-code", headers=h, json={"channel": "phone"}).json()
     number = _number()
     p = Phone(client, number)
@@ -233,9 +233,9 @@ def test_wrong_pins_lock_and_the_next_call_is_turned_away(
     p.key(code["code"])
     n = _hears(tts, "Key in your phone PIN", n)
     for _ in range(4):
-        p.key("0101#")
+        p.key("010101")
         n = _hears(tts, "isn't right", n)
-    p.key("0101#")
+    p.key("010101")
     n = _hears(tts, "PIN is locked", n)
     p.hang_up()
     assert client.get("/me/phone-pin", headers=h).json() == {"set": True, "locked": True}

@@ -29,7 +29,7 @@ worker.
 | Routes | `kural/api/routers/channels.py` | `/channels/whatsapp/webhook`, `/me/channels…` |
 | Phone | `kural/channels/phone/` | 8 kHz μ-law audio and VAD, Twilio/Exotel/fake providers, the call adapter |
 | Calls | `kural/conversation/call.py` | one call: language, link code, PIN, talk, keypad, barge-in, silence, limits |
-| Phone PIN | `kural/conversation/phone_pin.py` | Argon2id PIN, attempts, lockout, helper alert |
+| Phone PIN | `kural/conversation/phone_pin.py` | Argon2id PIN, attempts, back-off lockout, helper alert once per window |
 | Phone routes | `kural/api/routers/phone.py` | `/channels/phone/{provider}/webhook`, `/channels/phone/{provider}/media`, `/me/phone-pin` |
 
 ## Capabilities
@@ -129,7 +129,7 @@ The raw address (WhatsApp `wa_id`, caller number) is stored only as
 `channel-ref:` prefix keeps these hashes distinct from OTP contact hashes of the same
 number. A partial unique index allows one active account per address. Besides the hash
 only the last 4 digits are kept, so the Channels screen can say "WhatsApp, ending 3210".
-Phone PINs (Argon2id, lockout) arrive in Phase 4.
+Phone PINs (Argon2id, back-off locks) arrive in Phase 4.
 
 ### Link codes
 
@@ -256,10 +256,23 @@ sequenceDiagram
   before anything else; the PIN is set in the PWA (Channels screen) after a passkey/OTP
   re-auth. Stricter than the brief, on purpose: there are no public lookups by phone yet,
   so no task runs without the PIN.
-- **PIN**: 4–6 digits, no weak ones (`1234`, `0000`, repeated digits), hashed with
-  Argon2id. `PHONE_PIN_MAX_ATTEMPTS` (5) wrong tries lock it for
-  `PHONE_PIN_LOCKOUT_S` (1 h) across calls, and the user's helper is told
-  (`pin_locked`, a content-free template). Setting a new PIN in the PWA unlocks it.
+- **PIN**: exactly 6 digits when set (K-14); no easy ones (`123456`, `000000`, a run up
+  or down, a short block repeated such as `121212`); hashed with Argon2id. A PIN set before
+  this rule (4 or 5 digits) keeps working until the user changes it; it is keyed with `#`.
+  `PHONE_PIN_MAX_ATTEMPTS` (5) wrong tries lock it across calls. **The first lock is short**
+  (`PHONE_PIN_LOCKOUT_S`, 5 min) and **each lock in a row lasts twice as long**, up to
+  `PHONE_PIN_LOCKOUT_MAX_S` (6 h); a right PIN, a new PIN, or a quiet day
+  (`PHONE_PIN_STRIKE_DECAY_S`) sets the count back. The user's helper is told
+  (`pin_locked`, a content-free template) **once per `PHONE_PIN_HELPER_WINDOW_S`** (a day),
+  not once per lock. Setting a new PIN in the PWA unlocks it at once.
+- **Why the lock is per account, not per caller** (K-14): a call tells us its source only by
+  the caller number, which is exactly what a spoofer copies, so a lock keyed on the number
+  cannot tell attacker from owner, and without any lock a spoofer could guess freely. The
+  harm of a spoofed lock is therefore kept small instead: the first lock lasts minutes, it
+  stops only the phone channel (the app, WhatsApp and the helper are untouched), and the
+  owner ends it by setting a new PIN in the app. The repeated-lock back-off does make a
+  persistent spoofer's later locks longer (up to 6 h); that is the price of keeping
+  guessing at about 5 tries per lock (a 6-digit PIN would take decades).
 - **Keys**: `1` yes / `2` no only while a yes/no question is open; `*` repeat; `0` slower
   speech. They are words for the deterministic matcher, never a shortcut to a token.
 - **Speech**: energy VAD with a warm-up that measures the line, hysteresis and a 15 s cap;

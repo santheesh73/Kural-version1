@@ -4,8 +4,16 @@ Reads one file on stdin, writes JSON on stdout: ``{"pages": n, "words": [...],
 "ocr": bool}`` where each word is ``[page, text, x0, y0, x1, y1, conf, line]`` with the box
 normalised to 0..1 (top-left origin), conf 0..1 and line Tesseract's line id (-1 for
 text from a digital PDF). Parsing hostile PDFs and images is
-the riskiest thing Kural does with user files, so it happens here: no network, no
-database, no keys, CPU/memory/file limits, and only words come back.
+the riskiest thing Kural does with user files, so it happens here, and only words come back.
+
+What keeps it from reaching anything (audit K-02/K-19): this process is started through
+``kural.core.sandbox.confine_child``, which applies CPU/memory/file limits, **Landlock** (it
+can read only the interpreter, the Kural package and Tesseract's data: no ``.env``, no
+parent ``/proc``, no writes) and **seccomp** (no sockets, ``ptrace`` or cross-process
+memory access). It will not start if the kernel cannot do that (production refuses
+``KURAL_PARSER_SANDBOX=best_effort``). It runs in the isolated parser container, which has
+no secrets, database or internet of its own. A comment alone would prove nothing:
+``tests/unit/test_parser_isolation.py`` and the audit tests in ``audit/tests`` try it.
 """
 
 from __future__ import annotations

@@ -16,6 +16,9 @@ Guard, bound to the exact values typed (`values_hash`). Irreversible steps need 
 - `kural.executor` must not import `kural.planner`; it holds only the Guard **public** key.
 - Only `kural.guard.minting` mints tokens; only the API (Guard) process imports it and
   only it gets `GUARD_SIGNING_KEYS`. The worker container gets an empty value.
+  Every executor process (worker, Forge sandbox, maintenance) also holds no `JWT_SECRET`
+  or provider key, runs on its own least-privilege DB role (`kural/db/roles.py`) and
+  refuses to start if it has an API secret (`kural/core/safety.py`, K-01).
 - `kural.contracts` is the source of truth; TS types are generated (`make gen-types`).
 
 ## Layout
@@ -47,13 +50,16 @@ Without Docker: run Postgres 16 + Redis 7 natively, set `CHROMIUM_PATH` if neede
 ## Security do / don't
 - **Never** log, emit, store or send to the planner/LLM a secret or full PII. Use
   `last4`/`masked_value`. Redaction (`kural/core/redaction.py`) is a backstop, not a licence.
+- **Never** trust a step's `risk` label: `kural/contracts/skill.py` rejects a read click or tick named like a pay/delete/confirm/apply action, and a submit-named read click needs `lookup: true` (shown in Forge review).
 - **Never** add CSS/XPath locators. Locators are `{role,name}`, `{label}`, `{placeholder}` or `{text}`.
 - **Never** let page text reach the planner; extracted text only goes through typed parsers.
 - Documents (`kural/documents`) are untrusted data: never to the planner or any model,
   never start a run, reminder or message. Speak only labelled, typed fields by template;
   every spoken number must pass `check_grounded`; low confidence is "not sure", a
   repeated label with another value is a conflict. Parse only in the limited child
-  (`_child.py`); never store the file; ids leave the server as last 4.
+  (`_child.py`, kernel-confined: `kural/core/sandbox.py`) and, in production, only in the
+  isolated parser container (`parser_app.py`: no secrets, no database, no internet; K-02);
+  never store the file; ids leave the server as last 4.
 - **Never** let the planner import side-effectful modules; never "fix up" invalid proposals.
 - **Every new write/irreversible step needs token tests** (no token, wrong values, replay,
   and guardian where irreversible) — copy the patterns in `tests/unit/test_engine.py`.

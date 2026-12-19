@@ -55,7 +55,96 @@ def generate() -> dict[str, str]:
         "GUARDIAN_LINK_PUBLIC_KEYS": f"1:{l_pub}",
         "VAPID_PRIVATE_KEY": v_priv,
         "VAPID_PUBLIC_KEY": v_pub,
+        # Passwords of the least-privilege database roles (kural/db/roles.py, K-01).
+        "WORKER_DB_PASSWORD": secrets.token_urlsafe(24),
+        "SANDBOX_DB_PASSWORD": secrets.token_urlsafe(24),
+        "MAINT_DB_PASSWORD": secrets.token_urlsafe(24),
+        **_service_passwords(),
     }
+
+
+def _service_passwords() -> dict[str, str]:
+    """Postgres and Redis passwords (audits K-09, K-07): generated, never a default.
+
+    Hex, so they are safe inside a URL and a shell. There are TWO Postgres logins. The API's
+    (``kural_api``, an ordinary role that owns nothing) is what ``PGPASSWORD`` and
+    ``DATABASE_URL`` carry in ``.env.local``. The schema OWNER's (``POSTGRES_PASSWORD``) goes
+    only to ``.env.postgres``, the database container's file, and is used by the migration step:
+    it is deliberately NOT written to ``.env.local``, which the API container reads.
+    ``DATABASE_URL`` below is for a native (non-Docker) dev setup.
+    """
+    owner, redis = secrets.token_hex(24), secrets.token_hex(24)
+    api = secrets.token_hex(24)
+    return {
+        "POSTGRES_PASSWORD": owner,
+        "API_DB_PASSWORD": api,
+        "PGPASSWORD": api,
+        "DATABASE_URL": f"postgresql+asyncpg://kural_api:{api}@localhost:5432/kural",
+        "REDIS_PASSWORD": redis,
+    }
+
+
+# Never written to .env.local: the API must not be able to read the schema owner's password.
+OWNER_ONLY: tuple[str, ...] = ("POSTGRES_PASSWORD",)
+
+
+# What each non-API process may be given, and nothing more (audit K-01). Compose hands a
+# container ONLY its own file, never .env.local, so the JWT secret, the Guard and skill
+# private keys and the provider keys are physically absent from the executor.
+PROCESS_ENV: dict[str, tuple[str, tuple[str, ...]]] = {
+    # file -> (database role, secrets copied from .env.local)
+    ".env.worker": (
+        "worker",
+        (
+            "FIELD_ENCRYPTION_KEYS",
+            "AUDIT_PEPPER",
+            "GUARD_PUBLIC_KEYS",
+            "SKILL_PUBLIC_KEYS",
+            "REDIS_PASSWORD",
+        ),
+    ),
+    ".env.sandbox": ("sandbox", ("AUDIT_PEPPER", "REDIS_PASSWORD")),
+    ".env.maint": ("maint", ("AUDIT_PEPPER", "REDIS_PASSWORD")),
+}
+# Services that need exactly one password and nothing else (K-09): the Redis server and the
+# beat scheduler (broker only), and the Postgres server (its owner password).
+SERVICE_ENV: dict[str, tuple[str, ...]] = {
+    ".env.redis": ("REDIS_PASSWORD",),
+    ".env.postgres": ("POSTGRES_PASSWORD",),
+}
+DB_HOST = "postgres:5432"  # the compose service (internal-only backend network)
+
+
+def process_env_files(keys: dict[str, str], directory: Path) -> list[Path]:
+    """Write .env.worker / .env.sandbox / .env.maint from the full key set."""
+    written = []
+    for name, (role, names) in PROCESS_ENV.items():
+        pw = keys[f"{role.upper()}_DB_PASSWORD"]
+        # The URL (role, host) is in docker-compose.yml, where it overrides any DATABASE_URL a
+        # shared .env carries; only the password lives here, read by the driver as PGPASSWORD.
+        lines = [f"PGPASSWORD={pw}\n"]
+        lines += [f"{n}={keys[n]}\n" for n in names]
+        path = directory / name
+        path.write_text("".join(lines))
+        path.chmod(0o600)
+        written.append(path)
+    for name, names in SERVICE_ENV.items():
+        path = directory / name
+        if name == ".env.postgres" and (path.exists() or "POSTGRES_PASSWORD" not in keys):
+            continue  # the database's own password is never rotated or invented after the fact
+        path.write_text("".join(f"{n}={keys[n]}\n" for n in names))
+        path.chmod(0o600)
+        written.append(path)
+    return written
+
+
+def read_env(path: Path) -> dict[str, str]:
+    out = {}
+    for ln in path.read_text().splitlines():
+        if "=" in ln and not ln.lstrip().startswith("#"):
+            k, _, v = ln.partition("=")
+            out[k.strip()] = v.strip()
+    return out
 
 
 def main() -> int:
@@ -68,19 +157,38 @@ def main() -> int:
     out = Path(a.out)
     keys = generate()
     if out.exists() and a.add_missing:
-        have = {ln.split("=", 1)[0] for ln in out.read_text().splitlines() if "=" in ln}
-        new = {k: v for k, v in keys.items() if k not in have}
-        with out.open("a") as f:
-            f.write("".join(f"{k}={v}\n" for k, v in new.items()))
+        old = read_env(out)
+        folder = out.resolve().parent
+        # An older .env.local carried the schema owner's password (and its PGPASSWORD and
+        # DATABASE_URL). Keep that password where the database container reads it, take it out
+        # of the file the API reads, and point the API's own variables at its own role (K-07).
+        owner = old.pop("POSTGRES_PASSWORD", "")
+        if owner:
+            pg = folder / ".env.postgres"
+            if not pg.exists():
+                pg.write_text(f"POSTGRES_PASSWORD={owner}\n")
+                pg.chmod(0o600)
+            api = old.get("API_DB_PASSWORD") or keys["API_DB_PASSWORD"]
+            old.update(
+                {
+                    "API_DB_PASSWORD": api,
+                    "PGPASSWORD": api,
+                    "DATABASE_URL": f"postgresql+asyncpg://kural_api:{api}@localhost:5432/kural",
+                }
+            )
+        new = {k: v for k, v in keys.items() if k not in old and k not in OWNER_ONLY}
+        out.write_text("".join(f"{k}={v}\n" for k, v in {**old, **new}.items()))
         out.chmod(0o600)
+        process_env_files({**old, **new}, folder)
         print(f"added {len(new)} missing key(s) to {out}: {', '.join(new) or 'none'}")
         return 0
     if out.exists() and not a.force:
         print(f"{out} exists; use --force to overwrite or --add-missing", file=sys.stderr)
         return 1
-    out.write_text("".join(f"{k}={v}\n" for k, v in keys.items()))
+    out.write_text("".join(f"{k}={v}\n" for k, v in keys.items() if k not in OWNER_ONLY))
     out.chmod(0o600)
-    print(f"wrote dev keys to {out}")
+    process_env_files(keys, out.resolve().parent)
+    print(f"wrote dev keys to {out} and the per-process env files next to it")
     return 0
 
 

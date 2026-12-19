@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import ipaddress
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+from kural.core.urls import with_password
 
 
 class Settings(BaseSettings):
@@ -14,13 +17,23 @@ class Settings(BaseSettings):
         env_file=(".env", ".env.local"), env_prefix="", extra="ignore"
     )
 
-    kural_env: Literal["dev", "test", "prod"] = "dev"
-    database_url: str = "postgresql+asyncpg://kural:kural@localhost:5432/kural"
+    # Fail closed (audit K-03): a deployment that forgets KURAL_ENV is production, where
+    # dev-login, fake providers and placeholder secrets are refused at start-up
+    # (kural/core/safety.py). Development sets KURAL_ENV=dev explicitly (.env.example).
+    kural_env: Literal["dev", "test", "prod"] = "prod"
+    # No credentials in these defaults, on purpose (audit K-09): the password comes from
+    # DATABASE_URL itself or PGPASSWORD, and from REDIS_PASSWORD, and kural/core/safety.py
+    # refuses to start without one (in every environment, dev included).
+    database_url: str = "postgresql+asyncpg://kural@localhost:5432/kural"
     redis_url: str = "redis://localhost:6379/0"
+    redis_password: str = ""
     cors_origins: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["http://localhost:5173"]
     )
-    jwt_secret: str = Field(min_length=32)
+    # API only (audit K-01): it signs sessions and file links. The executor worker, the
+    # forge sandbox and the maintenance worker never hold it, so a compromised browser
+    # process cannot mint a session. Required for the API by kural/core/safety.py.
+    jwt_secret: str = ""
     # Rotation: tokens signed with these are still accepted until they expire (15 min).
     jwt_previous_secrets: Annotated[list[str], NoDecode] = Field(default_factory=list)
     # Access tokens are short (15 min); the refresh token (httpOnly cookie, rotated on
@@ -52,13 +65,13 @@ class Settings(BaseSettings):
     # Keys: "<version>:<base64>" comma-separated. Never committed.
     # Only the API (Guard) process gets the private key; the executor container does not.
     guard_signing_keys: str = ""
-    guard_public_keys: str
+    guard_public_keys: str = ""
     # API only (server-side signing after review) + scripts/sign_skill.py. Never the worker.
     skill_signing_key: str = ""
     # Dev/test only: let an admin review their own skill (audited as a warning). Ignored
     # in prod, where two different admins are always required.
     allow_solo_review: bool = False
-    skill_public_keys: str
+    skill_public_keys: str = ""
     # Guardian approval links (API only). Empty in the worker container.
     guardian_link_keys: str = ""
     guardian_link_public_keys: str = ""
@@ -82,8 +95,12 @@ class Settings(BaseSettings):
     public_app_url: str = "http://localhost:5173"
     guardian_pair_ttl_s: int = 900
     guardian_pair_max_attempts: int = 5
-    field_encryption_keys: str
-    audit_pepper: str = Field(min_length=16)
+    # Which process this is, for the per-component secret rules in kural/core/safety.py:
+    # api | worker | sandbox | maintenance. Empty = decided by the entry point (the API
+    # app is "api"; a Celery process defaults to "worker").
+    kural_component: Literal["", "api", "worker", "sandbox", "maintenance"] = ""
+    field_encryption_keys: str = ""
+    audit_pepper: str = ""
 
     skills_dir: str = "skills"
     proxy_url: str = ""
@@ -120,22 +137,42 @@ class Settings(BaseSettings):
     # transcription on the account); otherwise secret steps go to the PWA or helper.
     phone_dtmf_secrets: bool = False
     phone_pin_max_attempts: int = 5
-    phone_pin_lockout_s: int = 3600
+    # K-14: the first lock is short (a forgotten digit costs minutes, and someone who
+    # spoofs the number can only nuisance-lock for minutes); every further lock in a row
+    # doubles, up to the cap. A strike is forgotten after a quiet day.
+    phone_pin_lockout_s: int = 300
+    phone_pin_lockout_max_s: int = 21_600
+    phone_pin_strike_decay_s: int = 86_400
+    # The helper hears about a lock at most once in this window.
+    phone_pin_helper_window_s: int = 86_400
     # Cost controls.
     phone_max_call_s: int = 600
     phone_daily_seconds_per_user: int = 3600
     phone_calls_per_number_per_hour: int = 10
     phone_global_daily_seconds: int = 200_000
+    # Where the maintenance process appends the audit log's head hash (K-07); empty = log only.
+    audit_anchor_path: str = ""
     # Global daily caps on model calls across all users (kural/core/spend.py); 0 = off.
     # Past a cap, voice falls back to the next provider and the planner to keywords.
     spend_daily_stt_calls: int = 50_000
     spend_daily_tts_calls: int = 100_000
     spend_daily_llm_calls: int = 50_000
+    # Per-user daily caps, spanning every paid provider of a kind (audit K-10): a heavy but
+    # honest user (a few hundred utterances a day) fits, one account cannot spend the
+    # global budget. 0 = off. Each must stay well below its global cap (checked at load).
+    spend_daily_stt_per_user: int = 600
+    spend_daily_tts_per_user: int = 1_500
+    spend_daily_llm_per_user: int = 400
     phone_silence_prompt_s: float = 10.0
     # v2 document reader (docs/document-reader.md)
     document_max_bytes: int = 5_000_000
     document_max_pages: int = 10
     document_timeout_s: float = 40.0
+    # Where files are parsed (audit K-02). A URL = the isolated parser service (its own
+    # container: no secrets, no database, no egress; `kural.documents.parser_app`). Empty =
+    # a confined child of this process, for a developer machine and tests; production
+    # refuses it (kural/core/safety.py).
+    document_parser_url: str = ""
     document_retention_days: int = 7
     documents_per_hour: int = 20
     # v2 form copilot (docs/form-copilot.md): drafts (encrypted answers) expire after
@@ -210,9 +247,15 @@ class Settings(BaseSettings):
     # local reverse proxy); empty = use the direct peer address.
     ip_rate_limit_enabled: bool = True
     trusted_proxies: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    # K-23: networks whose connections the API refuses outright. A compose network can't be
+    # one-way, so the document parser, which shares a network with the API only so the API
+    # can call it, could still open a connection back; this makes that a 403 before routing.
+    deny_peer_cidrs: Annotated[list[str], NoDecode] = Field(default_factory=list)
 
     # Observability. Metrics carry no PII (route templates and status codes only).
     metrics_enabled: bool = True
+    # K-16: bearer token a scraper must send. Empty = /metrics is served in development only.
+    metrics_token: str = ""
     worker_metrics_port: int = 0  # 0 = off; set e.g. 9101 to expose worker metrics
     # OpenTelemetry tracing is off unless an OTLP endpoint is configured.
     otel_exporter_otlp_endpoint: str = ""
@@ -222,6 +265,7 @@ class Settings(BaseSettings):
         "cors_origins",
         "jwt_previous_secrets",
         "trusted_proxies",
+        "deny_peer_cidrs",
         "webauthn_origins",
         "voice_stt_providers",
         "voice_tts_providers",
@@ -231,6 +275,33 @@ class Settings(BaseSettings):
     def _split(cls, v: object) -> object:
         if isinstance(v, str):
             return [o.strip() for o in v.split(",") if o.strip()]
+        return v
+
+    @model_validator(mode="after")
+    def _redis_password_into_url(self) -> Settings:
+        self.redis_url = with_password(self.redis_url, self.redis_password)
+        return self
+
+    @model_validator(mode="after")
+    def _a_user_cap_is_below_the_global_cap(self) -> Settings:
+        # The audit's arithmetic: if one user's cap reaches the global one, one account can
+        # still empty the budget. Tolerate "off" (0) on either side, nothing else.
+        for kind in ("stt", "tts", "llm"):
+            user = getattr(self, f"spend_daily_{kind}_per_user")
+            total = getattr(self, f"spend_daily_{kind}_calls")
+            if user > 0 and total > 0 and user * 10 > total:
+                raise ValueError(
+                    f"spend_daily_{kind}_per_user ({user}) must be at most a tenth of "
+                    f"spend_daily_{kind}_calls ({total}), or one user could spend the budget"
+                )
+        return self
+
+    @field_validator("trusted_proxies", "deny_peer_cidrs", mode="after")
+    @classmethod
+    def _proxies_are_networks(cls, v: list[str]) -> list[str]:
+        # A typo here would otherwise only fail on the first request that carries the header.
+        for item in v:
+            ipaddress.ip_network(item, strict=False)
         return v
 
     @property

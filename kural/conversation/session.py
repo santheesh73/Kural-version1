@@ -48,6 +48,7 @@ from kural.contracts.run import ConfirmRequest, StartRunRequest
 from kural.conversation import app_link, engine
 from kural.core import languages
 from kural.core.i18n import pick, t
+from kural.core.spend import spending_as
 from kural.db.models import ChannelMessageRow, User
 from kural.documents import service as documents
 from kural.executor.channels import k_events
@@ -799,7 +800,8 @@ async def deliver(
         else:
             await adapter.send_text(channel_user_ref, text, lang)
         if adapter.capabilities.audio_out and st.tts is not None:
-            speech = await st.tts.synthesize(text, lang, rate)
+            with spending_as(str(user_id)):  # one user, one daily TTS cap on every channel (K-10)
+                speech = await st.tts.synthesize(text, lang, rate)
             await adapter.send_audio(channel_user_ref, speech.audio, speech.content_type)
         await log_message(st, s, adapter, ref_h, user_id, "out", "text", lang)
     if replies:

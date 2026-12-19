@@ -71,6 +71,8 @@ def test_two_person_publish_signs_server_side(client, auth) -> None:
     assert r.status_code == 200, r.text
     review = client.get(f"/admin/skills/practice_submit_request/{v + 1}/review", headers=a1).json()
     assert review["you_are_author"] and review["status"] == "review"
+    # K-06: the admin review carries the same risk summary the Forge shows.
+    assert review["risk"]["risk_changes"] == [] and review["risk"]["needs_attention"] is False
     assert f"-version: {v}" in review["diff"] and f"+version: {v + 1}" in review["diff"]
     # Unsigned drafts never run: the executor only loads "published".
     assert _latest(client, a1, "practice_submit_request")["signature_valid"] is False
@@ -93,6 +95,23 @@ def test_two_person_publish_signs_server_side(client, auth) -> None:
     )
     # Retire it again so other tests keep running the original version.
     client.post(f"/admin/skills/practice_submit_request/{v + 1}/retire", headers=a2)
+
+
+def test_review_shows_a_changed_helper_rule_as_needing_attention(client) -> None:
+    """K-06: a draft that changes who must approve a write is flagged on the review."""
+    a1 = _admin(client, "author-admin")
+    base, n = _base(client, a1, "practice_submit_request")
+    assert "risk: write," in base
+    changed = base.replace("risk: write,", "risk: write, guardian_required: true,", 1)
+    assert (
+        client.post("/admin/skills/drafts", headers=a1, json={"yaml": changed}).status_code == 200
+    )
+    r = client.get(f"/admin/skills/practice_submit_request/{n}/review", headers=a1).json()["risk"]
+    assert r["helper_added"] == ["submit"] and r["needs_attention"] is True
+    client.post(
+        f"/admin/skills/practice_submit_request/{n}/retire",
+        headers=_admin(client, "reviewer-admin"),
+    )
 
 
 def test_publish_refuses_todo_and_hosts_outside_the_acl(client) -> None:

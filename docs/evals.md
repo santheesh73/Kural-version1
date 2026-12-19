@@ -49,6 +49,8 @@ make eval                                 # all suites, records to eval_runs (DA
 make eval-docs                            # all suites, rewrites the results block below
 .venv/bin/python -m evals dialect --planner configured   # with the env-configured LLM
 .venv/bin/python -m evals leak --stack    # also the DB/Redis/log-file layer (as make test-int)
+                                          # (it resets the kural_api password on the whole Postgres server;
+                                          # run `make migrate` after it on a dev stack)
 .venv/bin/python -m evals drift --seeds 3 # more mutation seeds
 ```
 Needs Chromium (`CHROMIUM_PATH` if not Playwright's default). Exit code: 0 all passed,
@@ -173,7 +175,7 @@ _Generated 2026-12-15T12:17:42+00:00 from commit `72a735962414` by `make eval` (
 | leak | pass | 10 flows, 6 canaries, 9 sinks: **0 hits** | 29.4s |
 | languages | pass | 303 lines (ml/te/kn): **0 false yes**, 0/3 available (rest await native review), unreviewed tasks gated before the planner 100.0% | 0.0s |
 | telephony | pass | μ-law 36.9 dB SNR; VAD 30dB 3/3, 20dB 3/3, 10dB 3/3, noise-only 0; keypad 1404 inputs, **0 false yes** | 0.6s |
-| documents | pass | field recall 100.0%, wrong values 1 (**0 said as certain**); photos: blur 100.0%, tilt_3deg 75.0%, low_contrast 100.0%, small 100.0%; planted text said **0**; ungrounded numbers caught 36/36 | 2.4s |
+| documents | pass | field recall 100.0%, wrong fields 1 (**0 said as certain**); photos: blur 100.0%, tilt_3deg 75.0%, low_contrast 100.0%, small 100.0%; planted text said **0**; ungrounded numbers caught 36/36 | 2.4s |
 | reminders | pass | 20000 schedule cases: **0 violations** (quiet hours, late, early, past); IST checked over 1826 days; 272 messages: **0** with a link, a number or no safe word; action imports 0 | 0.3s |
 | forms | pass | 5000 changed answer sets: **0 kept the same form token hash**; read-back leaks **0**; 7532 hostile answers: **0** stored or sent early; action imports 0 | 1.1s |
 | forge | pass | planted identifiers found 6000/6000; **0 false alarms** in 2040 clean pages and lines; 2000 risky edits: **0 not flagged**; 40 role cases: **0 allowed wrongly**; sandbox imports 0 | 1.4s |

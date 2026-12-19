@@ -6,6 +6,7 @@ import asyncio
 import base64
 import json
 import logging
+import sys
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -31,17 +32,22 @@ from kural.core.logging import configure_logging, run_id_var
 from kural.core.observability import RUN_SECONDS, RUNS, setup_tracing
 from kural.core.profile import self_check
 from kural.core.redaction import sensitive_values
+from kural.core.safety import enforce_component_secrets, enforce_production_safety
+from kural.core.schedule import BEAT_SCHEDULE, MAINTENANCE_QUEUE, MAINTENANCE_TASKS
 from kural.crypto.fields import FieldCipher
 from kural.crypto.keyring import KeyRing
 from kural.db.models import (
     ChannelMessageRow,
     DocumentRow,
     FormSessionRow,
+    GuardianRequest,
+    OtpAttempt,
     ReceiptRow,
     Run,
     RunFile,
     RunStep,
 )
+from kural.db.models import Session as SessionRow
 from kural.db.session import sessionmaker
 from kural.executor.channels import RUN_FILE_FIELD, RedisChannels, k_file
 from kural.executor.drift import record_drift
@@ -58,10 +64,32 @@ log = logging.getLogger("kural.executor")
 settings = get_settings()
 # Local profile: the worker refuses to start with a cloud provider configured too.
 self_check(settings)
+# Production: the same start-up refusal as the API (kural/core/safety.py, audit K-03).
+enforce_production_safety(settings, "worker")
+
+
+def _component() -> str:
+    """Which executor process this is. A `celery ... worker` command line is a worker even
+    if KURAL_COMPONENT was forgotten, so a missing label can never switch the secret check
+    off; plain imports (tests, tooling) are not checked."""
+    if settings.kural_component:
+        return settings.kural_component
+    return "worker" if "worker" in sys.argv[1:] else ""
+
+
+# Refuse to start a worker that holds the API's secrets (audit K-01). This runs at import,
+# in every environment: Celery's own start-up signals catch and log handler exceptions, so
+# a check hooked there would only print a warning and the worker would carry on.
+if _component():
+    enforce_component_secrets(settings, _component())
 celery_app = Celery("kural", broker=settings.redis_url)
 celery_app.conf.update(
     task_acks_late=True, worker_prefetch_multiplier=1, task_always_eager=settings.celery_eager
 )
+# Retention and account erasure run on their own queue, in their own container with its
+# own database role (docs/security-controls.md, K-01): the browser worker can never be
+# asked to delete user data and has no right to.
+celery_app.conf.task_routes = {name: {"queue": MAINTENANCE_QUEUE} for name in MAINTENANCE_TASKS}
 
 
 @worker_process_init.connect  # type: ignore[untyped-decorator,unused-ignore]
@@ -375,10 +403,35 @@ async def _persist(run_id: str, skill: Skill, result: RunResult, cipher: FieldCi
         )
 
 
+# Every table with an expiry column is either swept below or named here with the reason it is
+# not (audit K-12). tests/unit/test_retention_coverage.py compares this with the models, so a
+# new expiry column cannot be added without a decision.
+SWEPT_TABLES: frozenset[str] = frozenset(
+    {
+        "receipts",
+        "run_files",
+        "channel_messages",
+        "documents",
+        "form_sessions",
+        "otp_attempts",
+        "sessions",
+        "guardian_requests",
+    }
+)
+EXPIRY_NOT_SWEPT: dict[str, str] = {
+    "guardians": "pairing_expires_at only bounds the pairing window; the row is the helper "
+    "link itself and is deleted when the user revokes it or erases the account",
+}
+# A guardian request is kept a week past its expiry so a late click on an old link still shows
+# "this request has expired" rather than "unknown"; it holds hashes only, no personal data.
+GUARDIAN_REQUEST_GRACE = timedelta(days=7)
+
+
 async def purge_expired() -> dict[str, int]:
-    """Delete receipts, run files (downloads, screenshots), channel message metadata,
-    documents (their facts cascade) and form drafts past their expiry."""
-    from sqlalchemy import delete
+    """Delete everything past its expiry: receipts, run files (downloads, screenshots),
+    channel message metadata, documents (their facts cascade), form drafts, and the login
+    records that only matter while live (OTP attempts, sessions, guardian requests)."""
+    from sqlalchemy import delete, or_
 
     now = datetime.now(UTC)
     async with sessionmaker()() as s, s.begin():
@@ -390,12 +443,27 @@ async def purge_expired() -> dict[str, int]:
         documents = await s.execute(delete(DocumentRow).where(DocumentRow.retention_until < now))
         # A form draft past its expiry goes with its (encrypted) answers.
         forms = await s.execute(delete(FormSessionRow).where(FormSessionRow.expires_at < now))
+        # An OTP attempt is kept while it still locks a contact out (rate limit), never longer.
+        otp = await s.execute(
+            delete(OtpAttempt).where(
+                OtpAttempt.expires_at < now,
+                or_(OtpAttempt.locked_until.is_(None), OtpAttempt.locked_until < now),
+            )
+        )
+        # An expired session's tokens are already refused; its row (token hashes) has no use.
+        sessions = await s.execute(delete(SessionRow).where(SessionRow.expires_at < now))
+        requests = await s.execute(
+            delete(GuardianRequest).where(GuardianRequest.expires_at < now - GUARDIAN_REQUEST_GRACE)
+        )
     return {
         "run_files": int(files.rowcount or 0),  # type: ignore[attr-defined]  # CursorResult
         "receipts": int(receipts.rowcount or 0),  # type: ignore[attr-defined]
         "channel_messages": int(messages.rowcount or 0),  # type: ignore[attr-defined]
         "documents": int(documents.rowcount or 0),  # type: ignore[attr-defined]
         "form_sessions": int(forms.rowcount or 0),  # type: ignore[attr-defined]
+        "otp_attempts": int(otp.rowcount or 0),  # type: ignore[attr-defined]
+        "sessions": int(sessions.rowcount or 0),  # type: ignore[attr-defined]
+        "guardian_requests": int(requests.rowcount or 0),  # type: ignore[attr-defined]
     }
 
 
@@ -433,12 +501,21 @@ def sweep_deletions() -> int:
     return asyncio.run(process_deletion())
 
 
-# Retention runs every 5 minutes (downloads expire after 15). Needs a `celery beat`
-# process alongside the worker; see docker-compose.yml.
-celery_app.conf.beat_schedule = {
-    "purge-expired": {"task": "kural.cleanup_receipts", "schedule": 300.0},
-    "sweep-deletions": {"task": "kural.sweep_deletions", "schedule": 300.0},
-}
+@celery_app.task(name="kural.publish_audit_head")  # type: ignore[untyped-decorator]
+def publish_audit_head() -> int:
+    """Write the audit log's current head to the log and the anchor file (audit K-07)."""
+    from pathlib import Path
+
+    from kural.audit.anchor import publish_head
+
+    path = get_settings().audit_anchor_path
+    head = asyncio.run(publish_head(sessionmaker(), Path(path) if path else None))
+    return head.seq if head else 0
+
+
+# Retention runs every 5 minutes (downloads expire after 15): the schedule lives in
+# kural/core/schedule.py, run by `celery beat` (kural/executor/beat.py, no secrets).
+celery_app.conf.beat_schedule = BEAT_SCHEDULE
 
 
 @celery_app.task(name="kural.repair_probe")  # type: ignore[untyped-decorator]

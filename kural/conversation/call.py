@@ -57,6 +57,7 @@ from kural.conversation.inbound import conversation_lock, follow_soon
 from kural.core import languages
 from kural.core.i18n import pick, t
 from kural.core.observability import CALL_SECONDS, CALLS
+from kural.core.spend import spending_as
 from kural.db.models import UsageQuota, User
 
 Stage = Literal["language", "link", "pin", "talk"]
@@ -127,9 +128,15 @@ class Call:
 
     # ------------------------------------------------------------------ speaking
 
+    def _spender(self) -> str:
+        """Who a call's model spend is charged to: the user once known, else the caller hash
+        (so the stage before the PIN is capped too; K-10)."""
+        return str(self.user_id) if self.user_id is not None else self.ref_h
+
     async def say(self, text: Bilingual | str) -> None:
         words = text if isinstance(text, str) else pick(text, self.lang)
-        speech = await self.st.tts.synthesize(words, self.lang)
+        with spending_as(self._spender()):
+            speech = await self.st.tts.synthesize(words, self.lang)
         await self.adapter.send_audio(self.caller, speech.audio, speech.content_type)
 
     async def finish(self, text: Bilingual, outcome: str, *, both: bool = False) -> None:
@@ -329,7 +336,8 @@ class Call:
             return await self.say(t("phone.secret_keys"))
         wav = wav_bytes(upsample_2x(pcm8k), 16000)
         try:
-            heard = await self.st.stt.transcribe(wav, self.lang, "audio/wav")
+            with spending_as(self._spender()):
+                heard = await self.st.stt.transcribe(wav, self.lang, "audio/wav")
         except Exception:
             return await self.say(t("phone.didnt_hear"))
         finally:

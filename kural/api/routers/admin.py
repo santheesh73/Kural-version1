@@ -10,21 +10,36 @@ Publishing (and re-publishing a retired skill) stays with the two-person review 
 from __future__ import annotations
 
 import uuid
+from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from kural.api import readiness
 from kural.api.deps import CurrentUser, admin_recent, admin_user, get_session, get_state
 from kural.api.state import AppState
+from kural.audit.anchor import read_anchors
 from kural.auth import sessions
+from kural.core.config import get_settings
 from kural.core.errors import AuditChainError, KuralError
 from kural.crypto.signing import verify_skill
 from kural.db.models import AuditLog, DeletionJob, RepairQueue, Run, Session, SkillRow, User
 
 router = APIRouter(prefix="/admin")
+
+
+@router.get("/health")
+async def health(
+    request: Request,
+    _: CurrentUser = Depends(admin_user),
+    st: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    """Which checks pass and which providers and features are on (K-16: the public
+    ``/readyz`` says only ready or not). Names and on/off only, never keys or hosts."""
+    return readiness.detail(await readiness.report(request.app, st))
 
 
 @router.get("/skills")
@@ -77,9 +92,13 @@ async def repair_queue(
 async def audit_verify(
     _: CurrentUser = Depends(admin_user), st: AppState = Depends(get_state)
 ) -> dict[str, Any]:
+    # Heads published by the maintenance process: they show a cut-off tail, which a chain
+    # alone cannot (K-07). Empty when no anchor file is configured (a local dev stack).
+    path = get_settings().audit_anchor_path
     try:
-        return {"ok": True, "events": await st.audit.verify()}
-    except AuditChainError as e:
+        anchors = read_anchors(Path(path)) if path else []
+        return {"ok": True, "events": await st.audit.verify(anchors), "anchors": len(anchors)}
+    except (AuditChainError, ValueError) as e:  # ValueError: a damaged anchor file
         return {"ok": False, "error": str(e)}
 
 

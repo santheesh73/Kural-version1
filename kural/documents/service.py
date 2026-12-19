@@ -33,6 +33,7 @@ from kural.db.models import DocumentFactRow, DocumentRow
 from kural.documents.explain import LABELS, UNSURE_BELOW, explain, masked, spoken_value, unsure
 from kural.documents.extract import extract
 from kural.documents.fields import Fact, Facts, extract_facts
+from kural.documents.remote import extract_remote
 from kural.documents.sniff import MIME, DocumentRejectedError, sniff
 
 _FIELD = "document:fact"
@@ -68,9 +69,20 @@ async def process(
     if len(data) > settings.document_max_bytes:
         raise DocumentRejectedError("too_large")
     kind = sniff(data)
-    got = await extract(
-        data, kind, max_pages=settings.document_max_pages, timeout_s=settings.document_timeout_s
-    )
+    # Production parses in the isolated parser container; a developer machine and the tests
+    # use a confined child of this process (audit K-02).
+    if settings.document_parser_url:
+        got = await extract_remote(
+            settings.document_parser_url,
+            data,
+            kind,
+            max_pages=settings.document_max_pages,
+            timeout_s=settings.document_timeout_s,
+        )
+    else:
+        got = await extract(
+            data, kind, max_pages=settings.document_max_pages, timeout_s=settings.document_timeout_s
+        )
     del data  # the file is never stored
     facts = extract_facts(got.words)
     now = st.clock.now()

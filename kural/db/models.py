@@ -15,6 +15,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -192,6 +193,8 @@ class AuditLog(Base):
     detail: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict)
     prev_hash: Mapped[str] = mapped_column(String(64))
     hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # 1 = unkeyed hash (rows from before the keyed chain), 2 = keyed (audit K-07).
+    scheme: Mapped[int] = mapped_column(SmallInteger, default=2, server_default="1")
 
 
 class RepairQueue(Base):
@@ -357,6 +360,11 @@ class PhonePin(Base):
     pin_hash: Mapped[str] = mapped_column(Text)
     failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # K-14: how many locks in a row (each one longer than the last); a right PIN, a new PIN
+    # or a quiet day sets it back to 0.
+    lock_strikes: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # K-14: when the helper was last told about a lock, so one attack is one message.
+    helper_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = _ts()
 
 

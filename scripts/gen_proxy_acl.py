@@ -67,7 +67,7 @@ def main() -> int:
     ap.add_argument("--from-db", action="store_true")
     a = ap.parse_args()
     ring = KeyRing.parse(os.environ["SKILL_PUBLIC_KEYS"], expected_len=32)
-    dev = os.environ.get("KURAL_ENV", "dev") != "prod"
+    dev = os.environ.get("KURAL_ENV", "prod") != "prod"  # unset = prod, like the app
     hosts = build(Path(a.skills), ring, dev)
     if a.from_db:
         hosts = sorted(set(hosts) | asyncio.run(db_hosts()))

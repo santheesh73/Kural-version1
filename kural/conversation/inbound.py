@@ -38,6 +38,7 @@ from kural.contracts.channel import Assurance, ChannelMessage
 from kural.contracts.common import Bilingual
 from kural.conversation import linking, session
 from kural.core.i18n import t
+from kural.core.spend import spending_as
 from kural.documents import service as documents
 from kural.documents.sniff import DocumentRejectedError
 from kural.executor.channels import k_events
@@ -113,7 +114,7 @@ async def whatsapp_message(st: AppState, adapter: WhatsAppAdapter, m: Inbound) -
         if m.kind == "media":
             # A photo or PDF goes to the document reader: read, explained, never acted on.
             return await _document(st, s, adapter, m, ref_h, user_id, lang)
-        msg = await _to_message(st, adapter, m, lang)
+        msg = await _to_message(st, adapter, m, lang, user_id)
         if isinstance(msg, Bilingual):
             text = msg.ta if lang == "ta" else msg.en
             await adapter.send_text(m.wa_id, text, lang)
@@ -125,7 +126,7 @@ async def whatsapp_message(st: AppState, adapter: WhatsAppAdapter, m: Inbound) -
 
 
 async def _to_message(
-    st: AppState, adapter: WhatsAppAdapter, m: Inbound, lang: Lang
+    st: AppState, adapter: WhatsAppAdapter, m: Inbound, lang: Lang, user_id: uuid.UUID
 ) -> ChannelMessage | Bilingual:
     def msg(**kw: Any) -> ChannelMessage:
         return ChannelMessage(
@@ -142,7 +143,8 @@ async def _to_message(
         raw = await adapter.fetch_audio(m.media_id)
         wav = await media.to_wav(raw)
         del raw
-        heard = await st.stt.transcribe(wav.data, lang, wav.content_type)
+        with spending_as(str(user_id)):  # the voice note's STT counts against this user (K-10)
+            heard = await st.stt.transcribe(wav.data, lang, wav.content_type)
     except media.MediaError as e:
         log.warning("whatsapp voice note refused: %s", e)
         return t("channel.voice_failed")

@@ -61,9 +61,10 @@ def _decl(name: str, s: dict[str, Any]) -> str:
 
 
 def build_spec() -> dict[str, Any]:
-    from scripts.gen_keys import generate
+    from scripts.gen_keys import OWNER_ONLY, generate
 
-    os.environ.update(generate())
+    # Not the schema owner's password: the API refuses to start holding it (K-07).
+    os.environ.update({k: v for k, v in generate().items() if k not in OWNER_ONLY})
     os.environ["KURAL_ENV"] = "dev"
     from kural.api.app import create_app
     from kural.core.config import get_settings

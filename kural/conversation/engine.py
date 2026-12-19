@@ -39,6 +39,7 @@ from kural.conversation import explore as explore_offer
 from kural.core.errors import KuralError, PolicyError
 from kural.core.i18n import t
 from kural.core.observability import GUARD_MISMATCH, PLANNER_OUTCOMES, TOKENS_MINTED
+from kural.core.spend import spending_as
 from kural.db.models import Run
 from kural.dialog.engine import Context as DialogContext
 from kural.dialog.engine import Dialog
@@ -176,15 +177,17 @@ async def start(
                 silence=body.silence,
             )
     try:
-        if body.dialog_id:
-            state = await dialogs.load(st, uid, body.dialog_id)
-            if state is None:
-                return StartRunResponse(status="no_match", say=t("dialog.expired"))
-            out = await dialog.reply(
-                state, body.utterance, confidence=body.confidence, silence=body.silence
-            )
-        else:
-            out = await dialog.begin(body.utterance, body.lang)
+        # Whatever model calls the planner makes are charged to this user's daily cap (K-10).
+        with spending_as(uid):
+            if body.dialog_id:
+                state = await dialogs.load(st, uid, body.dialog_id)
+                if state is None:
+                    return StartRunResponse(status="no_match", say=t("dialog.expired"))
+                out = await dialog.reply(
+                    state, body.utterance, confidence=body.confidence, silence=body.silence
+                )
+            else:
+                out = await dialog.begin(body.utterance, body.lang)
     except LLMError:
         # Provider down and no keyword fallback configured: nothing happens.
         PLANNER_OUTCOMES.labels(outcome="llm_error").inc()

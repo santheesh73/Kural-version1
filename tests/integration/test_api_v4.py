@@ -436,7 +436,6 @@ def test_admin_crud(client: Any) -> None:
             secret,
             admin_id,
             900,
-            admin=True,
             auth_at=datetime.now(UTC) - timedelta(minutes=30),
         )
     )

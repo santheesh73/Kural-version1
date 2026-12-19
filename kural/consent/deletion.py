@@ -25,6 +25,7 @@ from kural.db.models import (
     DocumentRow,
     ExploreRun,
     ForgeContributor,
+    ForgeRecording,
     ForgeReport,
     ForgeRole,
     FormSessionRow,
@@ -44,6 +45,51 @@ from kural.db.models import (
     WebAuthnCredential,
 )
 from kural.profile.service import erase_all
+
+# Every column that points at a user, and what erasure does about it (audit K-13). A test
+# (tests/unit/test_erasure_coverage.py) compares this with the database models, so a new
+# user-linked table cannot be added without a decision here.
+ERASED: dict[str, str] = {
+    "channel_identities.user_id": "deleted (every linked number)",
+    "channel_messages.user_id": "deleted",
+    "consents.user_id": "deleted",
+    "devices.user_id": "deleted",
+    "documents.user_id": "deleted (facts cascade)",
+    "explore_runs.user_id": "deleted",
+    "forge_contributors.user_id": "deleted (handle, languages)",
+    "forge_recordings.author_id": "deleted (a recording is the author's own draft capture)",
+    "forge_reports.reporter_id": "set to NULL (the report itself stays)",
+    "forge_roles.user_id": "deleted",
+    "form_sessions.user_id": "deleted (encrypted answers)",
+    "guardians.user_id": "deleted (their requests first)",
+    "phone_pins.user_id": "deleted",
+    "profiles.user_id": "deleted",
+    "receipts.user_id": "deleted",
+    "reminder_settings.user_id": "deleted",
+    "reminders.user_id": "deleted (deliveries cascade)",
+    "run_files.user_id": "deleted",
+    "runs.user_id": "kept, with the slots and block reason scrubbed",
+    "safe_words.user_id": "deleted",
+    "sessions.user_id": "deleted",
+    "usage_quotas.user_id": "deleted",
+    "webauthn_credentials.user_id": "deleted",
+}
+# Kept on purpose: provenance of a PUBLISHED skill or a review decision. They point at the
+# tombstone `users` row, which has no name, phone or handle once erased, and nothing in them
+# is personal data (skill text and fixtures pass the PII scan before submission).
+KEPT: dict[str, str] = {
+    "forge_reports.resolved_by": "who closed a report; the account is anonymised",
+    "forge_reviews.reviewer_id": "record of who approved a skill; the account is anonymised",
+    "forge_roles.granted_by": "who granted another person's role; the account is anonymised",
+    "forge_submissions.author_id": "authorship of a submitted skill; the account is anonymised",
+    "forge_submissions.signed_by": "who signed a skill; the account is anonymised",
+    "repair_queue.reviewer_id": "who reviewed a repair; the account is anonymised",
+    "skill_translations.drafted_by": "translation provenance; the account is anonymised",
+    "skill_translations.reviewed_by": "translation review record; the account is anonymised",
+    "skills.author_id": "authorship of a published skill; the account is anonymised",
+    "skills.reviewer_id": "reviewer of a published skill; the account is anonymised",
+    "translation_reviews.reviewer_id": "translation review record; the account is anonymised",
+}
 
 
 async def erase_user(s: AsyncSession, job_id: uuid.UUID, now: datetime) -> dict[str, int]:
@@ -95,6 +141,9 @@ async def erase_user(s: AsyncSession, job_id: uuid.UUID, now: datetime) -> dict[
     # point at an anonymised account with no handle.
     await rm("forge_roles", delete(ForgeRole).where(ForgeRole.user_id == uid))
     await rm("forge_contributors", delete(ForgeContributor).where(ForgeContributor.user_id == uid))
+    # A contributor's recordings (steps with typed values already replaced by placeholders)
+    # are theirs alone: gone with the account (K-13).
+    await rm("forge_recordings", delete(ForgeRecording).where(ForgeRecording.author_id == uid))
     await rm(
         "forge_reports",
         update(ForgeReport).where(ForgeReport.reporter_id == uid).values(reporter_id=None),

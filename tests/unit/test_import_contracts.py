@@ -14,8 +14,34 @@ def test_import_linter_contracts_pass() -> None:
 
 
 def test_executor_has_no_minting_code_path() -> None:
-    src = "\n".join(p.read_text() for p in (ROOT / "kural/executor").rglob("*.py"))
-    assert "TokenMinter" not in src and "guard_signing_keys" not in src
+    """K-19: this used to grep the executor's source for two words, which a rename or a
+    string concatenation beats. It now asks the import graph (nothing in the executor can
+    reach the module that mints, directly or through any chain) and walks the syntax tree
+    (nothing in the executor names the signing keys or the minter, whatever it imports)."""
+    import ast
+
+    import grimp
+
+    graph = grimp.build_graph("kural")
+    assert not graph.chain_exists(
+        importer="kural.executor", imported="kural.guard.minting", as_packages=True
+    )
+    names = {"TokenMinter", "guard_signing_keys"}
+    offenders = []
+    for p in (ROOT / "kural/executor").rglob("*.py"):
+        for node in ast.walk(ast.parse(p.read_text())):
+            used = (
+                node.id
+                if isinstance(node, ast.Name)
+                else node.attr
+                if isinstance(node, ast.Attribute)
+                else node.name
+                if isinstance(node, ast.alias)
+                else None
+            )
+            if used and used.split(".")[-1] in names:
+                offenders.append(f"{p.relative_to(ROOT)}:{node.lineno}: {used}")  # type: ignore[attr-defined]
+    assert not offenders, offenders
 
 
 def test_only_profile_package_reads_profile_rows() -> None:

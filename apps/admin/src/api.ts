@@ -193,6 +193,7 @@ export interface Review {
   has_todo: boolean;
   you_are_author: boolean;
   solo_review_allowed: boolean;
+  risk: Risk | null;
 }
 export interface Recording {
   id: string;
@@ -307,7 +308,13 @@ export interface Risk {
   hosts_added?: string[];
   hosts_removed?: string[];
   write_steps?: Record<string, string>[];
+  risk_changes?: { step: string; from: string; to: string; direction: string }[];
+  risk_lowered?: string[];
+  write_steps_removed?: string[];
+  lookup_steps_added?: string[];
   helper_dropped?: string[];
+  helper_added?: string[];
+  previous_unreadable?: boolean;
   secret_steps_added?: string[];
   secret_steps_removed?: string[];
   text_extracts_to_check?: string[];

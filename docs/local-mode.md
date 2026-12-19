@@ -24,7 +24,7 @@ WHATSAPP_PHONE_NUMBER_ID=
 WHATSAPP_TOKEN=
 ```
 
-`docker compose --profile local up` adds two services on the internal `backend` network
+`docker compose --profile local up` adds two services on the internal `api-data` network
 only (no route out):
 
 | Service | What | Models |
@@ -60,8 +60,9 @@ up. The containers themselves can't download anything.
    connection is opened**. So even an adapter that somehow slipped past the self-check
    can't send anything.
 
-`/readyz` reports `profile` and `providers` (`kind:name:cloud|local`), so an operator can
-see what a running instance uses.
+`GET /admin/health` (admin only; the public `/readyz` says just ready or not) reports
+`profile` and `providers` (`kind:name:cloud|local`), so an operator can see what a running
+instance uses.
 
 **Local hosts** are loopback, private (RFC 1918, `fc00::/7`) and link-local addresses,
 single-label names (compose services such as `ollama`), and names ending in `.local`,

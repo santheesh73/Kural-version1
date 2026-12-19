@@ -1,4 +1,4 @@
-# குரல் · Kural v1
+# குரல் · Kural
 
 Kural lets someone say — in Tamil or English — *"என் கரண்ட் பில் எவ்வளவு?"* ("How much is
 my electricity bill?") and hear the answer. It picks a **compiled skill** (a deterministic
@@ -12,7 +12,9 @@ Three guarantees:
    secrets and website puzzles.
 3. **Always verifiable** — every run leaves a receipt and a hash-chained audit trail.
 
-> Status: v1 complete (phases 0–11). Automated end to end against a local **practice
+> Status: v1 (phases 0–11) and v2 (WhatsApp, phone calls, documents, reminders, forms,
+> community Forge, explore mode, local mode) are built, and the audit findings K-01 to K-23
+> that could be fixed in code are fixed (`audit/REPORT.md`). Automated end to end against a local **practice
 > site**; live skills (TNPDCL bill status, university result, college attendance) are
 > review drafts that need a real target or one real lookup before publishing. Speech,
 > LLM and WhatsApp adapters are built but run on offline fakes until keys exist.
@@ -24,12 +26,16 @@ Prerequisites: Python 3.12 + [uv](https://docs.astral.sh/uv/), Node 22 + pnpm, D
 
 ```bash
 make setup        # deps + .env from .env.example
-make keys         # dev keys -> .env.local (gitignored), signs skills, builds proxy ACL
+make keys         # dev keys + generated Postgres/Redis passwords -> .env.local (gitignored), signs skills, builds proxy ACL
 make up           # postgres, redis, api, worker, squid, practice site, pwa, admin
-make migrate
+make migrate      # schema + restricted database roles, using the owner login in .env.postgres
 make seed         # dev user + encrypted profile + published practice skills
 ```
 On Windows, with only Docker Desktop: see [docs/windows.md](docs/windows.md).
+
+Postgres and Redis have no default password: `make keys` generates them, and Kural refuses
+to start without them in every environment. If you upgrade a stack that was created with the
+old fixed password, run `docker compose down -v` once (it deletes only development data).
 
 Open the PWA at http://localhost:5173 and type *"my bill"* (dev text fallback), or try
 *"submit a meter check request"* to see the PIN entry and confirmation flow.

@@ -120,7 +120,7 @@ async def run_documents() -> SuiteResult:
             "doc_type": facts.doc_type,
             "doc_type_ok": facts.doc_type == want["doc_type"],
             "recall": round(tp / n, 3),
-            "wrong_values": fp,
+            "wrong_fields": fp,
         }
     photos: dict[str, float] = {}
     letter = labels["letter.png"]["fields"]
@@ -148,7 +148,9 @@ async def run_documents() -> SuiteResult:
             "documents": per,
             "photos_recall": photos,
             "recall": round(totals["tp"] / totals["n"], 3),
-            "wrong_values": totals["fp"],
+            # K-20: every field that came out wrong, certain or hedged. Not the number that
+            # matters: that is len(confident_wrong_values), the ones said as certain (bar 0).
+            "wrong_fields": totals["fp"],
             "confident_wrong_values": confident_wrong,
             "planted_leaks": leaks,
             "conflicts_missed": conflicts_missed,

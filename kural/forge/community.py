@@ -47,6 +47,7 @@ from kural.db.models import (
     ForgeRole,
     ForgeSubmission,
     SkillRow,
+    User,
 )
 from kural.forge import pii, risk
 from kural.forge.errors import ForgeRuleError
@@ -62,10 +63,15 @@ MAX_FIXTURE_TOTAL = 1024 * 1024
 # ---------------------------------------------------------------- members
 
 
-async def roles_of(s: AsyncSession, user_id: uuid.UUID, is_admin: bool) -> set[str]:
+async def roles_of(s: AsyncSession, user_id: uuid.UUID, *, include_admin: bool = True) -> set[str]:
+    """Every role comes from the database, per call: the Forge roles and `users.is_admin`.
+    Nothing here (or in the callers) trusts a flag from a token or the client (audit K-04)."""
     rows = (await s.execute(select(ForgeRole.role).where(ForgeRole.user_id == user_id))).all()
     out = {r for (r,) in rows}
-    if is_admin:
+    admin = await s.scalar(
+        select(User.is_admin).where(User.id == user_id, User.deleted_at.is_(None))
+    )
+    if admin and include_admin:
         out.add("admin")
     return out
 

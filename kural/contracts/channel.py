@@ -122,4 +122,4 @@ class PhonePinStatus(Strict):
 
 class SetPhonePinRequest(Strict):
     # Checked again server-side (weak PINs refused); never logged or echoed.
-    pin: str = Field(pattern=r"^\d{4,6}$")
+    pin: str = Field(pattern=r"^\d{6}$")

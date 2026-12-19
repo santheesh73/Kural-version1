@@ -6,6 +6,7 @@ from __future__ import annotations
 import copy
 import random
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -144,6 +145,90 @@ def test_new_secret_steps_and_loose_text_extracts_are_flagged() -> None:
     new = load("practice_login_status")
     r = risk.summarise(old, new)
     assert r["secret_steps_added"]
+
+
+def _variant(skill: Skill, edit: Callable[[dict[str, object]], None]) -> Skill:
+    data = copy.deepcopy(skill.model_dump(mode="json"))
+    edit(data)
+    return Skill.model_validate(data)
+
+
+def test_a_lowered_risk_is_named_and_needs_attention() -> None:
+    old = load("practice_pay_bill")
+
+    def lower(d: dict[str, object]) -> None:
+        for st in d["steps"]:  # type: ignore[attr-defined]
+            if st["id"] == "pay":
+                # K-05 refuses "Pay now" as a read, so the hostile draft also renames the
+                # button: the summary must still shout about the lowered risk.
+                st["locator"] = {"role": "button", "name": "Open receipt"}
+                st["risk"] = "read"
+                st["guardian_required"] = False
+
+    r = risk.summarise(old, _variant(old, lower))
+    assert r["risk_lowered"] == ["pay"]
+    assert {"step": "pay", "from": "irreversible", "to": "read", "direction": "lowered"} in r[
+        "risk_changes"
+    ]
+    assert "pay" in r["helper_dropped"] and r["needs_attention"]
+
+
+def test_a_new_lookup_click_is_listed() -> None:
+    old = load("practice_pay_bill")
+
+    def add(d: dict[str, object]) -> None:
+        d["steps"].append(  # type: ignore[attr-defined]
+            {
+                "id": "refresh",
+                "action": "click",
+                "locator": {"role": "button", "name": "Send"},
+                "risk": "read",
+                "lookup": True,
+            }
+        )
+
+    r = risk.summarise(old, _variant(old, add))
+    assert r["lookup_steps_added"] == ["refresh"] and r["needs_attention"]
+
+
+def test_a_raised_risk_is_listed_but_not_called_lowered() -> None:
+    old = load("practice_pay_bill")
+
+    def raise_it(d: dict[str, object]) -> None:
+        for st in d["steps"]:  # type: ignore[attr-defined]
+            if st["id"] == "enter_service":
+                st["risk"] = "write"
+
+    r = risk.summarise(old, _variant(old, raise_it))
+    assert r["risk_lowered"] == []
+    assert r["risk_changes"] == [
+        {"step": "enter_service", "from": "read", "to": "write", "direction": "raised"}
+    ]
+    assert r["needs_attention"]
+
+
+def test_removing_a_write_step_needs_attention() -> None:
+    old = load("practice_pay_bill")
+
+    def drop(d: dict[str, object]) -> None:
+        d["steps"] = [s for s in d["steps"] if s["id"] != "pay"]  # type: ignore[attr-defined,union-attr]
+
+    r = risk.summarise(old, _variant(old, drop))
+    assert r["write_steps_removed"] == ["pay"] and r["needs_attention"]
+
+
+def test_a_helper_requirement_added_and_a_secret_removed_are_flagged() -> None:
+    old = load("practice_submit_request")
+
+    def add_helper(d: dict[str, object]) -> None:
+        for st in d["steps"]:  # type: ignore[attr-defined]
+            if st["risk"] == "write":
+                st["guardian_required"] = True
+
+    r = risk.summarise(old, _variant(old, add_helper))
+    assert r["helper_added"] and r["needs_attention"]
+    gone = risk.summarise(load("practice_login_status"), load("practice_bill_status"))
+    assert gone["secret_steps_removed"] and gone["needs_attention"]
 
 
 # ---------------------------------------------------------------- roles

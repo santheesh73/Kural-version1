@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { approveSkill, getReview, getSkills, rejectSkill, retireSkill } from "../api";
-import { Diff, Feedback, Panel, btn, btnDanger, btnPrimary, reason } from "./ui";
+import { Diff, Feedback, Panel, RiskSummary, btn, btnDanger, btnPrimary, reason } from "./ui";
 
 function ReviewPanel({ id, version }: { id: string; version: number }) {
   const qc = useQueryClient();
@@ -46,6 +46,7 @@ function ReviewPanel({ id, version }: { id: string; version: number }) {
               </li>
             )}
           </ul>
+          <RiskSummary risk={d.risk} />
           <h3 className="font-semibold">Changes since the previous version</h3>
           <Diff text={d.diff || "(first version)"} label={`Diff of ${id} version ${version}`} />
           <div className="flex flex-wrap gap-2">

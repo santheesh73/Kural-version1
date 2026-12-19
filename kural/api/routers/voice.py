@@ -32,6 +32,7 @@ from pydantic import Field
 from kural.api.deps import CurrentUser, current_user, get_state, user_from_token
 from kural.api.state import AppState
 from kural.contracts.common import Bilingual, Strict
+from kural.core.spend import spending_as
 from kural.voice.commands import detect
 from kural.voice.interfaces import MAX_AUDIO_BYTES, MAX_TTS_CHARS, VoiceError
 from kural.voice.normalise import normalise
@@ -72,7 +73,8 @@ async def tts(
         raise HTTPException(429, "too many requests")
     text = prepare_for_speech(body.text, body.lang, spell_out=body.spell_out)
     try:
-        speech = await st.tts.synthesize(text[: MAX_TTS_CHARS * 4], body.lang, body.rate)
+        with spending_as(str(u.id)):
+            speech = await st.tts.synthesize(text[: MAX_TTS_CHARS * 4], body.lang, body.rate)
     except VoiceError as e:
         raise HTTPException(503, "speech unavailable") from e
     # no-store: the audio is the user's own data read aloud.
@@ -147,7 +149,8 @@ async def _utterance(
         await ws.send_json({"type": "error", "code": "rate_limited"})
         return
     try:
-        tr = await st.stt.transcribe(audio, lang, ctype)
+        with spending_as(user_id):
+            tr = await st.stt.transcribe(audio, lang, ctype)
     except (VoiceError, ValueError):
         await ws.send_json(
             {"type": "error", "code": "stt_unavailable", "say": STT_DOWN.model_dump()}

@@ -43,14 +43,26 @@ jobs:
       - run: pnpm --filter "./apps/*" build
       - run: pnpm audit --prod --audit-level high
 
+  # K-18: the line above only looks at what ships. The dev tools (vite, vitest, the test
+  # runner's workers) had 20 advisories, 4 critical, and nobody saw them. This looks at
+  # everything, and is allowed to fail: a new advisory in a dev tool should be noticed and
+  # fixed, but should not turn an unrelated change red.
+  frontend-audit-full:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit
+
   integration-and-e2e:
     runs-on: ubuntu-latest
     needs: [python, frontend]
     env:
       KURAL_ENV: test
-      DATABASE_URL: postgresql+asyncpg://kural:kural@localhost:5432/kural_test
-      TEST_DATABASE_URL: postgresql+asyncpg://kural:kural@localhost:5432/kural_test
-      REDIS_URL: redis://localhost:6379/0
       BROWSER_HOST_RULES: "MAP practice.kural.local 127.0.0.1"
     steps:
       - uses: actions/checkout@v4
@@ -68,28 +80,56 @@ jobs:
           uv run python scripts/gen_keys.py
           uv run python scripts/sign_skill.py
           uv run python scripts/gen_proxy_acl.py
+          # Generated, per-run database and Redis passwords (audit K-09): no default exists.
+          # The schema OWNER's password (.env.postgres) is kept apart from the API's own
+          # role (K-07): nothing that runs the API may have POSTGRES_PASSWORD in its
+          # environment, so it is exported under another name and passed only where needed.
+          OWNER_PW=$(grep '^POSTGRES_PASSWORD=' .env.postgres | cut -d= -f2)
+          API_PW=$(grep '^API_DB_PASSWORD=' .env.local | cut -d= -f2)
+          RP=$(grep '^REDIS_PASSWORD=' .env.local | cut -d= -f2)
+          echo "::add-mask::$OWNER_PW"; echo "::add-mask::$API_PW"; echo "::add-mask::$RP"
+          {
+            echo "OWNER_PW=$OWNER_PW"
+            echo "PGPASSWORD=$API_PW"
+            echo "REDIS_PASSWORD=$RP"
+            echo "DATABASE_URL=postgresql+asyncpg://kural_api:$API_PW@localhost:5432/kural"
+            echo "TEST_DATABASE_URL=postgresql+asyncpg://kural:$OWNER_PW@localhost:5432/kural_test"
+            echo "REDIS_URL=redis://:$RP@localhost:6379/0"
+            echo "TEST_REDIS_URL=redis://:$RP@localhost:6379/1"
+          } >> "$GITHUB_ENV"
       - name: services
+        env:
+          POSTGRES_PASSWORD: ${{ env.OWNER_PW }}
         run: docker compose -f docker-compose.test.yml up -d --wait
       - name: integration
         run: uv run pytest -m integration tests/integration
       - name: e2e (PWA -> API -> worker -> practice site)
-        env:
-          # Separate DB: the integration suite uses its own ephemeral keys.
-          DATABASE_URL: postgresql+asyncpg://kural:kural@localhost:5432/kural
         run: |
-          PGPASSWORD=kural psql -h localhost -U kural -d kural_test -c "CREATE DATABASE kural"
-          uv run alembic upgrade head
+          # Separate DB: the integration suite uses its own ephemeral keys. The owner's login
+          # is given to the two migration commands only, never to the API the tests start.
+          PGPASSWORD="$OWNER_PW" psql -h localhost -U kural -d kural_test -c "CREATE DATABASE kural"
+          OWNER_DATABASE_URL="postgresql+asyncpg://kural:$OWNER_PW@localhost:5432/kural" \
+            uv run alembic upgrade head
+          OWNER_DATABASE_URL="postgresql+asyncpg://kural:$OWNER_PW@localhost:5432/kural" \
+            uv run python scripts/db_roles.py
           uv run python scripts/seed.py
           pnpm --filter @kural/e2e exec playwright install chromium
           pnpm --filter @kural/e2e test
-      - name: evals (injection, drift, dialect, latency, leak, languages, telephony, documents) -> eval_runs
+      # --stack (K-20): the leak scan also dumps the database and Redis and reads the service
+      # logs after a secret has gone through, not only the in-process sinks.
+      # The stack layer runs the integration harness, which sets the cluster-wide password
+      # of the kural_api role to its own throw-away one. So the results are recorded with the
+      # schema owner's login (this CI database only), not with kural_api's.
+      - name: evals (every suite, leak scan with its stack layer) -> eval_runs
         env:
-          DATABASE_URL: postgresql+asyncpg://kural:kural@localhost:5432/kural
-        run: uv run python -m evals --record
+          DATABASE_URL: postgresql+asyncpg://kural:${{ env.OWNER_PW }}@localhost:5432/kural
+        run: uv run python -m evals --record --stack
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: eval-results, path: evals/results/, if-no-files-found: ignore }
       - if: always()
+        env:
+          POSTGRES_PASSWORD: ${{ env.OWNER_PW }}
         run: docker compose -f docker-compose.test.yml down -v
 
   compose-smoke:

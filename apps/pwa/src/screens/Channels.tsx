@@ -114,8 +114,8 @@ export function Channels() {
               type="password"
               inputMode="numeric"
               autoComplete="off"
-              pattern="[0-9]{4,6}"
-              minLength={4}
+              pattern="[0-9]{6}"
+              minLength={6}
               maxLength={6}
               required
               value={newPin}

@@ -4,22 +4,45 @@ from __future__ import annotations
 
 import unicodedata
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
 
 import tldextract
+import yaml
 
 from kural.contracts.common import Bilingual
 
-OFFICIAL_DOMAINS: tuple[str, ...] = (
-    "tnebltd.gov.in",
-    "tangedco.gov.in",
-    "tnpdcl.gov.in",
-    "tnreginet.gov.in",
-    "uidai.gov.in",
-    "incometax.gov.in",
-    "onlinesbi.sbi",
-    "practice.kural.local",
+REGISTRY_PATH = Path(__file__).with_name("official_domains.yaml")
+# Statuses (see the file): all but "unconfirmed" count as the organisation's own.
+CONFIRMED_STATUSES = frozenset({"verified", "linked", "listed", "practice"})
+
+
+def load_registry(path: Path = REGISTRY_PATH) -> list[dict[str, str]]:
+    """The entries of the official-domain registry, checked for shape (a typo in a status
+    would otherwise silently demote or promote a domain)."""
+    data = yaml.safe_load(path.read_text())
+    entries: list[dict[str, str]] = data["domains"]
+    seen: set[str] = set()
+    for e in entries:
+        d, status = e["domain"], e["status"]
+        if d != d.lower() or d in seen:
+            raise ValueError(f"{path.name}: {d!r} is duplicated or not lower case")
+        if status not in CONFIRMED_STATUSES | {"unconfirmed"}:
+            raise ValueError(f"{path.name}: {d} has unknown status {status!r}")
+        if status in ("verified", "linked") and not (e.get("evidence") and e.get("checked_on")):
+            raise ValueError(f"{path.name}: {d} is {status} but has no evidence and date")
+        seen.add(d)
+    return entries
+
+
+_REGISTRY = load_registry()
+OFFICIAL_DOMAINS: tuple[str, ...] = tuple(
+    e["domain"] for e in _REGISTRY if e["status"] in CONFIRMED_STATUSES
+)
+# Not called official, but a lookalike of one of these is still worth a warning.
+PROTECTED_ONLY: tuple[str, ...] = tuple(
+    e["domain"] for e in _REGISTRY if e["status"] not in CONFIRMED_STATUSES
 )
 
 SUSPICIOUS_TOKENS = (
@@ -120,7 +143,11 @@ def _warn(official: str) -> Bilingual:
     )
 
 
-def check_url(url: str, official: tuple[str, ...] = OFFICIAL_DOMAINS) -> Verdict:
+def check_url(
+    url: str,
+    official: tuple[str, ...] = OFFICIAL_DOMAINS,
+    protected_only: tuple[str, ...] = PROTECTED_ONLY,
+) -> Verdict:
     host = _decode_host((urlparse(url).hostname or url).lower())
     reg = registrable_domain(host)
     if reg in official or host in official:
@@ -130,7 +157,7 @@ def check_url(url: str, official: tuple[str, ...] = OFFICIAL_DOMAINS) -> Verdict
     sk = skeleton(reg)
     if any(ord(c) > 127 for c in host):
         reasons.append("non-ascii characters in domain")
-    for off in official:
+    for off in (*official, *protected_only):
         off_sk = skeleton(off)
         off_label = off.split(".")[0]
         if sk == off_sk:
