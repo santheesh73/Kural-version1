@@ -13,11 +13,12 @@ import uuid
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from kural.api import readiness
 from kural.api.deps import CurrentUser, admin_recent, admin_user, get_session, get_state
 from kural.api.state import AppState
 from kural.audit.anchor import read_anchors
@@ -28,6 +29,17 @@ from kural.crypto.signing import verify_skill
 from kural.db.models import AuditLog, DeletionJob, RepairQueue, Run, Session, SkillRow, User
 
 router = APIRouter(prefix="/admin")
+
+
+@router.get("/health")
+async def health(
+    request: Request,
+    _: CurrentUser = Depends(admin_user),
+    st: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    """Which checks pass and which providers and features are on (K-16: the public
+    ``/readyz`` says only ready or not). Names and on/off only, never keys or hosts."""
+    return readiness.detail(await readiness.report(request.app, st))
 
 
 @router.get("/skills")

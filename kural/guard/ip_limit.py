@@ -29,12 +29,15 @@ class Bucket:
 AUTH = Bucket("auth", 20)
 SENSITIVE = Bucket("sensitive", 60)  # confirm, secret entry, guardian decisions
 DEFAULT = Bucket("default", 600)
-EXEMPT_PATHS = ("/healthz", "/readyz")
+# K-16: probes were exempt, which made /readyz a free amplifier. They get their own roomy
+# bucket instead (an orchestrator probes a few times a second at most).
+HEALTH = Bucket("health", 120)
+HEALTH_PATHS = ("/healthz", "/readyz")
 
 
 def bucket_for(path: str) -> Bucket | None:
-    if path in EXEMPT_PATHS:
-        return None
+    if path in HEALTH_PATHS:
+        return HEALTH
     if path.startswith("/auth"):
         return AUTH
     if path.endswith(("/confirm", "/secret")) or path.startswith("/guardian"):

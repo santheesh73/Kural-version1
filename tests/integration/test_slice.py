@@ -391,11 +391,9 @@ def test_api_hardening(client, auth) -> None:
         "/runs", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"}
     )
     assert "access-control-allow-origin" not in bad.headers
-    ready = client.get("/readyz").json()
-    assert ready["ready"] is True
-    # Optional features are on/off flags only: no configuration values leak.
-    assert set(ready["features"]) == {"whatsapp", "phone", "ocr"}
-    assert all(isinstance(v, bool) for v in ready["features"].values())
+    # K-16: the public probe says only whether the service is ready (the detail, with the
+    # optional features as on/off flags, is at /admin/health: tests/integration/test_health.py).
+    assert client.get("/readyz").json() == {"ready": True}
 
 
 async def _redis_get(key: str) -> str:

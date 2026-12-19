@@ -238,6 +238,11 @@ def production_problems(s: Settings, component: str = "api") -> list[str]:
         why = _weak_secret(value)
         if why:
             out.append(f"{name} {why}")
+    # Optional, but if set it is the only thing between the internet and /metrics (K-16).
+    if s.metrics_token:
+        why = _weak_secret(s.metrics_token)
+        if why:
+            out.append(f"METRICS_TOKEN {why}")
     for i, prev in enumerate(s.jwt_previous_secrets):
         why = _weak_secret(prev)
         if why:

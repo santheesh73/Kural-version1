@@ -650,6 +650,9 @@ export function createClient(f: Fetcher) {
     /** POST /admin/forge/recordings/{rec_id}/compile */
     compileRecording: (rec_id: string, body: CompileIn) =>
       f<Record<string, string>>("POST", `/admin/forge/recordings/${encodeURIComponent(String(rec_id))}/compile`, body),
+    /** GET /admin/health */
+    health: () =>
+      f<Record<string, unknown>>("GET", `/admin/health`),
     /** GET /admin/health/skills */
     skillHealth: () =>
       f<Array<Record<string, unknown>>>("GET", `/admin/health/skills`),

@@ -250,6 +250,8 @@ class Settings(BaseSettings):
 
     # Observability. Metrics carry no PII (route templates and status codes only).
     metrics_enabled: bool = True
+    # K-16: bearer token a scraper must send. Empty = /metrics is served in development only.
+    metrics_token: str = ""
     worker_metrics_port: int = 0  # 0 = off; set e.g. 9101 to expose worker metrics
     # OpenTelemetry tracing is off unless an OTLP endpoint is configured.
     otel_exporter_otlp_endpoint: str = ""

@@ -2,7 +2,16 @@ from __future__ import annotations
 
 import pytest
 
-from kural.guard.ip_limit import AUTH, DEFAULT, SENSITIVE, allow, bucket_for, client_ip, ip_key
+from kural.guard.ip_limit import (
+    AUTH,
+    DEFAULT,
+    HEALTH,
+    SENSITIVE,
+    allow,
+    bucket_for,
+    client_ip,
+    ip_key,
+)
 from kural.guard.policy import MemoryRateLimiter
 
 PEPPER = b"p" * 32
@@ -16,7 +25,7 @@ PEPPER = b"p" * 32
         ("/runs/abc/steps/pin/secret", SENSITIVE),
         ("/guardian/approve", SENSITIVE),
         ("/runs", DEFAULT),
-        ("/healthz", None),
+        ("/healthz", HEALTH),  # K-16: probes are limited, not exempt
     ],
 )
 def test_buckets(path: str, bucket: object) -> None:
@@ -51,11 +60,14 @@ async def test_auth_bucket_trips_and_is_per_ip() -> None:
     assert await allow(lim, PEPPER, "198.51.100.7", "/runs") is None
 
 
-async def test_exempt_paths_never_count() -> None:
+async def test_probes_are_limited_in_their_own_bucket() -> None:
+    # K-16: /healthz and /readyz used to be exempt (free to hammer). They now count, in a
+    # bucket roomy enough for any orchestrator and separate from the user-facing ones.
     lim = MemoryRateLimiter()
-    for _ in range(1000):
+    for _ in range(HEALTH.limit):
         assert await allow(lim, PEPPER, "x", "/healthz") is None
-    assert lim.counts == {}
+    assert await allow(lim, PEPPER, "x", "/healthz") == HEALTH
+    assert await allow(lim, PEPPER, "x", "/runs") is None  # the others are untouched
 
 
 # --- K-08: the real client address behind nginx --------------------------------------
