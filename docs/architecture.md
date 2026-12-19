@@ -33,7 +33,7 @@ flowchart LR
 | Dialog | `kural/dialog` | One question at a time: confidence bands, saved-value offer (last4), skill `ask`; deterministic yes/no. State encrypted in Redis by the API. |
 | Guard | `kural/guard` | tokens (verify), minting (API only), confirm, readback, policy, scam shield, allow-list. |
 | Crypto | `kural/crypto` | versioned `KeyRing`, AES-256-GCM field encryption (HKDF per field), skill signing. |
-| Audit | `kural/audit` | hash-chained log; DB trigger forbids UPDATE/DELETE/TRUNCATE. |
+| Audit | `kural/audit` | HMAC-chained log (the key is derived from the server pepper, `detail` is inside the hash); DB trigger forbids UPDATE/DELETE/TRUNCATE; the API's database role is not the schema owner; the chain's head is published outside the database (`kural/audit/anchor.py`). |
 | Skills | `kural/skills` | loader verifies signature → schema → egress ACL; repository re-verifies on load. |
 | Executor | `kural/executor` | Celery task, browser runner, semantic-only driver, step engine, typed extractors. |
 | Receipts | `kural/receipts` | receipt model + "what did you do?" replay built from recorded actions. |
