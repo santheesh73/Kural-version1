@@ -1,0 +1,43 @@
+# The one list of domains Kural treats as an organisation's own (audit K-15). The scam shield
+# reads it, and a test requires every `official_domains` / `domain_allowlist` host in every
+# skill (practice and live) to be listed here, so a skill and the shield cannot disagree.
+#
+# Entries are registrable domains (the part a person registers: `tnebltd.gov.in` covers
+# `www.tnebltd.gov.in`). `status` says how far this project checked the domain:
+#   verified    read from the organisation's own pages (evidence + date below)
+#   linked      linked from a verified official page, not checked on its own
+#   listed      a well-known national or state domain; NOT re-checked by this project
+#   practice    the local practice site (development only)
+#   unconfirmed no evidence either way: kept ONLY so lookalikes of it are flagged; a visit
+#               to this exact domain is never called "official" until someone confirms it
+# Change a status only with the evidence and the date; docs/live-skills.md has the procedure.
+version: 1
+domains:
+  - domain: tnebltd.gov.in
+    status: verified
+    checked_on: "2026-12-06"
+    evidence: "TNPDCL's own site (www.tnpdcl.org, Bill Status link) points to its bill-status page on this host; the page is titled TNPDCL - Bill status. docs/live-skills.md section 3."
+  - domain: tnpdcl.org
+    status: verified
+    checked_on: "2026-12-06"
+    evidence: "The Tamil Nadu Power Distribution Corporation's own site; its terms of use were read for the live skill (docs/live-skills.md section 3)."
+  - domain: tnebnet.org
+    status: linked
+    checked_on: "2026-12-06"
+    evidence: "The bill-status page links to https://www.tnebnet.org/awp/login for online payment (skills/live/fixtures/tnpdcl_bill_status/form.html). Not checked on its own."
+  - domain: tnreginet.gov.in
+    status: listed
+  - domain: uidai.gov.in
+    status: listed
+  - domain: incometax.gov.in
+    status: listed
+  - domain: onlinesbi.sbi
+    status: listed
+  - domain: practice.kural.local
+    status: practice
+  - domain: tangedco.gov.in
+    status: unconfirmed
+    note: "Former name of the electricity distribution company; no evidence in this repository that it is still used."
+  - domain: tnpdcl.gov.in
+    status: unconfirmed
+    note: "No evidence in this repository that this domain exists or belongs to TNPDCL (the verified one is tnpdcl.org)."

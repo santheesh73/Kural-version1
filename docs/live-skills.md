@@ -41,7 +41,9 @@ egress ACL.
   application on that host is live and titled "TNPDCL - Bill status". Its footer links
   back to `www.tnpdcl.org`.
 - Recorded in the skill:
-  - `official_domains`: `www.tnebltd.gov.in` and `www.tnpdcl.org`;
+  - `official_domains`: `www.tnebltd.gov.in` and `www.tnpdcl.org`, which must also appear in
+    `kural/guard/official_domains.yaml` (the one list the scam shield reads) with the evidence and
+    date, or `tests/unit/test_official_registry.py` fails;
   - `domain_allowlist`: `www.tnebltd.gov.in` only.
 
 **Terms and robots.** Read 2026-12-06:
